@@ -58,6 +58,10 @@ const extended = [{
   label: 'Flüstermodus',
   unit: ''
 }, {
+  type: 'setHeatingRegulation',
+  label: 'Heizungsregelung',
+  unit: ''
+}, {
   type: 'setOperatingMode',
   label: 'Betriebsart',
   unit: ''
@@ -68,6 +72,7 @@ const sterilizationSettings = [
 ];
 const allParameters = [...parameters, sterilization, ...sterilizationSettings, ...extended];
 const enums: Record<string, string[]> = {
+  setHeatingRegulation: ['Komfort', 'Effizienz'],
   setQuietMode: ['Aus', 'Stufe 1', 'Stufe 2', 'Stufe 3'],
   setOperatingMode: ['Heizen', 'Kühlen', 'Auto', 'Warmwasser', 'Heizen + Warmwasser', 'Kühlen + Warmwasser', 'Auto + Warmwasser']
 };
@@ -276,6 +281,8 @@ export function SimulatorControlPanel({
         {enums[type] && <label>{t("Gewünschter Wert")}<select required value={desired} disabled={!operator || busy || !!active || !context?.available} onChange={e => setDesired(e.target.value)}><option value="">{t("Bitte wählen")}</option>{localizeText(enums[type].map((label, value) => <option key={value} value={value}>{localizeText(label)}</option>))}</select></label>}
         {type === 'setIndoorTemperature' && <p>{t("Raumsollwert für Heizen, Zone 1: 16–28 °C. Nur bei aktueller, bestätigter Raumregelung und aktiver Zone 1 im Heizbetrieb verfügbar.")}</p>}
         {type === 'setQuietMode' && <p>{t("Aus oder Stufe 1–3; höhere Stufen begrenzen die Leistung stärker.")}</p>}
+        {type === 'setHeatingRegulation' && <p>{t((desired === '' ? context?.currentValue : Number(desired)) === 0 ? 'Regelt schneller hoch, um die gewünschte Vorlauftemperatur zu erreichen.' : 'Beginnt mit reduzierter Leistung zum Energiesparen.')}</p>}
+        {type === 'setHeatingRegulation' && <p className="field-note">{t('HeishaMon muss aktuelle Werte der Heizungsregelung über MQTT veröffentlichen. Dazu muss die Themengruppe „Installateur“ in HeishaMon aktiviert sein.')}</p>}
         {type === 'setOperatingMode' && <p>{t("Kühlen und Auto benötigen die Freischaltung am Bedienteil. HeishaMon 4.2.0 bietet dafür keinen eigenen Freischaltbefehl. Auto kann zwischen Heizen und Kühlen wechseln.")}</p>}
         <p>{type === "startSterilization" ? localizeText("Einmaliger Start mit den aktuell eingestellten Werten. Dabei wird das Warmwasser stark erhitzt. Keine automatische Wiederholung; Aktivstatus ist kein Nachweis eines abgeschlossenen Zyklus.") : <>{liveControl ? localizeText("Einstellbereich") : liveTest ? localizeText("Testbereich") : localizeText("Simulatorbereich")}: {localizeText(context?.minimum) ?? localizeText('—')}{t(" bis ")}{localizeText(context?.maximum) ?? localizeText('—')} {context?.unit ?? localizeText(parameter.unit)}.</>} {real ? localizeText("Am Bedienteil abgleichen; während einer Änderung keine parallelen Änderungen über Cloud oder Bedienteil.") : localizeText("Keine Freigabe für eine reale Anlage.")}</p>
         {!context?.available && <p role="status">{t("Änderungen gesperrt: erforderliche aktuelle Werte oder Befehlsprotokoll nicht verfügbar.")}</p>}

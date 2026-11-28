@@ -31,6 +31,7 @@ public sealed record SimulatorParameter(string CommandType, string Key, string L
     public static readonly SimulatorParameter[] Extended = [
         new("setIndoorTemperature", "zone1HeatRequest", "Innen-Soll (Heizen, Zone 1)", 16, 28, Catalog.Celsius),
         new("setQuietMode", "quietMode", "Flüstermodus", 0, 3, ""),
+        new("setHeatingRegulation", "heatingRegulation", "Heizungsregelung", 0, 1, ""),
         new("setOperatingMode", "operatingMode", "Betriebsart", 0, 6, "")
     ];
     public static double? Comparable(string type, double? value) => type == "setOperatingMode" ? value switch { 7 => 2, 8 => 6, _ => value } : value;

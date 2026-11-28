@@ -103,6 +103,7 @@ const labels: Record<string, string> = {
   compressorFrequency: 'Verdichterfrequenz',
   heatpumpState: 'Wärmepumpe',
   quietMode: 'Flüstermodus',
+  heatingRegulation: 'Heizungsregelung',
   operatingMode: 'Betriebsart',
   heatingControlMode: 'Heizregelung',
   internalHeaterState: 'Heizstab',
@@ -123,15 +124,16 @@ const temperatureKeys = ['flowTemperature', 'returnTemperature', 'temperatureSpr
 const optionalPlantKeys = ['outsidePipeTemperature', 'evaporatorOutletTemperature', 'dischargeTemperature'];
 const hiddenByDefault = optionalPlantKeys;
 const powerKeys = ['heatPowerConsumption', 'heatPowerProduction', 'dhwPowerConsumption', 'dhwPowerProduction'];
-const detailKeys = ['heatpumpState', 'internalHeaterState', 'heatingControlMode', 'quietMode', 'activeError'];
+const detailKeys = ['heatpumpState', 'internalHeaterState', 'heatingControlMode', 'quietMode', 'heatingRegulation', 'activeError'];
 const technicalKeys = ['pumpSpeed', 'fanSpeed', 'compressorCurrent', 'highPressure'];
 const plantKeys = ['compressorFrequency', 'waterFlow', 'heishamonCop', ...technicalKeys, 'operationsHours', 'operationsCounter', 'threeWayValveState', 'waterPressure', ...powerKeys];
-const controlKeys = ['mode', 'indoor', 'dhw', 'quiet', 'sterilization'];
+const controlKeys = ['mode', 'indoor', 'dhw', 'quiet', 'heatingRegulation', 'sterilization'];
 const controlLabels: Record<string, string> = {
   mode: 'Betriebsart',
   indoor: 'Innen',
   dhw: 'Warmwasser',
   quiet: 'Flüstermodus',
+  heatingRegulation: 'Heizungsregelung',
   sterilization: 'Sterilisation'
 };
 const spokenUnits: Record<string, string> = {
@@ -154,6 +156,7 @@ function display(value: Value) {
     });
   }
   if (twoDecimalMetrics.includes(value.key)) return value.quality === 'unknown' || value.quality === 'invalid' || typeof value.value !== 'number' || !Number.isFinite(value.value) ? '—' : metricNumber(value.value, value.key);
+  if (value.key === 'heatingRegulation') return ['unknown', 'invalid'].includes(value.quality) || typeof value.value !== 'number' ? 'Unbekannt' : ['Komfort', 'Effizienz'][value.value] ?? 'Unbekannt';
   if (value.value === null) return value.key === 'activeError' ? 'Fehlerstatus unbekannt' : '—';
   if (value.key === 'activeError' && value.value === 'no error') return 'Fehlerfrei';
   if (value.key === 'sterilizationState') return ['Inaktiv', 'Aktiv'][Number(value.value)] ?? 'Unbekannt';
@@ -203,6 +206,15 @@ function App() {
   if (savedDetails && !savedDetails.includes('quietMode')) {
     detailOrder.splice(detailOrder.indexOf('quietMode'), 1);
     detailOrder.splice(detailOrder.indexOf('heatingControlMode') + 1, 0, 'quietMode');
+  }
+  if (savedDetails && !savedDetails.includes('heatingRegulation')) {
+    detailOrder.splice(detailOrder.indexOf('heatingRegulation'), 1);
+    detailOrder.splice(detailOrder.indexOf('quietMode') + 1, 0, 'heatingRegulation');
+  }
+  const controlOrder = normalizeOrder(layout.orders.control, controlKeys);
+  if (layout.orders.control && !layout.orders.control.includes('heatingRegulation')) {
+    controlOrder.splice(controlOrder.indexOf('heatingRegulation'), 1);
+    controlOrder.splice(controlOrder.indexOf('quiet') + 1, 0, 'heatingRegulation');
   }
   const [editingOrder, setEditingOrder] = useState(false);
   const [chartKey, setChartKey] = useState<string | null>(null);
@@ -386,6 +398,7 @@ function App() {
     indoor: <><h2>{t("Innen")}</h2>{localizeText(card('indoorTargetTemperature', 'compact'))}{localizeText(card('indoorTemperature', 'compact'))}<p className="field-note">{t("Raumsollwert für Heizen, Zone 1. Nur bei bestätigter Raumregelung verfügbar.")}</p></>,
     dhw: <><h2>{t("Warmwasser")}</h2>{localizeText(card('dhwTargetTemperature', 'compact'))}{localizeText(card('dhwTemperature', 'compact'))}{localizeText(card('dhwHeatDelta', 'compact'))}</>,
     quiet: <><h2>{t("Flüstermodus")}</h2>{localizeText(card('quietMode', 'compact'))}</>,
+    heatingRegulation: <><h2>{t('Heizungsregelung')}</h2>{localizeText(card('heatingRegulation', 'compact'))}</>,
     sterilization: <><h2>{t("Sterilisation")}</h2>{localizeText(card('sterilizationState', 'compact'))}{localizeText(card('sterilizationTemperature', 'compact'))}{localizeText(card('sterilizationMaxTime', 'compact'))}<p className="field-note">{t("Temperatur, maximale Dauer und einmaligen Start unten in der Anlagensteuerung wählen. SET49/SET50 sind experimentell. „Aktiv“ bestätigt keinen abgeschlossenen Zyklus.")}</p></>
   };
   const connections = <section className="connections" aria-label={t("Verbindungen und Datenqualität")}>
@@ -436,7 +449,7 @@ function App() {
       </>}
       {tab === 'Verlauf' && <HistoryPanel />}
       {tab === 'Steuerung' && <div className="control-page">
-        <SortableMetrics group="control" label={t("Steuerungsstatus")} className="control-status-grid" editing={editingOrder} keys={normalizeOrder(layout.orders.control, controlKeys)} labels={controlLabels} save={layout.save} render={(key, attrs, controls) => <section key={key} {...attrs} className={'panel ' + (attrs.className ?? '')} aria-label={key === 'indoor' ? localizeText('Innen – nur lesen') : localizeText(controlLabels[key])}>{localizeText(controls)}{localizeText(controlContents[key])}</section>} />
+        <SortableMetrics group="control" label={t("Steuerungsstatus")} className="control-status-grid" editing={editingOrder} keys={controlOrder} labels={controlLabels} save={layout.save} render={(key, attrs, controls) => <section key={key} {...attrs} className={'panel ' + (attrs.className ?? '')} aria-label={key === 'indoor' ? localizeText('Innen – nur lesen') : localizeText(controlLabels[key])}>{localizeText(controls)}{localizeText(controlContents[key])}</section>} />
         {simulatorControl || liveTest || liveControl ? <SimulatorControlPanel liveTest={!!liveTest} liveControl={liveControl} extendedEnabled={system?.capabilities?.includes("extendedCommands") ?? false} sterilizationEnabled={system?.capabilities?.includes("sterilizationCommands") ?? false} /> : <Unavailable>{t("Dieses Release liest ausschließlich Messwerte. Heizungssteuerung benötigt eine separate Freigabe.")}</Unavailable>}
       </div>}
       {tab === 'Ereignisse' && <><div className="event-status">{localizeText(card('activeError', 'compact', {}, undefined, 2))}</div><EventsPanel /></>}

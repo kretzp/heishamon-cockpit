@@ -14,6 +14,15 @@ Only signed-in administrators can save changes. Readers and operators see the sh
 
 ## Measurements and animation
 
+From 1.1.0, a status strip above **Hydraulics & energy flow** shows the
+Comfort/Efficiency heating regulation and quiet mode, each with a chart button.
+On narrow screens the statuses wrap onto separate rows. Stale and retained
+values are marked as stale; missing or invalid states are unknown. These
+read-only displays do not change settings or drive animations. Switching is
+available in Control through its confirmation flow. See
+[heating regulation](HEATING-REGULATION.md) for the TOP139 publishing prerequisite
+and the distinction from heating curve/direct target selection.
+
 Flow temperature, return temperature, temperature difference and water pressure are displayed with exactly two decimal places throughout the System model view, including the diagram, component inspector and measurement explorer. Number formatting follows the selected interface language.
 
 Pump rotation and water-flow animation both follow valid pump-speed readings (`pumpSpeed`, rpm). A positive pump speed enables both animations, and their tempo increases proportionally with pump speed and the configured animation-speed multiplier. At 2,000 rpm and the default multiplier, water-flow animation takes 1.45 seconds per cycle and pump rotation takes 1.2 seconds. Water flow remains a displayed measurement and does not determine circulation or animation tempo. Fan animation follows fan speed, and refrigerant animation follows compressor frequency. Current activity is derived from compressor operation, valve position, defrost state and the selected operating mode. Selecting a mode alone does not indicate active heating. With the compressor at 0 Hz, positive pump speed means **Circulation**, and 0 rpm means **Standby**. Missing, invalid, stale, retained or negative pump-speed readings leave this activity **Unknown** and stop both hydraulic animations; water flow is never used as a fallback. A valid `heatpumpState` of 0 indicates **Off**, taking priority over circulation, standby, heating, cooling and hot water. Defrosting retains highest priority. Pump and water-flow animation can still show pump run-on while the activity is Off. Pump circulation and fan run-on may remain visible independently of the compressor.

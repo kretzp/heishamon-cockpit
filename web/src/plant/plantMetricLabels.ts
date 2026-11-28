@@ -12,6 +12,7 @@ export const plantMetricLabels: Record<string, string> = {
   "heatpumpState": "Wärmepumpenstatus",
   "operatingMode": "Gewählte Betriebsart",
   "heatingControlMode": "Heizregelung",
+  "heatingRegulation": "Heizungsregelung",
   "internalHeaterState": "Interner Heizstabstatus",
   "indoorTemperature": "Raumtemperatur",
   "defrostState": "Abtaustatus",

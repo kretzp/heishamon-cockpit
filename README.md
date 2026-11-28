@@ -33,6 +33,7 @@ by [Sturmi77](https://github.com/Sturmi77).
 - Administrator, reader and reader/writer accounts with hashed passwords and optional [30-day remembered sign-in](documentation/INSTALLATION.md#remembered-sign-in).
 - Administrator settings for users, MQTT connection, HeishaMon topic base and control mode.
 - Control activation and deactivation without an application restart, with separate confirmation for heat-pump commands.
+- [Comfort / Efficiency heating regulation](documentation/HEATING-REGULATION.md): confirmed switching beside Quiet mode, current status in Overview and the system model, and its own operating-state history chart. Requires fresh TOP139 MQTT readings from HeishaMon's installer topic group.
 - Optional [relay switching](documentation/RELAYS.md): two cards with direct manual toggles, receipt/retained metadata and on/off history diagrams; disabled by default.
 - An authenticated MCP stdio bridge using the same application accounts and permissions.
 - Interface languages: English, German, French, Spanish, Italian and Portuguese.

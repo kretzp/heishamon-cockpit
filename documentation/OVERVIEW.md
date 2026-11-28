@@ -1,7 +1,7 @@
 # Overview cards
 
 Choose **Overview → Arrange tiles** to show the visibility checkboxes for the
-upper readings, system measurements and the five lower operating-state cards. Select or clear a checkbox to show or
+upper readings, system measurements and the six lower operating-state cards. Select or clear a checkbox to show or
 hide a card. Drag visible cards or use their keyboard controls to change order.
 Visibility and ordering are saved in the current browser, not shared between
 devices. Existing order preferences are preserved when enabling new cards.
@@ -40,5 +40,13 @@ places. Its chart, table and CSV contain both readings. Its German heading is
 and retains its separately configured room and target temperature sources.
 
 In Arrange tiles, the **Visible operating states** group sits directly above the
-lower heat pump, heater, heating control, quiet mode and error-status cards.
+lower heat pump, heater, curve/direct selection, quiet mode, Comfort/Efficiency
+heating regulation and error-status cards.
 Each has its own visibility checkbox; the choice persists after reloading.
+
+From 1.1.0, **Heating control** shows Comfort or Efficiency using TOP139
+`main/Heating_Control`. It is separate from TOP76's heating curve/direct target
+selection. Existing saved layouts initially insert the new state after quiet
+mode. Its chart button opens the recorded state intervals; unavailable readings
+remain unknown and stale readings retain their quality marker. See
+[heating regulation](HEATING-REGULATION.md) for MQTT setup and switching.

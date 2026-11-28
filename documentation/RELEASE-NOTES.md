@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.1.0 — Heating regulation: comfort and efficiency, 2026-11-28
+
+- Select Comfort or Efficiency under Control, next to Quiet mode. Changes use the existing explicit confirmation, command log and fresh readback; selecting a value alone sends no command.
+- Show the current heating regulation in Overview and display both heating regulation and quiet mode above Hydraulics & energy flow in the system model, with buttons to open their charts. Preserve saved layouts and place the new control beside quiet mode.
+- Record heating regulation as its own operating-state history chart with translated labels, exact intervals in the measurement dialog and gaps for missing or stale data. Existing history is preserved without backfilling older readings.
+- Read HeishaMon TOP139 Heating_Control and send SetHeatingControl with 0 for Comfort or 1 for Efficiency, without retained commands. Keep this separate from TOP76 Heating_Mode, which selects the heating curve or a direct target.
+- Explain the requirement to publish the HeishaMon installer topic group. Commands remain unavailable without fresh, non-retained values and enabled operator control; no automatic switching or configuration changes are introduced.
+- Translate the new controls, statuses and explanations into all six supported languages. Add simulator, MQTT transport, history, confirmation and desktop/mobile regression coverage. No database schema migration is required; real-device write acceptance remains unverified.
+
 ## 1.0.7 — Daily consumption and outdoor temperature, 2026-11-27
 
 - Store completed days in the history database on first access. Recalculate the current day and average valid outdoor temperature readings.

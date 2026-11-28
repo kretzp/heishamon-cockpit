@@ -58,7 +58,7 @@ try {
   const confirm=()=>api.post('/api/v1/commands/'+command.id+'/confirm',{headers:{'X-CSRF-TOKEN':token},data:{confirmed:true}});
   assert.equal((await confirm()).status(),202); assert.equal((await confirm()).status(),202);
   assert.equal((await state(api,command.id,'observedMatchingState')).observedValue,-6);
-  browser=await chromium.launch({headless:true});
+  browser=await chromium.launch({headless:true,channel:'chromium'});
   for(const mobile of [false,true]) {
     const uiHost=await start(mobile ? 'ui-mobile' : 'ui-desktop');
     const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},isMobile:mobile,hasTouch:mobile});
@@ -78,6 +78,47 @@ try {
     await page.getByRole('button',{name:'Abmelden',exact:true}).click(); await page.getByRole('button',{name:'Anmelden',exact:true}).waitFor();
     await context.close(); await stop(uiHost.child);
   }
+  const regulationHost=await start('heating-regulation',{Control__Enabled:'false',LiveControl__Enabled:'true',LiveControl__Armed:'true'});
+  const regulationApi=await request.newContext({baseURL:regulationHost.origin});
+  assert.equal((await (await regulationApi.get('/api/v1/system')).json()).source,'simulator');
+  for(const mobile of [false,true]) {
+    const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},isMobile:mobile,hasTouch:mobile});
+    const page=await context.newPage(); await page.goto(regulationHost.origin);
+    await page.getByRole('button',{name:'Steuerung',exact:true}).click();
+    await page.getByLabel('Benutzername',{exact:true}).fill('operator'); await page.getByLabel('Passwort',{exact:true}).fill(password);
+    await page.getByRole('button',{name:'Anmelden',exact:true}).click(); await page.getByRole('button',{name:'Abmelden',exact:true}).waitFor();
+    await page.getByLabel('Parameter',{exact:true}).selectOption('setHeatingRegulation');
+    const desired=page.getByLabel(/Gewünschter Wert/);
+    await desired.selectOption(mobile?'1':'0');
+    await page.getByText(mobile?'Beginnt mit reduzierter Leistung zum Energiesparen.':'Regelt schneller hoch, um die gewünschte Vorlauftemperatur zu erreichen.',{exact:true}).waitFor();
+    const before=await (await regulationApi.get('/api/v1/snapshot')).json();
+    assert.equal(before.values.find(v=>v.key==='heatingRegulation').value,mobile?0:1);
+    const created=page.waitForResponse(r=>r.url()===regulationHost.origin+'/api/v1/commands'&&r.request().method()==='POST');
+    await page.getByRole('button',{name:'Änderung prüfen',exact:true}).click();
+    const newCommand=await (await created).json();
+    const confirm=page.getByRole('button',{name:'Jetzt im Simulator bestätigen',exact:true}); await confirm.waitFor();
+    assert.equal(await confirm.isDisabled(),true);
+    await page.getByLabel('Ich bestätige diese Änderung im Simulator.').check(); await confirm.click();
+    const authenticatedApi=await request.newContext({baseURL:regulationHost.origin,storageState:await context.storageState()});
+    assert.equal((await state(authenticatedApi,newCommand.id,'observedMatchingState')).observedValue,mobile?1:0);
+    await authenticatedApi.dispose();
+    const expected=mobile?'Effizienz':'Komfort';
+    await page.getByRole('button',{name:'Übersicht',exact:true}).click();
+    await page.getByRole('article',{name:'Heizungsregelung',exact:true}).getByText(expected,{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Anlagenmodell',exact:true}).click();
+    assert.match(await page.locator('.plant-operating-status').innerText(),new RegExp(expected));
+    await page.screenshot({path:path.join(work,`regulation-${mobile?'mobile':'desktop'}.png`)});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await page.getByRole('button',{name:'Steuerung',exact:true}).click();
+    await page.getByRole('button',{name:'Abmelden',exact:true}).click();
+    await context.close();
+    if(!mobile)await new Promise(r=>setTimeout(r,31000));
+  }
+  const end=new Date(), begin=new Date(end.getTime()-180000);
+  const recorded=await (await regulationApi.get('/api/v1/history?'+new URLSearchParams({keys:'heatingRegulation',from:begin.toISOString(),to:end.toISOString(),bucketSeconds:'5'}))).json();
+  assert.ok(recorded.series[0].points.some(p=>p.value===0&&p.quality==='valid'));
+  assert.ok(recorded.series[0].points.some(p=>p.value===1&&p.quality==='valid'));
+  await regulationApi.dispose(); await stop(regulationHost.child);
   const copiedSession=await api.storageState();
   const badLogin=await api.post('/api/v1/auth/login',{headers:{'X-CSRF-TOKEN':token},data:{username:'operator',password:randomBytes(24).toString('hex')}}); assert.equal(badLogin.status(),401);
   let limited=false;

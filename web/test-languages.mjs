@@ -29,6 +29,23 @@ test('all catalogue entries contain five translations with identical placeholder
   }
 });
 
+test('heating regulation modes and explanations translate in all six languages', () => {
+  const sources = ['Heizungsregelung', 'Regelung und Flüstermodus',
+    'HeishaMon muss aktuelle Werte der Heizungsregelung über MQTT veröffentlichen. Dazu muss die Themengruppe „Installateur“ in HeishaMon aktiviert sein.',
+    'Regelt schneller hoch, um die gewünschte Vorlauftemperatur zu erreichen.', 'Beginnt mit reduzierter Leistung zum Energiesparen.'];
+  for (const [language, comfort, efficiency] of [['de','Komfort','Effizienz'], ['en','Comfort','Efficiency'],
+    ['fr','Confort','Efficacité'], ['es','Confort','Eficiencia'], ['it','Comfort','Efficienza'], ['pt','Conforto','Eficiência']]) {
+    setLanguage(language);
+    assert.equal(stateLabel('heatingRegulation', 0), `${comfort} (0)`);
+    assert.equal(stateLabel('heatingRegulation', 1), `${efficiency} (1)`);
+    for (const source of sources) {
+      assert.ok(catalog[source], source);
+      if (language !== 'de') assert.notEqual(t(source), source);
+    }
+  }
+  setLanguage('de');
+});
+
 test('language selection, interpolation and derived labels keep stable data identifiers', () => {
   for (const [language, overview, locale] of [['de', 'Übersicht', 'de-DE'], ['en', 'Overview', 'en-GB'], ['fr', 'Vue d’ensemble', 'fr-FR'], ['es', 'Resumen', 'es-ES'], ['it', 'Panoramica', 'it-IT'], ['pt', 'Visão geral', 'pt-PT']]) {
     setLanguage(language);

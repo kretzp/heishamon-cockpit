@@ -61,9 +61,9 @@ h2 { font-size: 1.334rem; font-weight: 650; color: #101c36; margin-bottom: 20px;
 .plant-metric .metric-icon { height: 88px; width: 104px; margin-bottom: 14px; stroke-width: 1.1; filter: drop-shadow(0 4px 2px #15305012); }
 .plant-metric .value { font-size: 1.518rem; font-weight: 600; margin: 8px 0; }
 .plant-metric .metric-top { gap: 5px; }
-.plant-details { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding-top: 15px; border-color: #e7edf5; }
+.plant-details { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; padding-top: 15px; border-color: #e7edf5; }
 .plant-details .metric-top { align-items: start; }
-.plant-details h3 { font-size: .84rem; }
+.plant-details h3 { font-size: .84rem; min-width: 0; overflow-wrap: anywhere; }
 .plant-details .value { font-size: .88rem; }
 .age { font-size: .7rem; }
 .control-panel { padding: 22px; }
@@ -97,7 +97,7 @@ button.primary:disabled { background: #edf4ff; color: #566f99; border-color: #ba
   .header-connection, .header-age { padding-left: 14px; }
 }
 @media (max-width: 1100px) { .header-age { display: none; }.header-state { font-size: .85rem; }.header-mode { font-size: .75rem; }.plant-metric .metric-icon { width: 68px; height: 72px; }.plant-metric .value { font-size: 1.242rem; } }
-@media (min-width: 961px) { .plant-details { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 961px) { .plant-details { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (max-width: 960px) { .overview-layout { grid-template-columns: 1fr; }.control-panel { display: none; }.header-state { display: flex; }.temperature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.header-connection small { display: none; }.app-header { gap: 12px; }.header-connection { font-size: .75rem; } }
 @media (max-width: 650px) {
   .layout { display: flex; flex-direction: column; }
@@ -148,7 +148,7 @@ button.primary:disabled { background: #edf4ff; color: #566f99; border-color: #ba
 .control-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .control-status-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 .control-status-grid > .panel { min-width: 0; padding: 18px; }
-.control-status-grid h2 { margin-bottom: 12px; font-size: 1.1rem; }
+.control-status-grid h2 { min-width: 0; overflow-wrap: anywhere; margin-bottom: 12px; font-size: 1.1rem; }
 .control-status-grid .compact { padding: 10px 0; }
 .control-status-grid .compact .value { font-size: 1.1rem; }
 .control-status-grid .field-note { font-size: .8rem; margin: 10px 0 0; }

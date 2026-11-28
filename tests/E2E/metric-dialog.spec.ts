@@ -197,9 +197,9 @@ test('quiet mode appears in overview order, opens by keyboard and follows operat
     })) } });
   });
   await page.goto('/'); await openOverview(page);
-  await expect(page.locator('.plant-details [data-sort-key]')).toHaveCount(5);
+  await expect(page.locator('.plant-details [data-sort-key]')).toHaveCount(6);
   expect(await page.locator('.plant-details [data-sort-key]').evaluateAll(cards => cards.map(card => card.getAttribute('data-sort-key'))))
-    .toEqual(['heatpumpState', 'internalHeaterState', 'heatingControlMode', 'quietMode', 'activeError']);
+    .toEqual(['heatpumpState', 'internalHeaterState', 'heatingControlMode', 'quietMode', 'heatingRegulation', 'activeError']);
   await page.getByRole('button', { name: 'Flüstermodus – Diagramm öffnen', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -233,10 +233,10 @@ test('date fields and range actions align in tile charts and history', async ({ 
   expect(Math.max(...historyBottoms) - Math.min(...historyBottoms)).toBeLessThan(1);
 });
 
-test('five overview status tiles share a desktop row without overflow and remain readable on mobile', async ({ page }) => {
+test('six overview status tiles share a desktop row without overflow and remain readable on mobile', async ({ page }) => {
   await page.goto('/'); await openOverview(page);
   const cards = page.locator('.plant-details > article');
-  await expect(cards).toHaveCount(5);
+  await expect(cards).toHaveCount(6);
   for (const width of [1920, 1440, 1280, 1024, 390, 320]) {
     await page.setViewportSize({ width, height: 1000 });
     const boxes = await cards.evaluateAll(items => items.map(item => {
@@ -348,8 +348,9 @@ test('all numerical overview tiles use supported history keys and state charts r
   await expect.poll(async () => (await (await request.get('/api/v1/storage')).json()).state).toBe('ready');
   await page.goto('/'); await openOverview(page);
   const keys = await page.locator('[data-sort-key]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-sort-key')!).filter(k => k !== 'activeError'));
-  expect(keys.length).toBe(25);
+  expect(keys.length).toBe(26);
   expect(keys).toContain('heishamonCop');
+  expect(keys).toContain('heatingRegulation');
   for (const key of keys) {
     const q = new URLSearchParams({ keys: key, from: new Date(Date.now() - 3600000).toISOString(), to: new Date().toISOString(), bucketSeconds: '30' });
     const response = await request.get('/api/v1/history?' + q);

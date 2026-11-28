@@ -26,3 +26,7 @@ summary { cursor: pointer; padding: 12px 0; }summary:focus-visible { outline: 3p
 @media (max-width: 650px) { .event-list li { grid-template-columns: 1fr; gap: 5px; }.history-chart { min-height: 150px; }.history-panel .toolbar { align-items: stretch; }.history-panel .segments button { flex: 1 0 auto; }.history-panel .toolbar label { width: 100%; } }
 .independent-history { display: grid; gap: 1.5rem; min-width: 0; }
 .independent-history > .history-panel { min-width: 0; }
+.history-panel h2 { min-width: 0; overflow-wrap: anywhere; }
+.history-panel > button { max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; }
+.history-panel > label { display: block; min-width: 0; overflow-wrap: anywhere; }
+.history-panel > label select { display: block; min-width: 0; max-width: 100%; }

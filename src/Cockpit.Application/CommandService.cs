@@ -47,6 +47,7 @@ public sealed class CommandService
     private static double? Number(TelemetryValue v) => v.Value switch { double d => d, int i => i, _ => null };
     private static string[] Keys(string type) => type switch {
         "setQuietMode" => ["quietMode", "activeError"],
+        "setHeatingRegulation" => ["heatingRegulation", "activeError"],
         "setOperatingMode" => ["operatingMode", "activeError"],
         "setIndoorTemperature" => ["zone1HeatRequest", "zone1SensorMode", "zonesState", "operatingMode", "activeError"],
         "startSterilization" or "setSterilizationTemperature" or "setSterilizationMaxTime" => ["dhwTargetTemperature", "dhwHeatDelta", "operatingMode", "activeError", "sterilizationState", "sterilizationTemperature", "sterilizationMaxTime"],

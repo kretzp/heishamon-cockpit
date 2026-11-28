@@ -1,0 +1,60 @@
+{
+  "sourceSha256": "023f064a8a9882af04bdc5cd2ee381f8f95f223e8fbbc5325f798f5ad514c1aa",
+  "translations": {
+    "de": {
+      "title": "Heizungsregelung: Komfort und Effizienz",
+      "items": [
+        "Unter Steuerung neben dem Flüstermodus zwischen Komfort und Effizienz wählen. Änderungen verwenden die vorhandene ausdrückliche Bestätigung, das Befehlsprotokoll und aktuelle Rücklesewerte. Die Auswahl allein sendet keinen Befehl.",
+        "Der aktuelle Modus erscheint in der Übersicht. Im Anlagenmodell stehen Heizungsregelung und Flüstermodus über Hydraulik & Energiefluss, jeweils mit Diagrammzugang. Gespeicherte Anordnungen bleiben erhalten; die neue Steuerung wird neben dem Flüstermodus eingefügt.",
+        "Die Heizungsregelung erhält ein eigenes Zustandsdiagramm mit übersetzten Bezeichnungen, genauen Intervallen im Messwertdialog und Lücken bei fehlenden oder veralteten Daten. Vorhandene Historie bleibt erhalten; ältere Werte werden nicht nachträglich ergänzt.",
+        "HeishaMon TOP139 Heating_Control wird gelesen. SetHeatingControl sendet 0 für Komfort oder 1 für Effizienz ohne Retain. TOP76 Heating_Mode für Heizkurve oder Festwert bleibt eine getrennte Einstellung.",
+        "Die Oberfläche erklärt die erforderliche Veröffentlichung der HeishaMon-Themengruppe Installateur. Ohne aktuelle, nicht-retained Werte und freigegebene Anlagensteuerung bleibt die Umschaltung gesperrt. Es gibt keine automatische Umschaltung oder Konfigurationsänderung.",
+        "Bedienelemente, Zustände und Erklärungen sind in allen sechs Sprachen verfügbar. Simulator-, MQTT-, Historien-, Bestätigungs- und Desktop-/Mobiltests sind ergänzt. Keine Datenbankschemaänderung erforderlich; die Schreibannahme am echten Gerät ist weiterhin ungeprüft."
+      ]
+    },
+    "fr": {
+      "title": "Régulation du chauffage : confort et efficacité",
+      "items": [
+        "Choisir Confort ou Efficacité dans Contrôle, à côté du mode silencieux. Les modifications utilisent la confirmation explicite, le journal des commandes et une relecture récente. La sélection seule n’envoie aucune commande.",
+        "Le mode actuel apparaît dans la vue d’ensemble. La régulation et le mode silencieux figurent au-dessus de l’hydraulique et des flux d’énergie du modèle, avec accès aux graphiques. Les dispositions enregistrées sont conservées et le nouveau contrôle se place à côté du mode silencieux.",
+        "La régulation dispose de son propre historique d’état avec libellés traduits, intervalles précis dans le dialogue de mesure et lacunes pour les données absentes ou périmées. L’historique existant est conservé sans ajout rétroactif de valeurs.",
+        "Lecture de HeishaMon TOP139 Heating_Control et envoi de SetHeatingControl avec 0 pour Confort ou 1 pour Efficacité, sans conservation MQTT. TOP76 Heating_Mode, courbe de chauffe ou consigne directe, reste distinct.",
+        "L’interface explique la publication nécessaire du groupe de sujets installateur dans HeishaMon. Les commandes restent bloquées sans valeurs récentes non conservées et sans commande opérateur activée. Aucun changement automatique de mode ou de configuration.",
+        "Contrôles, états et explications traduits dans les six langues. Ajout de tests du simulateur, MQTT, historique, confirmation et interfaces bureau/mobile. Aucune migration du schéma nécessaire ; l’acceptation des écritures par un appareil réel reste non vérifiée."
+      ]
+    },
+    "es": {
+      "title": "Regulación de calefacción: confort y eficiencia",
+      "items": [
+        "Seleccionar Confort o Eficiencia en Control, junto al modo silencioso. Los cambios usan la confirmación explícita, el registro de comandos y una lectura reciente. Seleccionar un valor no envía ningún comando.",
+        "El modo actual aparece en Resumen. La regulación y el modo silencioso se muestran sobre Hidráulica y flujo de energía en el modelo, con acceso a sus gráficos. Se conservan las disposiciones guardadas y el nuevo control se sitúa junto al modo silencioso.",
+        "La regulación tiene su propio gráfico de estados con etiquetas traducidas, intervalos precisos en el diálogo de medición y huecos para datos ausentes o antiguos. El historial existente se conserva sin rellenar lecturas anteriores.",
+        "Se lee HeishaMon TOP139 Heating_Control y se envía SetHeatingControl con 0 para Confort o 1 para Eficiencia, sin retención MQTT. TOP76 Heating_Mode, curva o consigna directa, sigue siendo una configuración distinta.",
+        "La interfaz explica que debe publicarse el grupo de temas de instalador en HeishaMon. Los comandos permanecen bloqueados sin valores recientes no retenidos y sin control autorizado. No se introducen cambios automáticos de modo ni de configuración.",
+        "Controles, estados y explicaciones traducidos a los seis idiomas. Se añaden pruebas de simulador, MQTT, historial, confirmación y escritorio/móvil. No requiere migración del esquema; la aceptación de escritura en un equipo real sigue sin verificarse."
+      ]
+    },
+    "it": {
+      "title": "Regolazione del riscaldamento: comfort ed efficienza",
+      "items": [
+        "Selezionare Comfort o Efficienza in Controllo, accanto alla modalità silenziosa. Le modifiche usano conferma esplicita, registro dei comandi e rilettura recente. La sola selezione non invia comandi.",
+        "La modalità attuale appare nella panoramica. Regolazione e modalità silenziosa sono visualizzate sopra Idraulica e flusso energetico nel modello, con accesso ai grafici. Le disposizioni salvate restano valide e il nuovo controllo viene inserito accanto alla modalità silenziosa.",
+        "La regolazione ha un proprio grafico di stato con etichette tradotte, intervalli precisi nella finestra della misura e lacune per dati mancanti o obsoleti. Lo storico esistente resta intatto senza aggiungere letture retroattive.",
+        "Lettura di HeishaMon TOP139 Heating_Control e invio di SetHeatingControl con 0 per Comfort o 1 per Efficienza, senza retain MQTT. TOP76 Heating_Mode, curva o obiettivo diretto, resta un’impostazione distinta.",
+        "L’interfaccia spiega che deve essere pubblicato il gruppo di argomenti installatore di HeishaMon. I comandi restano bloccati senza valori recenti non retained e senza controllo operatore abilitato. Nessun cambio automatico di modalità o configurazione.",
+        "Controlli, stati e spiegazioni tradotti nelle sei lingue. Aggiunti test per simulatore, MQTT, storico, conferma e interfacce desktop/mobile. Nessuna migrazione dello schema richiesta; l’accettazione della scrittura sul dispositivo reale resta da verificare."
+      ]
+    },
+    "pt": {
+      "title": "Regulação do aquecimento: conforto e eficiência",
+      "items": [
+        "Selecionar Conforto ou Eficiência em Controlo, junto do modo silencioso. As alterações usam confirmação explícita, registo de comandos e leitura recente. A seleção por si só não envia comandos.",
+        "O modo atual aparece na visão geral. A regulação e o modo silencioso surgem acima de Hidráulica e fluxo de energia no modelo, com acesso aos gráficos. As disposições guardadas são mantidas e o novo controlo é inserido junto do modo silencioso.",
+        "A regulação tem um gráfico de estados próprio com nomes traduzidos, intervalos precisos no diálogo de medição e lacunas para dados ausentes ou desatualizados. O histórico existente é preservado sem preencher leituras anteriores.",
+        "Leitura de HeishaMon TOP139 Heating_Control e envio de SetHeatingControl com 0 para Conforto ou 1 para Eficiência, sem retenção MQTT. TOP76 Heating_Mode, curva ou alvo direto, continua a ser uma definição distinta.",
+        "A interface explica a publicação necessária do grupo de tópicos do instalador no HeishaMon. Os comandos ficam bloqueados sem valores recentes não retidos e sem controlo autorizado. Não são introduzidas mudanças automáticas de modo ou configuração.",
+        "Controlos, estados e explicações traduzidos nas seis línguas. Adicionados testes de simulador, MQTT, histórico, confirmação e desktop/móvel. Não requer migração do esquema; a aceitação de escrita pelo equipamento real continua por verificar."
+      ]
+    }
+  }
+}

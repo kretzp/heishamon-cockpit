@@ -16,6 +16,30 @@ public sealed class HistoryTests : IDisposable
             [new("flowTemperature", value, "°C", quality, time.AddSeconds(-5), null, false, "main/Main_Outlet_Temp", SourceKind.Simulator)]);
     private static HistoryQuery Query(DateTimeOffset from, int seconds = 30, int bucket = 30) => new(["flowTemperature"], from, from.AddSeconds(seconds), bucket);
     [Fact]
+    public async Task HeatingRegulationPersistsChangesAndQualityGapsWithoutBackfilling()
+    {
+        using (var store = Open())
+        {
+            await store.InitializeAsync(default);
+            foreach (var (offset, value, quality) in new[] { (30, 1, Quality.Valid), (60, 0, Quality.Valid), (90, 0, Quality.Stale), (120, 1, Quality.Valid) })
+            {
+                var time = Start.AddSeconds(offset);
+                var snapshot = new Snapshot(1, Guid.NewGuid(), time, true, Availability.Online, quality,
+                    [new("heatingRegulation", value, "enum", quality, time, null, quality == Quality.Stale, "main/Heating_Control", SourceKind.Simulator)]);
+                await store.CaptureAsync(snapshot, true, default);
+            }
+        }
+        using var reopened = Open();
+        await reopened.InitializeAsync(default);
+        var query = new HistoryQuery(["heatingRegulation"], Start, Start.AddSeconds(150), 30);
+        var series = Assert.Single((await reopened.QueryAsync(query, default)).Series);
+        Assert.Equal(new double?[] { null, 1, 0, null, 1 }, series.Points.Select(p => p.Value));
+        var intervals = Assert.Single((await reopened.IntervalsAsync(query, default)).Series).Intervals;
+        Assert.Equal(new[] { 1, 0, 1 }, intervals.Select(i => i.Value));
+        Assert.DoesNotContain(intervals, i => i.From < Start.AddSeconds(30));
+        Assert.DoesNotContain(intervals, i => i.From < Start.AddSeconds(120) && i.To > Start.AddSeconds(90));
+    }
+    [Fact]
     public async Task DallasValuesSurviveRestartAndAliasChangesWithQualityGapsAndCsv()
     {
         const string key = "ds18b20_28abcdef01234567";

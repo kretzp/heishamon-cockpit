@@ -13,6 +13,15 @@ The device profile is a read-only model display, also visible in read-only mode.
 Control is no longer restricted to selecting the former fixed L-series profile. The internal setup token is now `aquarea-heishamon`; existing `aquarea-l-wh-wdg` setups still load and are migrated when saved again. Model identification, including an unknown or missing identifier, does not enable control or certify compatibility. All existing confirmation checkboxes remain required. Checking them alone does not activate control: select **Enable control**, complete the confirmations and click **Save control settings**. See [SUPPORTED-DEVICES.md](SUPPORTED-DEVICES.md) for source evidence and unresolved compatibility questions. Firmware and individual commands are not automatically verified or restricted by the profile. In a simulator, an enabled configuration selects the normal control-capable scenario. Commands remain subject to server-side role checks, freshness and mode guards, audit, per-command confirmation and readback. MQTT acknowledgement or a matching observation does not prove that the heat pump executed a particular command. Account access and broker connection alone do not grant permission to change a real installation.
 
 
+## Heating regulation: Comfort / Efficiency
+
+Version 1.1.0 adds heating regulation next to quiet mode in Control, in Overview,
+in the system model and as an independent state-history chart. It uses TOP139
+`Heating_Control`, not TOP76's curve/direct selection. Fresh MQTT publications
+from HeishaMon's installer topic group are required. Switching uses the existing
+per-command confirmation and readback and does not enable control automatically.
+See [heating regulation setup, topics and limitations](HEATING-REGULATION.md).
+
 ## Relay switching
 
 The two HeishaMon relay switches additionally require the separately saved

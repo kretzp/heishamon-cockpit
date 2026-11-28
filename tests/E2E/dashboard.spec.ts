@@ -25,7 +25,8 @@ test('overview visibility keeps new tiles opt-in and persists both sections', as
   }
   await page.getByRole('checkbox', { name: 'Durchfluss', exact: true }).uncheck();
   const statusVisibility = page.getByRole('group', { name: 'Sichtbare Betriebszustände', exact: true });
-  await expect(statusVisibility.getByRole('checkbox')).toHaveCount(5);
+  await expect(statusVisibility.getByRole('checkbox')).toHaveCount(6);
+  await expect(statusVisibility.getByRole('checkbox', { name: 'Heizungsregelung', exact: true })).toBeChecked();
   await statusVisibility.getByRole('checkbox', { name: 'Flüstermodus', exact: true }).uncheck();
   await page.reload();
   await openOverview(page);
@@ -618,7 +619,7 @@ test('state timelines show stable colors and enum labels inside duration bars', 
   await page.locator('[data-history-kind="state"][aria-label="Wärmepumpe"]').getByLabel('Von (UTC)').fill('2026-09-20T10:00');
   await page.locator('[data-history-kind="state"][aria-label="Wärmepumpe"]').getByLabel('Bis (UTC)').fill('2026-09-20T11:00');
   await page.locator('[data-history-kind="state"][aria-label="Wärmepumpe"]').getByRole('button', { name: 'Zeitraum anzeigen' }).click();
-  await expect(page.locator('.state-timeline')).toHaveCount(7);
+  await expect(page.locator('.state-timeline')).toHaveCount(8);
   const pump = page.locator('.state-timeline').filter({ has: page.getByRole('heading', { name: 'Wärmepumpe', exact: true }) });
   await expect(pump.locator('svg text').filter({ hasText: 'Aus (0)' })).toBeVisible();
   await expect(pump.locator('svg text').filter({ hasText: 'Ein (1)' })).toHaveCount(2);
@@ -1000,13 +1001,13 @@ test('control cards reorder independently and persist without moving the final p
   await expect(toggle).toHaveAttribute('aria-pressed','false');
   await toggle.click();
   const cards=page.locator('.control-status-grid > [data-sort-key]');
-  await expect(cards).toHaveCount(5);
+  await expect(cards).toHaveCount(6);
   const handle=page.getByRole('button', {name:'Betriebsart verschieben',exact:true});
   await handle.focus(); await page.keyboard.press('ArrowRight');
   await expect(cards.nth(1)).toHaveAttribute('data-sort-key','mode');
   await expect(handle).toBeFocused();
   await page.getByRole('button', {name:'Sterilisation nach vorne',exact:true}).click();
-  await expect(cards.nth(3)).toHaveAttribute('data-sort-key','sterilization');
+  await expect(cards.nth(4)).toHaveAttribute('data-sort-key','sterilization');
   await expect(page.locator('.control-page > :last-child [data-sort-key]')).toHaveCount(0);
   await expect(page.locator('.control-page > :last-child .sort-controls')).toHaveCount(0);
   await page.getByRole('button', {name:'Anordnung fertig',exact:true}).click();
@@ -1015,7 +1016,7 @@ test('control cards reorder independently and persist without moving the final p
   await expect(page.locator('.temperature-grid > article').nth(1)).toHaveClass(/flowTemperature/);
   await page.getByRole('button', {name:'Steuerung',exact:true}).click();
   await expect(cards.nth(1)).toHaveAttribute('data-sort-key','mode');
-  await expect(cards.nth(3)).toHaveAttribute('data-sort-key','sterilization');
+  await expect(cards.nth(4)).toHaveAttribute('data-sort-key','sterilization');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
 });
 
