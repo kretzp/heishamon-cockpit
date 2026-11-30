@@ -120,11 +120,16 @@ test('E3 real analysis APIs validate requests and return calendar quality', asyn
 
 test('E3 clicking a calendar cell selects its actual date', async ({ page }) => {
   await fixtures(page); await page.goto('/'); await page.getByRole('button', { name: 'Verlauf', exact: true }).click();
-  const cell = page.locator('.energy-calendar path[fill="#f6db9c"]').first();
-  await cell.scrollIntoViewIfNeeded();
-  const request = page.waitForRequest(r => r.url().includes('/history/cop?') && new URL(r.url()).searchParams.get('from') === '2026-01-08T00:00:00.000Z');
-  const bounds = await cell.boundingBox();
-  await page.mouse.click(bounds!.x + bounds!.width / 2, bounds!.y + bounds!.height / 2); await request;
+  const calendar = page.locator('.energy-calendar');
+  // ECharts can replace SVG paths while resizing after scroll. Keep scrolling
+  // on the stable container and let locator.click retry the current cell.
+  await calendar.scrollIntoViewIfNeeded();
+  const cell = calendar.locator('path[fill="#f6db9c"]').first();
+  const request = page.waitForRequest(r => r.url().includes('/history/cop?'));
+  await cell.click({ position: { x: 2, y: 2 } });
+  const selected = new URL((await request).url());
+  expect(selected.searchParams.get('from')).toBe('2026-01-08T00:00:00.000Z');
+  expect(selected.searchParams.get('to')).toBe('2026-01-09T00:00:00.000Z');
   await expect(page.locator('[data-history-kind="efficiency"]').getByLabel('Live folgen', { exact: true })).not.toBeChecked();
 });
 
