@@ -1,0 +1,69 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>OpenIddict.EntityFrameworkCore</id>
+    <version>7.10.0</version>
+    <authors>Kévin Chalet</authors>
+    <requireLicenseAcceptance>true</requireLicenseAcceptance>
+    <license type="expression">Apache-2.0</license>
+    <licenseUrl>https://licenses.nuget.org/Apache-2.0</licenseUrl>
+    <icon>Icon.png</icon>
+    <projectUrl>https://openiddict.com/</projectUrl>
+    <description>Entity Framework Core stores for OpenIddict.</description>
+    <copyright>© Kévin Chalet. All rights reserved.</copyright>
+    <tags>authentication jwt openidconnect openiddict security entityframeworkcore</tags>
+    <repository type="git" url="https://github.com/openiddict/openiddict-core.git" commit="a8d7fdb544a1c50e6bdcea3e42e5d424d50af434" />
+    <dependencies>
+      <group targetFramework="net10.0">
+        <dependency id="OpenIddict.Core" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="OpenIddict.EntityFrameworkCore.Models" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="Microsoft.EntityFrameworkCore.Relational" version="10.0.15" exclude="Build,Analyzers" />
+      </group>
+      <group targetFramework="net11.0">
+        <dependency id="OpenIddict.Core" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="OpenIddict.EntityFrameworkCore.Models" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="Microsoft.EntityFrameworkCore.Relational" version="11.0.0" exclude="Build,Analyzers" />
+      </group>
+      <group targetFramework=".NETFramework4.6.2">
+        <dependency id="OpenIddict.Core" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="OpenIddict.EntityFrameworkCore.Models" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="Microsoft.EntityFrameworkCore.Relational" version="2.3.0" exclude="Build,Analyzers" />
+        <dependency id="System.Interactive.Async" version="[3.2.0, 4.0.0)" exclude="Build,Analyzers" />
+      </group>
+      <group targetFramework=".NETFramework4.7.2">
+        <dependency id="OpenIddict.Core" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="OpenIddict.EntityFrameworkCore.Models" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="Microsoft.EntityFrameworkCore.Relational" version="2.3.0" exclude="Build,Analyzers" />
+        <dependency id="System.Interactive.Async" version="[3.2.0, 4.0.0)" exclude="Build,Analyzers" />
+      </group>
+      <group targetFramework=".NETFramework4.8">
+        <dependency id="OpenIddict.Core" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="OpenIddict.EntityFrameworkCore.Models" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="Microsoft.EntityFrameworkCore.Relational" version="2.3.0" exclude="Build,Analyzers" />
+        <dependency id="System.Interactive.Async" version="[3.2.0, 4.0.0)" exclude="Build,Analyzers" />
+      </group>
+      <group targetFramework="net8.0">
+        <dependency id="OpenIddict.Core" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="OpenIddict.EntityFrameworkCore.Models" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="Microsoft.EntityFrameworkCore.Relational" version="8.0.34" exclude="Build,Analyzers" />
+      </group>
+      <group targetFramework="net9.0">
+        <dependency id="OpenIddict.Core" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="OpenIddict.EntityFrameworkCore.Models" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="Microsoft.EntityFrameworkCore.Relational" version="9.0.23" exclude="Build,Analyzers" />
+      </group>
+      <group targetFramework=".NETStandard2.0">
+        <dependency id="OpenIddict.Core" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="OpenIddict.EntityFrameworkCore.Models" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="Microsoft.EntityFrameworkCore.Relational" version="2.3.0" exclude="Build,Analyzers" />
+        <dependency id="System.Interactive.Async" version="[3.2.0, 4.0.0)" exclude="Build,Analyzers" />
+      </group>
+      <group targetFramework=".NETStandard2.1">
+        <dependency id="OpenIddict.Core" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="OpenIddict.EntityFrameworkCore.Models" version="7.10.0" exclude="Build,Analyzers" />
+        <dependency id="Microsoft.EntityFrameworkCore.Relational" version="2.3.0" exclude="Build,Analyzers" />
+        <dependency id="System.Interactive.Async" version="[3.2.0, 4.0.0)" exclude="Build,Analyzers" />
+      </group>
+    </dependencies>
+  </metadata>
+</package>

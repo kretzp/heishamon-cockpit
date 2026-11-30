@@ -57,5 +57,47 @@
     "packages": [
       "@rolldown/binding-win32-x64-msvc@1.2.16"
     ]
+  },
+  {
+    "file": "mcp-extensions-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/dotnet/extensions/25f07afa51034e37b334210642d7dc5f191c142d/LICENSE",
+    "packages": [
+      "microsoft.extensions.ai.abstractions@10.11.0"
+    ]
+  },
+  {
+    "file": "mcp-identitymodel-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/8b16f418b3d587416d293e9ba34c5d310781cdb3/LICENSE.txt",
+    "packages": [
+      "microsoft.identitymodel.abstractions@8.23.0",
+      "microsoft.identitymodel.jsonwebtokens@8.23.0",
+      "microsoft.identitymodel.logging@8.23.0",
+      "microsoft.identitymodel.protocols@8.23.0",
+      "microsoft.identitymodel.tokens@8.23.0"
+    ]
+  },
+  {
+    "file": "mcp-sdk-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/modelcontextprotocol/csharp-sdk/4cbf42ef107763f0bc75c358af8cb2dfe47a769a/LICENSE",
+    "packages": [
+      "modelcontextprotocol@2.4.0",
+      "modelcontextprotocol.aspnetcore@2.4.0",
+      "modelcontextprotocol.core@2.4.0"
+    ]
+  },
+  {
+    "file": "mcp-openiddict-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/openiddict/openiddict-core/a8d7fdb544a1c50e6bdcea3e42e5d424d50af434/LICENSE.md",
+    "packages": [
+      "openiddict.abstractions@7.10.0",
+      "openiddict.core@7.10.0",
+      "openiddict.entityframeworkcore@7.10.0",
+      "openiddict.entityframeworkcore.models@7.10.0",
+      "openiddict.server@7.10.0",
+      "openiddict.server.aspnetcore@7.10.0",
+      "openiddict.validation@7.10.0",
+      "openiddict.validation.aspnetcore@7.10.0",
+      "openiddict.validation.serverintegration@7.10.0"
+    ]
   }
 ]

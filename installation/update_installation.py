@@ -311,6 +311,9 @@ def update(target: Path, package: Path, runtime: str, service: Service | None = 
         check_port(port)
         copy_tree(target, candidate, preserve_acl=True)
         # Remove obsolete program content only inside the private candidate tree.
+        obsolete_bridge = candidate / "cockpit_mcp.py"
+        if obsolete_bridge.is_file():
+            obsolete_bridge.unlink()
         for name in ("wwwroot", "runtimes", "third-party"):
             path = candidate / name
             if path.exists():

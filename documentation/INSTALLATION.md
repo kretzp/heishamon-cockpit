@@ -36,7 +36,14 @@ For an unfinished initial setup, change to the installation directory and run `.
 
 Version **0.9.1** adds a final optional service prompt, default **no**, to all installation routes. With yes, automatic startup is registered and the application starts immediately and connects to MQTT. Windows uses checksum-pinned WinSW as LocalService; Linux/Pi use a systemd system service under the installing user's UID/GID. For an existing service, choose Abort (`a/A`), Delete and reinstall (`d/D`), or Start (`s/S`); invalid input repeats the question. Enter defaults to Abort. See [service commands, logs, removal and verification scope](SERVICE.md).
 
-The source installers verify Python 3.10+ with SSL for MCP. Windows installs missing Python with WinGet for the current user; Linux and Pi use apt where available. Extracted package installers do not install Python or native system prerequisites. Configure the MCP client separately.
+The source installers verify Python 3.10+ with SSL for installation updates. Windows installs missing Python with WinGet for the current user; Linux and Pi use apt where available. Extracted package installers do not install Python or native system prerequisites. Configure the MCP client separately.
+
+MCP runs in the C# backend and defaults off. Administrators enable the server and,
+separately, writing under Settings > MCP; both choices persist across restarts.
+See [MCP configuration](MCP.md), [Claude app setup](MCP-CLAUDE.md) and
+[ChatGPT app setup](MCP-CHATGPT.md). Cloud connectors need an appropriate reachable
+HTTPS endpoint; the installer's self-signed local certificate does not by itself
+establish cloud trust.
 
 Installed HTTPS instances listen on IPv4 interfaces and require login. The certificate includes current IPv4 addresses at setup time; verify its fingerprint on each client. Changed addresses can require a replacement certificate. Firewall rules and certificate trust are configured separately.
 

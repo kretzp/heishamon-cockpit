@@ -1,8 +1,10 @@
 import { aboutEntries } from './aboutEntries.ts';
+import { mcpEntries } from './mcpEntries.ts';
 import { plantEntries } from './plantEntries.ts';
 // German source keys with English, French, Spanish, Italian and Portuguese UI translations.
 // Technical identifiers, user-entered text and persisted audit messages are not translated.
 export const catalog: Record<string, readonly [string, string, string, string, string]> = {
+  ...mcpEntries,
   ...plantEntries,
   ...aboutEntries,
   'Tagesmittel aus gültigen aufgezeichneten Außentemperaturen. Fehlende Messungen werden nicht ergänzt.': ['Daily mean of valid recorded outdoor temperatures. Missing readings are not filled in.', 'Moyenne quotidienne des températures extérieures valides enregistrées. Les mesures manquantes ne sont pas complétées.', 'Media diaria de las temperaturas exteriores válidas registradas. No se rellenan las mediciones ausentes.', 'Media giornaliera delle temperature esterne valide registrate. Le misure mancanti non vengono integrate.', 'Média diária das temperaturas exteriores válidas registadas. As medições em falta não são preenchidas.'],

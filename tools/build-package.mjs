@@ -25,7 +25,6 @@ run('dotnet', ['publish', 'src/Cockpit.Web/Cockpit.Web.csproj', '-c', 'Release',
 for (const privatePath of ['data', 'appsettings.Local.json']) {
   if (existsSync(join(stage, 'app', privatePath))) throw Error(`Local installation data must not enter packages: ${privatePath}`);
 }
-copyFileSync(join(root, 'tools', 'cockpit_mcp.py'), join(stage, 'app', 'cockpit_mcp.py'));
 for (const notice of ['LICENSE', 'COPYRIGHT']) copyFileSync(join(root, notice), join(stage, 'app', notice));
 copyFileSync(join(root, 'THIRD-PARTY-NOTICES.md'), join(stage, 'app', 'THIRD-PARTY-NOTICES.md'));
 cpSync(join(root, 'third-party'), join(stage, 'app', 'third-party'), { recursive: true });

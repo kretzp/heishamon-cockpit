@@ -35,7 +35,7 @@ by [Sturmi77](https://github.com/Sturmi77).
 - Control activation and deactivation without an application restart, with separate confirmation for heat-pump commands.
 - [Comfort / Efficiency heating regulation](documentation/HEATING-REGULATION.md): confirmed switching beside Quiet mode, current status in Overview and the system model, and its own operating-state history chart. Requires fresh TOP139 MQTT readings from HeishaMon's installer topic group.
 - Optional [relay switching](documentation/RELAYS.md): two cards with direct manual toggles, receipt/retained metadata and on/off history diagrams; disabled by default.
-- An authenticated MCP stdio bridge using the same application accounts and permissions.
+- An integrated C# HTTP MCP server using the same application accounts and permissions.
 - Interface languages: English, German, French, Spanish, Italian and Portuguese.
 
 <img width="2556" height="1236" alt="image" src="https://github.com/user-attachments/assets/65136594-1df2-439f-91c3-987de839825d" />
@@ -54,7 +54,7 @@ An existing HeishaMon installation and reachable MQTT broker are required for re
 
 The observed Raspberry Pi target runs Debian 12 ARM64; Raspberry Pi OS specifically has not yet been independently verified. The Pi installer rejects 32-bit systems. Windows ARM64 and macOS are not supported by these installers.
 
-Source builds require internet access. The installers provide pinned Node.js and .NET build tools. Python 3.10+ with SSL is required for MCP: Windows installs it with WinGet when needed; Linux and Pi use apt when available. See each guide for prerequisite details and failure handling.
+Source builds require internet access. The installers provide pinned Node.js and .NET build tools. Python 3.10+ with SSL is required for installation updates: Windows installs it with WinGet when needed; Linux and Pi use apt when available. See each guide for prerequisite details and failure handling.
 
 ## Install from source
 
@@ -247,15 +247,39 @@ These readings describe the HeishaMon measurement boundary and do not establish 
 
 ## MCP integration
 
-Installation includes `cockpit_mcp.py`. Configure your MCP client to launch it with the detected Python interpreter and the running application's HTTPS URL:
+Detailed guides: [server setup and operation](documentation/MCP.md),
+[Claude app](documentation/MCP-CLAUDE.md), [ChatGPT app](documentation/MCP-CHATGPT.md),
+and [architecture, migration and verification](documentation/MCP-DEVELOPMENT.md).
+The app guides distinguish local desktop access from cloud connections and document
+the required static OAuth client registration and current compatibility limits.
 
-```text
-python /path/to/installation/cockpit_mcp.py --url https://localhost:5080 --ca-file /path/to/trusted-certificate.pem
-```
+MCP is hosted by the C# backend at `https://<cockpit-host>:<port>/mcp`.
+Both the server and write access are **off by default**. An administrator can enable
+them separately under **Settings > MCP**. Both switches persist across restarts and
+apply immediately. Switching off rejects subsequent calls and discards open drafts.
+The UI displays a warning in the selected language: writes are used at the user's
+own risk, with no liability accepted for resulting damage.
 
-Replace the paths and port for your installation. The CA file must be a trusted PEM certificate appropriate for the server; TLS verification remains enabled. A `.pfx` file is not a PEM CA file.
+Register your MCP client's client ID and exact redirect URL in the same settings
+panel. Connect using Streamable HTTP and OAuth authorization code with PKCE S256.
+Sign in with an existing Cockpit account in the browser and explicitly consent to
+the client's permissions: `cockpit.read`, optionally `cockpit.control` (writer/admin)
+and `cockpit.settings` (admin). Clients needing reconnects may request `offline_access`.
+Readers cannot write. Device control still requires the ordinary Cockpit control
+release, and every concrete change requires preparation and human confirmation.
+There are no user-management, relay or autonomous-control MCP tools.
 
-Provide `COCKPIT_MCP_USERNAME` and `COCKPIT_MCP_PASSWORD` securely through the MCP client's process environment. They identify an existing Cockpit account. Do not commit credentials or place passwords in command-line arguments. MCP writing is disabled by default; it additionally requires `COCKPIT_MCP_ALLOW_WRITES=1`, a writer/admin account, enabled server control and explicit command confirmation. The bridge uses stdio and authenticates through the application API. It does not connect directly to MQTT or the database. Client registration is not automatic.
+For LAN access or a reverse proxy, set `Mcp:PublicUrl` in local configuration (or
+`Mcp__PublicUrl` in the environment) to the canonical externally accessible HTTPS
+origin, e.g. `https://cockpit.example:5080/`, **before starting the backend**. The
+hostname, port, trusted certificate and proxy HTTPS forwarding must match. The
+fallback is localhost; plain HTTP is permitted only for isolated loopback use.
+No extra listener or firewall rule is created. See [MCP details](documentation/MCP.md).
+
+The old Python MCP bridge and its stdio launcher are removed. Update existing client
+configuration to the HTTP URL and OAuth registration; old environment credentials
+and `COCKPIT_MCP_ALLOW_WRITES` no longer enable access. Python remains required by
+installation/update tooling, not by MCP.
 
 ## Containers
 
@@ -264,7 +288,16 @@ interactive HTTPS/account setup, see [container instructions](documentation/CONT
 
 ## Development and verification
 
+All project documentation must be written in English. See
+[contribution guidelines](CONTRIBUTING.md#documentation-language).
+
 The build pins are in `global.json`, `.node-version` and dependency lockfiles. With matching tools available:
+
+After changing dependencies or restore/build settings, run
+`node tools/refresh-lockfiles.mjs`. It regenerates ordinary solution locks and each
+runtime lock from the actual self-contained publish, then proves all three publishes
+and the solution restore in locked mode. Review and commit the affected locks with
+the dependency change. Installation and CI builds continue to use locked restore.
 
 ```sh
 dotnet test Cockpit.slnx

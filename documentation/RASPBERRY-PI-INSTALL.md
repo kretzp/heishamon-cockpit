@@ -95,6 +95,6 @@ To check the application without contacting the configured broker, use `Source=s
 
 A systemd service with automatic startup is optional (default no). Firewall rules, certificate trust and backup jobs are not configured. To restrict future starts to the Pi itself, set `Access:ListenAddress` to `localhost` in the local configuration. Non-loopback access requires HTTPS and login.
 
-## MCP Python prerequisite
+## Python prerequisite for installation updates
 
-The source installer verifies Python 3.10+ with SSL and the required standard-library modules. If Python is missing or unusable, it installs the distribution Python package using apt and sudo and verifies it again. If the distribution cannot provide Python 3.10+, upgrade the distribution or provide a compatible python3 on PATH. No pip packages are required. The interpreter path is printed; configure it with cockpit_mcp.py in your MCP client. The installer does not start or register the bridge or store MCP login credentials.
+The source installer verifies Python 3.10+ with SSL and the required standard-library modules. If Python is missing or unusable, it installs the distribution Python package using apt and sudo and verifies it again. If the distribution cannot provide Python 3.10+, upgrade the distribution or provide a compatible python3 on PATH. No pip packages are required. Python is used by installation updates. MCP runs in the C# backend and is disabled by default; configure it under Settings > MCP.

@@ -1,4 +1,5 @@
 import { TemperatureSettings } from './TemperatureSettings';
+import { McpSettings } from './McpSettings';
 import { AlternativePowerFields, type AlternativePowerOptions } from './AlternativePowerFields';
 import { settingsText as st } from './i18n/settings';
 import { t, text as localizeText, getLocale } from "./i18n/core";
@@ -169,6 +170,7 @@ export function SettingsPanel({
     { id: 'control', label: 'Steuerung & Relais', icon: 'valve' },
     { id: 'power', label: 'Leistungsdaten', icon: 'flow' },
     { id: 'temperature', label: 'Temperaturdaten', icon: 'thermometer' },
+    ...(session?.role === 'admin' ? [{ id: 'mcp', label: 'MCP', icon: 'lock' as IconName }] : []),
     ...(session?.role === 'admin' || enabled && !session?.loginRequired ? [{ id: 'users', label: 'Benutzer & Zugriff', icon: 'lock' as IconName }] : [])
   ];
   const activeSection = sections.some(item => item.id === section) ? section : 'general';
@@ -217,6 +219,7 @@ export function SettingsPanel({
             <SettingsFooter dirty={dirty.relays} busy={busy} disabled={!operator || pendingReduction && !pendingConfirmed.relays} onDiscard={() => void act(() => discard('relays'))} saveLabel={t('Relais-Einstellung speichern')} />
           </form>}
         </section>
+        {session?.role === 'admin' && <section id="settings-mcp" role="tabpanel" aria-labelledby="settings-tab-mcp" hidden={activeSection !== 'mcp'}><McpSettings csrfToken={session.csrfToken} /></section>}
         <section id="settings-temperature" role="tabpanel" aria-labelledby="settings-tab-temperature" hidden={activeSection !== 'temperature'}>
           <TemperatureSettings enabled={!!operator} csrfToken={session?.csrfToken ?? ''} />
         </section>

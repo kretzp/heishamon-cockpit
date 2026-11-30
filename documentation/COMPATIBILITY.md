@@ -8,6 +8,6 @@
 
 Raspberry Pi OS specifically has not been independently verified. 32-bit Raspberry Pi systems, Windows ARM64 and macOS are not supported by these installers. Broader OS-version support is not established by these checks.
 
-Python 3.10+ with SSL is required for MCP. Automatic Windows installation requires WinGet. The missing-Python Windows installation branch has been tested with a simulated package manager; an actual fresh Python installation remains a release-verification item.
+Python 3.10+ with SSL is required for installation updates. Automatic Windows installation requires WinGet. The missing-Python Windows installation branch has been tested with a simulated package manager; an actual fresh Python installation remains a release-verification item.
 
 MCP client registration and complete client workflows require validation with the chosen client. Device compatibility and command support depend on the heat pump, firmware and installation; see [supported devices](SUPPORTED-DEVICES.md).

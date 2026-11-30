@@ -1,5 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
+    <PackageReference Include="OpenIddict.Server.AspNetCore" Version="7.10.0" />
+    <PackageReference Include="OpenIddict.Validation.AspNetCore" Version="7.10.0" />
+    <PackageReference Include="OpenIddict.Validation.ServerIntegration" Version="7.10.0" />
+    <PackageReference Include="OpenIddict.EntityFrameworkCore" Version="7.10.0" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Cockpit.Infrastructure/Cockpit.Infrastructure.csproj" />
     <ProjectReference Include="../../tools/Cockpit.Simulator/Cockpit.Simulator.csproj" />
   </ItemGroup>

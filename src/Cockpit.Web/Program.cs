@@ -182,8 +182,21 @@ if (dynamicControl is not null || liveControl || controlEnabled) {
     builder.Services.AddSingleton(sp => new RelayService(store, dynamicControl is not null ? dynamicControl : sp.GetRequiredService<ICommandTransport>(),
         () => settings.Read().EnableRelaySwitching && (dynamicControl?.Active ?? (liveControl || controlEnabled)), relayPermissionGate));
 }
+if (authenticationEnabled)
+{
+    var mcpOrigin = new Uri(builder.Configuration["Mcp:PublicUrl"] ?? $"{(localHttps || requireControlHttps ? "https" : "http")}://localhost:{localPort}/");
+    builder.Services.AddCockpitMcp(Path.GetDirectoryName(Path.GetFullPath(usersPath))!, mcpOrigin, loopbackOnly && !requireControlHttps);
+    builder.Services.AddSingleton(new McpRuntime(source, settingsEnabled, () => SystemInfo()));
+}
+object SystemInfo() => new
+{
+    appVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version!.ToString(3), plantName = settings.Read().PlantName, settingsEnabled, enableRelaySwitching = settings.Read().EnableRelaySwitching, source,
+    capabilities = new[] { "snapshot", "liveTelemetry", "history", "events", "csv" }.Concat(liveControl || dynamicControl?.Active == true ? new[] { source == "mqtt" ? "liveCommands" : "simulatorCommands", "heatingCurveCommands", "sterilizationCommands", "extendedCommands" } : controlEnabled ? new[] { "simulatorCommands" } : liveTest.Enabled ? new[] { "boundedLiveTest" } : curveOptions.Enabled ? new[] { "heatingCurveCommands" } : Array.Empty<string>()),
+    liveControlArmed = dynamicControl?.Active ?? (liveControl && (source == "simulator" || curveOptions.ConnectionEnabled)), readOnly = !(commandsEnabled || dynamicControl?.Active == true), instanceId = store.InstanceId
+};
 var app = builder.Build();
 if (requireControlHttps) app.UseForwardedHeaders();
+if (authenticationEnabled) { await app.InitializeCockpitMcpAsync(); app.UseCockpitMcpGate(requireControlHttps); }
 if (authenticationEnabled) app.MapSimulatorControl(requireControlHttps, dynamicControl is not null || commandsEnabled && (!curveOptions.Enabled || liveControl), loginRequired);
 else app.MapGet("/api/v1/auth/session", () => Results.Ok(new { loginRequired = false, authenticated = false }));
 // The replacement proxy must fail closed against older or unprotected hosts.
@@ -199,6 +212,7 @@ if (loginRequired) app.Use(async (context, next) => {
     await next(context);
 });
 app.MapSettings(settingsEnabled, historyPolicy, source);
+if (authenticationEnabled) { app.MapMcpWriteSettings(); app.MapCockpitMcp(); }
 app.MapPlantModelSettings(authenticationEnabled);
 if (dynamicControl is not null || liveControl || controlEnabled)
     app.MapPost("/api/v1/commands/relays/{relay}", async (string relay, RelayInput input, RelayService relays) =>
@@ -218,11 +232,7 @@ app.Use(async (context, next) =>
 });
 app.UseDefaultFiles();
 app.UseStaticFiles();
-app.MapGet("/api/v1/system", () => new
-{
-    appVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version!.ToString(3), plantName = settings.Read().PlantName, settingsEnabled, enableRelaySwitching = settings.Read().EnableRelaySwitching, source, capabilities = new[] { "snapshot", "liveTelemetry", "history", "events", "csv" }.Concat(liveControl || dynamicControl?.Active == true ? new[] { source == "mqtt" ? "liveCommands" : "simulatorCommands", "heatingCurveCommands", "sterilizationCommands", "extendedCommands" } : controlEnabled ? new[] { "simulatorCommands" } : liveTest.Enabled ? new[] { "boundedLiveTest" } : curveOptions.Enabled ? new[] { "heatingCurveCommands" } : Array.Empty<string>()),
-    liveControlArmed = dynamicControl?.Active ?? (liveControl && (source == "simulator" || curveOptions.ConnectionEnabled)), readOnly = !(commandsEnabled || dynamicControl?.Active == true), instanceId = store.InstanceId
-});
+app.MapGet("/api/v1/system", () => SystemInfo());
 app.MapGet("/api/v1/snapshot", () => store.Read());
 app.MapGet("/health/live", () => Results.Ok(new { status = "alive" }));
 // Storage must initialize successfully; device reachability is not readiness.

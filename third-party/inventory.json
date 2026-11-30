@@ -5745,6 +5745,456 @@
       ],
       "ownerConfirmed": false,
       "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.bcl.cryptography",
+      "version": "10.0.2",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.bcl.cryptography-10.0.2/microsoft.bcl.cryptography.nuspec",
+          "sha256": "800f66eb2f30b229597ab0d86e497efa8471c6217823e4b74186c4b863361750"
+        },
+        {
+          "path": "nuget/microsoft.bcl.cryptography-10.0.2/THIRD-PARTY-NOTICES.TXT",
+          "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.extensions.ai.abstractions",
+      "version": "10.11.0",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.extensions.ai.abstractions-10.11.0/microsoft.extensions.ai.abstractions.nuspec",
+          "sha256": "a1905fb3a7b802b2fe94379612df717f70e071bb1fbe0e08a725e9f98709998b"
+        },
+        {
+          "path": "nuget/microsoft.extensions.ai.abstractions-10.11.0/README.md",
+          "sha256": "1cbdb1688e060e347c0f29c9630efc124f65a74d8196c1cc93e7f69f42fb3760"
+        },
+        {
+          "path": "nuget/microsoft.extensions.ai.abstractions-10.11.0/mcp-extensions-LICENSE.txt",
+          "sha256": "47f0ad8ba753eae5de6178291cd8f38bbb42d2368b177f8e11714ad17c701275",
+          "upstream": "https://raw.githubusercontent.com/dotnet/extensions/25f07afa51034e37b334210642d7dc5f191c142d/LICENSE"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.extensions.diagnostics.abstractions",
+      "version": "10.0.14",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.extensions.diagnostics.abstractions-10.0.14/microsoft.extensions.diagnostics.abstractions.nuspec",
+          "sha256": "c59bd8324c35c11479b900c9cad4c0564114434690cb80706b0655b825929ddf"
+        },
+        {
+          "path": "nuget/microsoft.extensions.diagnostics.abstractions-10.0.14/THIRD-PARTY-NOTICES.TXT",
+          "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.extensions.fileproviders.abstractions",
+      "version": "10.0.14",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.extensions.fileproviders.abstractions-10.0.14/microsoft.extensions.fileproviders.abstractions.nuspec",
+          "sha256": "e422d4b53db87382462366bfff06e306b455c80be57c5a76f4702aa3d872245a"
+        },
+        {
+          "path": "nuget/microsoft.extensions.fileproviders.abstractions-10.0.14/THIRD-PARTY-NOTICES.TXT",
+          "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.extensions.hosting.abstractions",
+      "version": "10.0.14",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.extensions.hosting.abstractions-10.0.14/microsoft.extensions.hosting.abstractions.nuspec",
+          "sha256": "2064d327783638544ae0e331c114be6edcdceb45b61374384d607ffe05ecb87b"
+        },
+        {
+          "path": "nuget/microsoft.extensions.hosting.abstractions-10.0.14/THIRD-PARTY-NOTICES.TXT",
+          "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.identitymodel.abstractions",
+      "version": "8.23.0",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.identitymodel.abstractions-8.23.0/microsoft.identitymodel.abstractions.nuspec",
+          "sha256": "dd4e4b0fee609f0ea6966626ade118b8fc2f7928f090f75348b4515104430d3c"
+        },
+        {
+          "path": "nuget/microsoft.identitymodel.abstractions-8.23.0/README.md",
+          "sha256": "97815ead25484fa18c54f31b78ba899e16865c052a21e5a17200b21ce2dac207"
+        },
+        {
+          "path": "nuget/microsoft.identitymodel.abstractions-8.23.0/mcp-identitymodel-LICENSE.txt",
+          "sha256": "cba03f5387b05405e56b688376421acae396136af4b5116738dc6e5160f87ddd",
+          "upstream": "https://raw.githubusercontent.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/8b16f418b3d587416d293e9ba34c5d310781cdb3/LICENSE.txt"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.identitymodel.jsonwebtokens",
+      "version": "8.23.0",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.identitymodel.jsonwebtokens-8.23.0/microsoft.identitymodel.jsonwebtokens.nuspec",
+          "sha256": "a50b19a82a2861a0cd403aa4e1b490bf0870a4db8d61727f33354dd11bb3903c"
+        },
+        {
+          "path": "nuget/microsoft.identitymodel.jsonwebtokens-8.23.0/README.md",
+          "sha256": "97815ead25484fa18c54f31b78ba899e16865c052a21e5a17200b21ce2dac207"
+        },
+        {
+          "path": "nuget/microsoft.identitymodel.jsonwebtokens-8.23.0/mcp-identitymodel-LICENSE.txt",
+          "sha256": "cba03f5387b05405e56b688376421acae396136af4b5116738dc6e5160f87ddd",
+          "upstream": "https://raw.githubusercontent.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/8b16f418b3d587416d293e9ba34c5d310781cdb3/LICENSE.txt"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.identitymodel.logging",
+      "version": "8.23.0",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.identitymodel.logging-8.23.0/microsoft.identitymodel.logging.nuspec",
+          "sha256": "70843ba2f0077976a00760fa2ecb26b8279e461472787543ce7abf1b255f8e4b"
+        },
+        {
+          "path": "nuget/microsoft.identitymodel.logging-8.23.0/README.md",
+          "sha256": "97815ead25484fa18c54f31b78ba899e16865c052a21e5a17200b21ce2dac207"
+        },
+        {
+          "path": "nuget/microsoft.identitymodel.logging-8.23.0/mcp-identitymodel-LICENSE.txt",
+          "sha256": "cba03f5387b05405e56b688376421acae396136af4b5116738dc6e5160f87ddd",
+          "upstream": "https://raw.githubusercontent.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/8b16f418b3d587416d293e9ba34c5d310781cdb3/LICENSE.txt"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.identitymodel.protocols",
+      "version": "8.23.0",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.identitymodel.protocols-8.23.0/microsoft.identitymodel.protocols.nuspec",
+          "sha256": "95088b0615403c94b201578020864249268919c3aaf682fec9f8a31428b89477"
+        },
+        {
+          "path": "nuget/microsoft.identitymodel.protocols-8.23.0/README.md",
+          "sha256": "97815ead25484fa18c54f31b78ba899e16865c052a21e5a17200b21ce2dac207"
+        },
+        {
+          "path": "nuget/microsoft.identitymodel.protocols-8.23.0/mcp-identitymodel-LICENSE.txt",
+          "sha256": "cba03f5387b05405e56b688376421acae396136af4b5116738dc6e5160f87ddd",
+          "upstream": "https://raw.githubusercontent.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/8b16f418b3d587416d293e9ba34c5d310781cdb3/LICENSE.txt"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.identitymodel.tokens",
+      "version": "8.23.0",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.identitymodel.tokens-8.23.0/microsoft.identitymodel.tokens.nuspec",
+          "sha256": "7ad463e3b534382c36fa560ad089ef8ffe21f75355f691b63b0744b505965be5"
+        },
+        {
+          "path": "nuget/microsoft.identitymodel.tokens-8.23.0/README.md",
+          "sha256": "97815ead25484fa18c54f31b78ba899e16865c052a21e5a17200b21ce2dac207"
+        },
+        {
+          "path": "nuget/microsoft.identitymodel.tokens-8.23.0/mcp-identitymodel-LICENSE.txt",
+          "sha256": "cba03f5387b05405e56b688376421acae396136af4b5116738dc6e5160f87ddd",
+          "upstream": "https://raw.githubusercontent.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/8b16f418b3d587416d293e9ba34c5d310781cdb3/LICENSE.txt"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "modelcontextprotocol",
+      "version": "2.4.0",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "path": "nuget/modelcontextprotocol-2.4.0/modelcontextprotocol.nuspec",
+          "sha256": "73eab4a96f8e6997165a9b2f266082bec4c7d16e399eb969576ac8472ef2f6b4"
+        },
+        {
+          "path": "nuget/modelcontextprotocol-2.4.0/README.md",
+          "sha256": "2f4d74305e3c4cb31f12487c9e717a9b3f82cf0df4425ec664396fc8328599b4"
+        },
+        {
+          "path": "nuget/modelcontextprotocol-2.4.0/mcp-sdk-LICENSE.txt",
+          "sha256": "7c6a686d2b34b86ad8c726e0ac4d76903b525f251d73e617f8db3879fa8f11fc",
+          "upstream": "https://raw.githubusercontent.com/modelcontextprotocol/csharp-sdk/4cbf42ef107763f0bc75c358af8cb2dfe47a769a/LICENSE"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "modelcontextprotocol.aspnetcore",
+      "version": "2.4.0",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "path": "nuget/modelcontextprotocol.aspnetcore-2.4.0/modelcontextprotocol.aspnetcore.nuspec",
+          "sha256": "c8569aa6e695c6bf794b08ebf690cb5243fc895c0c6edf8de3307bf250eac64c"
+        },
+        {
+          "path": "nuget/modelcontextprotocol.aspnetcore-2.4.0/README.md",
+          "sha256": "2f4d74305e3c4cb31f12487c9e717a9b3f82cf0df4425ec664396fc8328599b4"
+        },
+        {
+          "path": "nuget/modelcontextprotocol.aspnetcore-2.4.0/mcp-sdk-LICENSE.txt",
+          "sha256": "7c6a686d2b34b86ad8c726e0ac4d76903b525f251d73e617f8db3879fa8f11fc",
+          "upstream": "https://raw.githubusercontent.com/modelcontextprotocol/csharp-sdk/4cbf42ef107763f0bc75c358af8cb2dfe47a769a/LICENSE"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "modelcontextprotocol.core",
+      "version": "2.4.0",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "path": "nuget/modelcontextprotocol.core-2.4.0/modelcontextprotocol.core.nuspec",
+          "sha256": "33355643f9c6ec73a16632fe3e0c09eff14a030ec1250f16b19f6ce9975a7ba4"
+        },
+        {
+          "path": "nuget/modelcontextprotocol.core-2.4.0/README.md",
+          "sha256": "2f4d74305e3c4cb31f12487c9e717a9b3f82cf0df4425ec664396fc8328599b4"
+        },
+        {
+          "path": "nuget/modelcontextprotocol.core-2.4.0/mcp-sdk-LICENSE.txt",
+          "sha256": "7c6a686d2b34b86ad8c726e0ac4d76903b525f251d73e617f8db3879fa8f11fc",
+          "upstream": "https://raw.githubusercontent.com/modelcontextprotocol/csharp-sdk/4cbf42ef107763f0bc75c358af8cb2dfe47a769a/LICENSE"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "openiddict.abstractions",
+      "version": "7.10.0",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "path": "nuget/openiddict.abstractions-7.10.0/openiddict.abstractions.nuspec",
+          "sha256": "01d6016c4a50cdad0cf09f323624a69ab43c78824319f2ecaca7ee864f66e6bd"
+        },
+        {
+          "path": "nuget/openiddict.abstractions-7.10.0/mcp-openiddict-LICENSE.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "upstream": "https://raw.githubusercontent.com/openiddict/openiddict-core/a8d7fdb544a1c50e6bdcea3e42e5d424d50af434/LICENSE.md"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "openiddict.core",
+      "version": "7.10.0",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "path": "nuget/openiddict.core-7.10.0/openiddict.core.nuspec",
+          "sha256": "262e42bd24d9e55a4c332761fff12cae631055c411481fb2a285162589a26526"
+        },
+        {
+          "path": "nuget/openiddict.core-7.10.0/mcp-openiddict-LICENSE.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "upstream": "https://raw.githubusercontent.com/openiddict/openiddict-core/a8d7fdb544a1c50e6bdcea3e42e5d424d50af434/LICENSE.md"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "openiddict.entityframeworkcore",
+      "version": "7.10.0",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "path": "nuget/openiddict.entityframeworkcore-7.10.0/openiddict.entityframeworkcore.nuspec",
+          "sha256": "f67fac5e8a4fc622b4e0f2d995dff0880ee322743ab9977201242c01012829a5"
+        },
+        {
+          "path": "nuget/openiddict.entityframeworkcore-7.10.0/mcp-openiddict-LICENSE.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "upstream": "https://raw.githubusercontent.com/openiddict/openiddict-core/a8d7fdb544a1c50e6bdcea3e42e5d424d50af434/LICENSE.md"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "openiddict.entityframeworkcore.models",
+      "version": "7.10.0",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "path": "nuget/openiddict.entityframeworkcore.models-7.10.0/openiddict.entityframeworkcore.models.nuspec",
+          "sha256": "68a6e509d4161efc95d89aea60c53ed577bf9d17ec4417003c76c89cb65d6fb0"
+        },
+        {
+          "path": "nuget/openiddict.entityframeworkcore.models-7.10.0/mcp-openiddict-LICENSE.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "upstream": "https://raw.githubusercontent.com/openiddict/openiddict-core/a8d7fdb544a1c50e6bdcea3e42e5d424d50af434/LICENSE.md"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "openiddict.server",
+      "version": "7.10.0",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "path": "nuget/openiddict.server-7.10.0/openiddict.server.nuspec",
+          "sha256": "89002653b3a8e2330955ae3e4ca68dc5dbc86aa80cf0b2c0990cdc1e514a2d33"
+        },
+        {
+          "path": "nuget/openiddict.server-7.10.0/mcp-openiddict-LICENSE.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "upstream": "https://raw.githubusercontent.com/openiddict/openiddict-core/a8d7fdb544a1c50e6bdcea3e42e5d424d50af434/LICENSE.md"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "openiddict.server.aspnetcore",
+      "version": "7.10.0",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "path": "nuget/openiddict.server.aspnetcore-7.10.0/openiddict.server.aspnetcore.nuspec",
+          "sha256": "695a4bf13999a62a38d95d7a2f79498732674890fae656ecfa7e0e93ff3b8793"
+        },
+        {
+          "path": "nuget/openiddict.server.aspnetcore-7.10.0/mcp-openiddict-LICENSE.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "upstream": "https://raw.githubusercontent.com/openiddict/openiddict-core/a8d7fdb544a1c50e6bdcea3e42e5d424d50af434/LICENSE.md"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "openiddict.validation",
+      "version": "7.10.0",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "path": "nuget/openiddict.validation-7.10.0/openiddict.validation.nuspec",
+          "sha256": "2affed4149064129331fee2e53f465246aebeb3ef6cbec9d167386c607372aee"
+        },
+        {
+          "path": "nuget/openiddict.validation-7.10.0/mcp-openiddict-LICENSE.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "upstream": "https://raw.githubusercontent.com/openiddict/openiddict-core/a8d7fdb544a1c50e6bdcea3e42e5d424d50af434/LICENSE.md"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "openiddict.validation.aspnetcore",
+      "version": "7.10.0",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "path": "nuget/openiddict.validation.aspnetcore-7.10.0/openiddict.validation.aspnetcore.nuspec",
+          "sha256": "27c2834362b182e0ea13e9192fa4a8054f954e297e15e0ab912094674d328f46"
+        },
+        {
+          "path": "nuget/openiddict.validation.aspnetcore-7.10.0/mcp-openiddict-LICENSE.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "upstream": "https://raw.githubusercontent.com/openiddict/openiddict-core/a8d7fdb544a1c50e6bdcea3e42e5d424d50af434/LICENSE.md"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "openiddict.validation.serverintegration",
+      "version": "7.10.0",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "path": "nuget/openiddict.validation.serverintegration-7.10.0/openiddict.validation.serverintegration.nuspec",
+          "sha256": "bd28c9d095ebb0d36586082acd02c3c9ed0d19bb8ac02d85a9756ad23c636d64"
+        },
+        {
+          "path": "nuget/openiddict.validation.serverintegration-7.10.0/mcp-openiddict-LICENSE.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "upstream": "https://raw.githubusercontent.com/openiddict/openiddict-core/a8d7fdb544a1c50e6bdcea3e42e5d424d50af434/LICENSE.md"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
     }
   ]
 }

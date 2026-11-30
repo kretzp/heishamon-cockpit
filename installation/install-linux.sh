@@ -55,10 +55,10 @@ if [ -n "$missing" ]; then
   fi
 fi
 if ! python_ready; then
-  echo 'MCP requires working Python 3.10+ with SSL. Upgrade your distribution or provide a compatible python3 on PATH.' >&2
+  echo 'Installation updates require working Python 3.10+ with SSL. Upgrade your distribution or provide a compatible python3 on PATH.' >&2
   exit 1
 fi
-echo "MCP Python: $(command -v python3)"
+echo "Updater Python: $(command -v python3)"
 
 mkdir -p "$root/artifacts"
 build_dir=$(mktemp -d "$root/artifacts/build.XXXXXXXX")

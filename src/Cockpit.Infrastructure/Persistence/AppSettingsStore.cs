@@ -9,6 +9,8 @@ public sealed record AppSettings(string PlantName, int RetentionDays, long Revis
     public AlternativePowerOptions AlternativePower { get; init; } = new();
     public double DailyCompletenessHours { get; init; } = 20;
     public bool EnableRelaySwitching { get; init; }
+    public bool McpEnabled { get; init; }
+    public bool McpAllowWrites { get; init; }
     public long HouseTargetTemperatureGeneration { get; init; }
     public long HouseTemperatureGeneration { get; init; }
     public long PowerGeneration { get; init; }

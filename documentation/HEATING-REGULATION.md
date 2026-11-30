@@ -64,8 +64,8 @@ explains this prerequisite but does not change HeishaMon configuration.
 
 Existing MQTT writer permissions must cover the command topic. The bounded
 legacy live-test mode remains limited to its original DHW command and does not
-enable this control. The Python MCP bridge's command allowlist is unchanged;
-this release adds the control to the Cockpit web interface and HTTP command API.
+enable this control. The C# MCP server retains the previous bridge's command allowlist;
+this control is available in the Cockpit web interface and HTTP command API.
 
 ## Verification and limits
 

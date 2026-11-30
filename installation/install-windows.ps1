@@ -8,7 +8,7 @@ $target = [System.IO.Path]::GetFullPath($InstallDirectory)
 if (Test-Path -LiteralPath $target) { throw 'Installation path already exists; choose a new path.' }
 if (-not (Get-Command tar.exe -ErrorAction SilentlyContinue)) { throw 'Windows tar.exe is required.' }
 . (Join-Path $PSScriptRoot 'ensure-python.ps1')
-$mcpPython = Ensure-CockpitPython
+$updatePython = Ensure-CockpitPython
 $output = Join-Path $projectRoot ('artifacts\build-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $output | Out-Null
 $previousOutput = $env:HPC_PACKAGE_OUTPUT
@@ -21,7 +21,7 @@ try {
     & tar.exe -xzf (Join-Path $output 'heishamon-cockpit-win-x64.tar.gz') -C $extracted
     if ($LASTEXITCODE -ne 0) { throw 'Package extraction failed.' }
     & (Join-Path $extracted 'install.ps1') -InstallDirectory $target
-    Write-Host "MCP command: `"$mcpPython`" `"$(Join-Path $target 'cockpit_mcp.py')`""
+    Write-Host 'MCP is disabled by default. Enable it in Cockpit settings as an administrator.'
     Write-Host "Package retained in: $output"
     Write-Host 'The application starts and connects to MQTT only if service startup was explicitly selected.'
 }

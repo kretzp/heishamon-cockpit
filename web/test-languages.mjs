@@ -5,6 +5,17 @@ import { getLanguage, getLocale, isLanguage, setLanguage, t, text } from './src/
 import { chartNumber, chartTime, stateLabel } from './src/charts/chartFormat.ts';
 import { lineOptions } from './src/charts/historyOptions.ts';
 import { settingsEntries, settingsText } from './src/i18n/settings.ts';
+import { mcpEntries } from './src/i18n/mcpEntries.ts';
+
+test('MCP controls and own-risk liability warning translate into every supported language', () => {
+  const warning = 'Warnung: Der MCP-Schreibmodus kann Einstellungen und den Betrieb der Wärmepumpe verändern. Die Nutzung erfolgt auf eigenes Risiko und ohne Haftungsübernahme für daraus entstehende Schäden.';
+  for (const language of ['de', 'en', 'fr', 'es', 'it', 'pt']) {
+    setLanguage(language);
+    for (const source of Object.keys(mcpEntries)) if (language !== 'de') assert.notEqual(t(source), source);
+    assert.ok(t(warning).length > 100);
+  }
+  setLanguage('de');
+});
 
 test('settings labels and safety messages exist in all supported languages', () => {
   for (const [source, translations] of Object.entries(settingsEntries)) {

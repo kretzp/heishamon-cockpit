@@ -1,5 +1,22 @@
 # Release notes
 
+## Unreleased — Integrated C# MCP, 2026-11-30
+
+- Replace the Python stdio MCP bridge with Streamable HTTP in the C# backend.
+  Existing clients need new HTTP/OAuth configuration; Python remains used by
+  installation update tooling.
+- Add separate persistent admin switches for MCP activation and MCP write access,
+  both off by default, plus a write-risk/liability warning in all six UI languages.
+- Use existing Cockpit accounts, public OAuth clients with PKCE, per-call account
+  and scope validation, expiring owned drafts and explicit command confirmation.
+- Document [server operation](MCP.md), [Claude app setup](MCP-CLAUDE.md),
+  [ChatGPT desktop/cloud setup](MCP-CHATGPT.md) and
+  [architecture, migration and verification](MCP-DEVELOPMENT.md). Actual provider
+  account connections and production deployment remain separately unverified.
+- Add `node tools/refresh-lockfiles.mjs` to regenerate runtime locks through the
+  actual self-contained publishes and verify all three supported runtimes in
+  locked mode. Installer and CI locked-restore requirements remain in place.
+
 ## 1.1.0 — Heating regulation: comfort and efficiency, 2026-11-28
 
 - Select Comfort or Efficiency under Control, next to Quiet mode. Changes use the existing explicit confirmation, command log and fresh readback; selecting a value alone sends no command.

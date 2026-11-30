@@ -54,6 +54,8 @@ public static class SimulatorControl
     public static void AddSimulatorAuthentication(this IServiceCollection services, IConfiguration configuration, int port, bool requireHttps = false, string? keyDirectory = null)
     {
         services.AddSingleton<SimulatorUsers>();
+        services.AddSingleton<CockpitWriteLimiter>();
+        services.AddSingleton<McpOperationGate>();
         if (keyDirectory is not null)
         {
             if (OperatingSystem.IsWindows()) Directory.CreateDirectory(keyDirectory);
@@ -88,7 +90,10 @@ public static class SimulatorControl
                     PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0
                 });
             });
-            o.AddFixedWindowLimiter("commands", p => { p.PermitLimit = 30; p.Window = TimeSpan.FromMinutes(1); p.QueueLimit = 0; });
+            o.AddPolicy("commands", context => RateLimitPartition.Get("writes", _ => context.RequestServices.GetRequiredService<CockpitWriteLimiter>().Limiter));
+            o.AddPolicy("mcp", context => RateLimitPartition.GetFixedWindowLimiter(
+                (context.User.FindFirstValue("sub") ?? "anonymous") + ":" + context.User.FindFirstValue("oi_prst"),
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
         });
     }
     public static void MapSimulatorControl(this WebApplication app, bool requireHttps = false, bool scalarCommands = true, bool loginRequired = false)

@@ -26,13 +26,13 @@ function Find-CockpitPython {
 function Ensure-CockpitPython {
     $python = Find-CockpitPython
     if (-not $python) {
-        if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) { throw 'Python 3.10+ is required for MCP. Install Windows App Installer (winget) and rerun setup.' }
-        Write-Host 'Installing Python for the current user for the MCP bridge.'
+        if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) { throw 'Python 3.10+ is required for installation updates. Install Windows App Installer (winget) and rerun setup.' }
+        Write-Host 'Installing Python for the current user for installation updates.'
         & winget.exe install --id Python.Python.3.14 --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity | Out-Host
         if ($LASTEXITCODE -ne 0) { throw 'Python installation failed. Resolve the winget error and rerun setup.' }
         $python = Find-CockpitPython
         if (-not $python) { throw 'A working Python 3.10+ with SSL could not be found after installation.' }
     }
-    Write-Host "MCP Python: $python"
+    Write-Host "Updater Python: $python"
     return $python
 }

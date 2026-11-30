@@ -90,8 +90,16 @@ class UpdateTests(unittest.TestCase):
                               check_port=kwargs.pop("check_port", lambda port: None), **kwargs)
 
     def test_updates_program_preserves_settings_data_keys_and_backup(self) -> None:
+        (self.target / "cockpit_mcp.py").write_text("obsolete MCP bridge")
+        (self.target / "data/mcp-oauth.db").write_text("OAuth grants")
+        (self.target / "data/auth-keys").mkdir()
+        (self.target / "data/auth-keys/mcp-oauth.pfx").write_text("OAuth keys")
         original_config = (self.target / "appsettings.Local.json").read_bytes()
         backup = self.update()
+        self.assertFalse((self.target / "cockpit_mcp.py").exists())
+        self.assertEqual("obsolete MCP bridge", (backup / "cockpit_mcp.py").read_text())
+        self.assertEqual("OAuth grants", (self.target / "data/mcp-oauth.db").read_text())
+        self.assertEqual("OAuth keys", (self.target / "data/auth-keys/mcp-oauth.pfx").read_text())
         self.assertEqual("new app", (self.target / self.executable).read_text())
         self.assertEqual("old app", (backup / self.executable).read_text())
         self.assertFalse((self.target / "obsolete.dll").exists())
