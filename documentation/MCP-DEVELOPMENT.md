@@ -195,6 +195,22 @@ passed. The final local deployment retained its existing data volume and reporte
 ready. These are connection/runtime checks, not new installer matrix certification.
 No real-device command was prepared or executed in the connection test.
 
+The subsequent MCP extension added `setQuietModePriority` and
+`setHeatingRegulation` to the scalar allowlist without changing the existing
+confirmation or device guards. Four protocol cases cover both values, read-only
+and disabled-write rejection, invalid values, no send during preparation or with
+`confirmed=false`, single-use confirmation and matching simulator readback.
+The affected MCP/limiter suite passed **15 tests**, extended-command unit tests
+passed **41 tests**, and the solution build passed without warnings/errors.
+The updated Docker image passed the isolated simulator smoke test and was deployed
+to the existing local instance.
+
+Codex then authenticated with `cockpit.read cockpit.control offline_access`.
+Read-only verification confirmed both MCP switches enabled, `prepare_command`
+and `confirm_command` visible, and available contexts for quiet priority, heating
+regulation and operating mode. No real-device draft or send was used to verify
+write-access configuration; actual hardware command acceptance remains unverified.
+
 Package publish does not prove Linux/ARM hardware execution. Actual Claude/ChatGPT
 connections, public reachability, organization-specific permissions and production
 deployment require separate verification.

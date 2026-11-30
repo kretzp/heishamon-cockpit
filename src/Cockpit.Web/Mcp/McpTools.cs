@@ -14,7 +14,8 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 public sealed class McpTools(IServiceProvider services, IHttpContextAccessor accessor, McpDrafts drafts, AppSettingsStore settings,
     TelemetryStore telemetry, IHistoryStore history, HistoryWorker recorder, IConfiguration configuration, McpRuntime runtime)
 {
-    private static readonly HashSet<string> CommandTypes = ["setDhwTemperature", "setDhwHeatDelta", "setIndoorTemperature", "setQuietMode", "setOperatingMode", "startSterilization", "setSterilizationTemperature", "setSterilizationMaxTime"];
+    private static readonly HashSet<string> CommandTypes = ["setDhwTemperature", "setDhwHeatDelta", "setIndoorTemperature", "setQuietMode", "setQuietModePriority", "setHeatingRegulation", "setOperatingMode", "startSterilization", "setSterilizationTemperature", "setSterilizationMaxTime"];
+    private const string CommandTypeDescription = "Command type: setDhwTemperature, setDhwHeatDelta, setIndoorTemperature, setQuietMode, setQuietModePriority (0 Noise, 1 Capacity), setHeatingRegulation (0 Comfort, 1 Efficiency), setOperatingMode, startSterilization, setSterilizationTemperature, setSterilizationMaxTime. Read context for availability and limits.";
     private static void AllowedCommand(string type) { if (!CommandTypes.Contains(type)) throw new CommandRejected(422, "invalid_command"); }
     private ClaimsPrincipal User => accessor.HttpContext!.User;
     private string Username => User.GetClaim(Claims.Subject)!;
@@ -34,7 +35,7 @@ public sealed class McpTools(IServiceProvider services, IHttpContextAccessor acc
     [McpServerTool(Name = "get_curve_context", ReadOnly = true)]
     public object CurveContext() => Curves.Context();
     [McpServerTool(Name = "get_command_context", ReadOnly = true)]
-    public object CommandContext(string commandType) { AllowedCommand(commandType); return Commands.Context(commandType); }
+    public object CommandContext([Description(CommandTypeDescription)] string commandType) { AllowedCommand(commandType); return Commands.Context(commandType); }
     [McpServerTool(Name = "list_commands", ReadOnly = true)]
     public object ListCommands(string area) => area switch { "scalar" => Commands.List(), "curve" => Curves.List(), _ => throw new CommandRejected(422, "invalid_area") };
     [McpServerTool(Name = "get_command", ReadOnly = true)]
@@ -86,7 +87,7 @@ public sealed class McpTools(IServiceProvider services, IHttpContextAccessor acc
     }
 
     [Authorize(Policy = "mcp.control"), McpServerTool(Name = "prepare_command", Destructive = true), Description("Prepare one command; show old/new values to the human. Does not send.")]
-    public object PrepareCommand(string commandType, double desiredValue, string expectedStateRevision, Guid idempotencyKey)
+    public object PrepareCommand([Description(CommandTypeDescription)] string commandType, double desiredValue, string expectedStateRevision, Guid idempotencyKey)
     {
         AllowedCommand(commandType);
         return drafts.Prepare(User, "scalar", () => Commands.Prepare(Username, new(idempotencyKey, commandType, desiredValue, expectedStateRevision)), result => result.Id);

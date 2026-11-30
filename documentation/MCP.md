@@ -85,7 +85,8 @@ There is no autonomous scheduling or regulation through this MCP interface.
 - `prepare_settings`, `confirm_settings` (plant name and retention only).
 
 Scalar command allowlist: DHW temperature/delta, indoor temperature, quiet mode,
-operating mode, sterilization start/temperature/max time. No user management,
+quiet mode priority, heating regulation, operating mode, sterilization
+start/temperature/max time. No user management,
 relay switching, arbitrary URLs, shell or filesystem tools are exposed.
 Unauthorized tools are hidden and direct calls are rejected. The normal history
 validation applies; responses are capped at 2 MiB. MCP requests are limited per
@@ -216,10 +217,13 @@ History `keys` is a comma-separated list of technical measurement identifiers.
 checks known keys, count, time range and buckets; CSV ranges are additionally
 limited to 30 days. Reduce oversized queries instead of repeating the same failure.
 
-The eight allowed `commandType` values are `setDhwTemperature`, `setDhwHeatDelta`,
-`setIndoorTemperature`, `setQuietMode`, `setOperatingMode`, `startSterilization`,
+The ten allowed `commandType` values are `setDhwTemperature`, `setDhwHeatDelta`,
+`setIndoorTemperature`, `setQuietMode`, `setQuietModePriority`,
+`setHeatingRegulation`, `setOperatingMode`, `startSterilization`,
 `setSterilizationTemperature` and `setSterilizationMaxTime`. Read current limits
-from the command context. Heating-curve `desired` contains `xCold`, `yCold`,
+from the command context. Quiet priority uses `0` Noise / `1` Capacity; heating
+regulation uses `0` Comfort / `1` Efficiency. Both require ordinary extended-control
+opt-in as well as MCP permissions. Heating-curve `desired` contains `xCold`, `yCold`,
 `xWarm`, `yWarm`, `heatDelta` and `heatingOffTemperature`.
 
 ## Safe chat workflow

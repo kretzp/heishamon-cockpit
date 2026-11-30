@@ -38,6 +38,7 @@ public sealed class McpProtocolTests
     }
     private sealed class Host : IAsyncDisposable
     {
+        public bool ExtendedControls { get; init; }
         public string DirectoryPath { get; } = Path.Combine(Path.GetTempPath(), "mcp-protocol-" + Guid.NewGuid().ToString("N"));
         public UserStore Users { get; private set; } = null!;
         public AppSettingsStore Settings { get; private set; } = null!;
@@ -63,7 +64,7 @@ public sealed class McpProtocolTests
             var builder = WebApplication.CreateBuilder(); builder.Logging.ClearProviders(); builder.WebHost.UseUrls(Address.AbsoluteUri);
             builder.Services.AddSingleton(Users); builder.Services.AddSingleton(Settings);
             Telemetry = new TelemetryStore(SourceKind.Simulator, clock: Clock); SimulatorSource.Apply(Telemetry, "no-error");
-            Commands = new CommandService(Telemetry, new Journal(), Sender, Clock);
+            Commands = new CommandService(Telemetry, new Journal(), new SimulatorCommandTransport(Sender), new CommandPolicy(ExtendedControlsEnabled: ExtendedControls), Clock);
             builder.Services.AddSingleton(Telemetry); builder.Services.AddSingleton(Commands);
             builder.Services.AddSingleton(new CurveService(Telemetry, "simulator"));
             builder.Services.AddSingleton<IHistoryStore>(new SqliteHistoryStore(Path.Combine(DirectoryPath, "history.db"), SourceKind.Simulator, new()));
@@ -133,6 +134,56 @@ public sealed class McpProtocolTests
         if (text.StartsWith("event:", StringComparison.Ordinal) || text.StartsWith("data:", StringComparison.Ordinal))
             text = text.Split('\n').Last(line => line.StartsWith("data: ", StringComparison.Ordinal))[6..];
         return JsonDocument.Parse(text).RootElement.Clone();
+    }
+
+    [Theory]
+    [InlineData("setQuietModePriority", "main/Quiet_Mode_Priority", 0)]
+    [InlineData("setQuietModePriority", "main/Quiet_Mode_Priority", 1)]
+    [InlineData("setHeatingRegulation", "main/Heating_Control", 0)]
+    [InlineData("setHeatingRegulation", "main/Heating_Control", 1)]
+    public async Task PriorityAndRegulationUseNormalMcpPermissionsAndExplicitSingleUseConfirmation(string commandType, string topic, int desired)
+    {
+        await using var host = new Host { ExtendedControls = true }; await host.Start();
+        host.Telemetry.Receive(topic, (1 - desired).ToString());
+        host.Settings.Save(host.Settings.Read() with { McpEnabled = true, McpAllowWrites = true }, false);
+        using var browser = host.Client(); await Login(browser, "admin");
+        Assert.Equal(HttpStatusCode.NoContent, (await browser.PostAsJsonAsync("/api/v1/settings/mcp/clients",
+            new { clientId = "test-client", displayName = "Extended simulator", redirectUri = "http://127.0.0.1:19999/callback" })).StatusCode);
+        using var mcp = host.Client();
+        static bool Failed(JsonElement response) => response.TryGetProperty("error", out _) ||
+            response.GetProperty("result").TryGetProperty("isError", out var error) && error.GetBoolean();
+        static JsonElement Payload(JsonElement response) => JsonDocument.Parse(response.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!).RootElement.Clone();
+        mcp.DefaultRequestHeaders.Authorization = new("Bearer", await Grant(browser, "cockpit.read"));
+        var contextResponse = await Rpc(mcp, "tools/call", new { name = "get_command_context", arguments = new { commandType } });
+        Assert.False(Failed(contextResponse));
+        var context = Payload(contextResponse);
+        Assert.True(context.GetProperty("available").GetBoolean());
+        var revision = context.GetProperty("expectedStateRevision").GetString();
+        var arguments = new { commandType, desiredValue = desired, expectedStateRevision = revision, idempotencyKey = Guid.NewGuid() };
+        Assert.True(Failed(await Rpc(mcp, "tools/call", new { name = "prepare_command", arguments })));
+        Assert.Equal(0, host.Sender.Count);
+        mcp.DefaultRequestHeaders.Authorization = new("Bearer", await Grant(browser, "cockpit.read cockpit.control"));
+        host.Settings.Save(host.Settings.Read() with { McpAllowWrites = false }, false);
+        Assert.True(Failed(await Rpc(mcp, "tools/call", new { name = "prepare_command", arguments })));
+        host.Settings.Save(host.Settings.Read() with { McpAllowWrites = true }, false);
+        Assert.True(Failed(await Rpc(mcp, "tools/call", new { name = "prepare_command", arguments = new {
+            commandType, desiredValue = 2, expectedStateRevision = revision, idempotencyKey = Guid.NewGuid() } })));
+        var prepared = await Rpc(mcp, "tools/call", new { name = "prepare_command", arguments });
+        Assert.False(Failed(prepared));
+        var draft = Payload(prepared);
+        Assert.Equal(1 - desired, draft.GetProperty("oldValue").GetDouble());
+        Assert.Equal(desired, draft.GetProperty("desiredValue").GetDouble());
+        Assert.Equal(0, host.Sender.Count);
+        var id = draft.GetProperty("id").GetGuid();
+        Assert.True(Failed(await Rpc(mcp, "tools/call", new { name = "confirm_command", arguments = new { area = "scalar", id, confirmed = false } })));
+        Assert.Equal(0, host.Sender.Count);
+        Assert.False(Failed(await Rpc(mcp, "tools/call", new { name = "confirm_command", arguments = new { area = "scalar", id, confirmed = true } })));
+        Assert.Equal(1, host.Sender.Count);
+        Assert.True(Failed(await Rpc(mcp, "tools/call", new { name = "confirm_command", arguments = new { area = "scalar", id, confirmed = true } })));
+        Assert.Equal(1, host.Sender.Count);
+        host.Clock.Now += TimeSpan.FromSeconds(10);
+        host.Telemetry.Receive(topic, desired.ToString()); host.Commands.Tick();
+        Assert.Equal(CommandState.ObservedMatchingState, host.Commands.Get(id).State);
     }
 
     [Fact]

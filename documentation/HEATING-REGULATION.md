@@ -64,8 +64,11 @@ explains this prerequisite but does not change HeishaMon configuration.
 
 Existing MQTT writer permissions must cover the command topic. The bounded
 legacy live-test mode remains limited to its original DHW command and does not
-enable this control. The C# MCP server retains the previous bridge's command allowlist;
-this control is available in the Cockpit web interface and HTTP command API.
+enable this control. The C# MCP server supports `setHeatingRegulation`: `0` Comfort
+and `1` Efficiency. Use `get_command_context`, `prepare_command` and, only after
+explicit human approval of the displayed old/new values, `confirm_command`.
+The client requires `cockpit.control`, a writer/admin account and enabled MCP
+write access. Extended-control opt-in and all ordinary safety checks still apply.
 
 ## Verification and limits
 

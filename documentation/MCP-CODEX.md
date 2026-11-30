@@ -80,6 +80,37 @@ Test in Codex:
 > Use heishamon-cockpit. Call get_system and get_snapshot. Report the data source
 > and whether telemetry was returned. Do not prepare or execute changes.
 
+## Enable device-command access
+
+After read-only verification, enable **Allow MCP write access** under Cockpit
+**Settings > MCP** and save. Keep the existing client ID and fixed callback.
+In Codex's existing server section, replace the scopes with:
+
+```toml
+scopes = ["cockpit.read", "cockpit.control", "offline_access"]
+```
+
+Authenticate again with `codex mcp login heishamon-cockpit` and approve exactly
+those scopes in the browser. This grants device-command access; administrative
+name/retention changes require the separate `cockpit.settings` scope.
+
+Supported commands include quiet-mode level, operating mode, quiet priority
+(`setQuietModePriority`, `0` Noise / `1` Capacity) and heating regulation
+(`setHeatingRegulation`, `0` Comfort / `1` Efficiency). Normal writer/admin roles,
+extended-control opt-in, freshness, connection and error guards remain required.
+
+For each device change, read the current context, prepare one draft, display the
+old/new values and obtain explicit human approval **in chat** before confirming.
+Enabling access and browser scope consent do not approve a device command.
+Do not send a real command merely to verify configuration; inspect the tool catalog
+and read command contexts instead. Simulator tests verify the send workflow.
+
+This access configuration was tested on 30 November 2026: OAuth completed with
+`cockpit.control`, both saved MCP switches were enabled, write tools were visible
+and contexts for quiet priority, heating regulation and operating mode were
+available. Verification used read calls only; no real-device draft or command
+was created.
+
 ## Diagnosing an incomplete login
 
 | Symptom | Check |
