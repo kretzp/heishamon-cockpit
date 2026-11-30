@@ -1,10 +1,11 @@
+import { CustomizableChart } from './CustomizableChart';
 import { t, text as localizeText, getLocale } from "../i18n/core";
 import { useLanguage } from "../i18n/Language";
 import { useMemo, useState } from 'react';
 import { readPreferences } from './metricChartOptions';
 import { chartPreferencesChanged, useChartPreferencesRevision, useTrendPreference } from './useChartPreferences';
 import { TrendToggle } from './TrendToggle';
-import { ChartFrame, type ChartSync } from './ChartFrame';
+import { type ChartSync } from './ChartFrame';
 import { metricNumber, chartNumber, chartTime, metricColor, stateColor } from './chartFormat';
 import { lineOptions, stateIntervals, stateOptions, validPoint, type History, type PairResult } from './historyOptions';
 import { addAnalysis } from './analysisOptions';
@@ -67,7 +68,7 @@ export function HistoryChart({
       return <section className="state-timeline" key={s.key} aria-label={localizeText(labels[s.key])}>
         <h3>{localizeText(labels[s.key])}</h3>
         <p className="field-note">{s.source === 'simulator' ? localizeText('Simulation') : localizeText('MQTT')}{t(" · Raster ")}{localizeText(data.bucketSeconds)}{t(" s · Nur gültige Zustandsintervalle")}</p>
-        {intervals.length ? <ChartFrame sync={sync} option={stateOptions(data, s)} height={sync ? height : 135} title={localizeText(`${labels[s.key]} – Zeit von links nach rechts. Datenlücken bleiben leer.`)} /> : <p>{t("Keine gültigen Zustandsintervalle")}</p>}
+        {intervals.length ? <CustomizableChart key={s.key} settingsKey={s.key} states heights={[135, 190, 320, 480]} sync={sync} option={stateOptions(data, s)} height={sync ? height : 135} title={localizeText(`${labels[s.key]} – Zeit von links nach rechts. Datenlücken bleiben leer.`)} /> : <p>{t("Keine gültigen Zustandsintervalle")}</p>}
         <ul className="chart-legend">{localizeText([...new Set(intervals.map(i => i.value))].sort((a, b) => a - b).map(value => <li key={value}><span className="state-color" style={{
               background: stateColor(value)
             }} />{localizeText(intervals.find(i => i.value === value)!.label)}</li>))}</ul>
@@ -76,7 +77,7 @@ export function HistoryChart({
           <tbody>{localizeText(intervals.map(i => <tr key={i.start}><td>{localizeText(chartTime(i.start))}</td><td>{localizeText(chartTime(i.end))}</td><td>{localizeText(i.label)}</td><td>{localizeText(chartNumber((i.end - i.start) / 1000))}{t(" s")}</td></tr>))}</tbody>
         </table></div></details>
       </section>;
-    })) : data.series.some(s => s.points.some(validPoint)) ? <ChartFrame sync={sync} option={option} height={height} title={localizeText(title) + localizeText('. Lücken werden nicht verbunden. Werte auch in der Tabelle.')} /> : <div className="empty-chart"><strong>{t("Noch keine gültigen Verlaufswerte")}</strong><p>{t("Die Aufzeichnung beginnt mit diesem Release. Datenlücken werden nicht aufgefüllt.")}</p></div>}
+    })) : data.series.some(s => s.points.some(validPoint)) ? <CustomizableChart key={preferenceKey} settingsKey={preferenceKey} sync={sync} option={option} height={height} title={localizeText(title) + localizeText('. Lücken werden nicht verbunden. Werte auch in der Tabelle.')} /> : <div className="empty-chart"><strong>{t("Noch keine gültigen Verlaufswerte")}</strong><p>{t("Die Aufzeichnung beginnt mit diesem Release. Datenlücken werden nicht aufgefüllt.")}</p></div>}
     <ul className="chart-legend">{localizeText(data.series.map(s => <li key={s.key}><span className="legend-color" style={{
           background: metricColor(s.key)
         }} />{localizeText(labels[s.key])} ({localizeText(s.unit)}) · {s.source === 'simulator' ? localizeText('Simulation') : localizeText('MQTT')}</li>))}</ul>

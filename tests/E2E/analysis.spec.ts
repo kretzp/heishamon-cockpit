@@ -68,7 +68,8 @@ test('each history chart owns its range, zoom, refresh, height and CSV selection
   const selected = [...requests].reverse().find(u => u.pathname === '/api/v1/history' && u.searchParams.get('keys')!.includes('flowTemperature'))!.searchParams;
   await temperature.getByRole('button', { name: 'Aktualisieren', exact: true }).click();
   await expect(temperature.getByRole('status')).toHaveCount(0);
-  await temperature.getByLabel('Diagrammhöhe').selectOption('320');
+  await temperature.getByText('Diagramm anpassen', { exact: true }).click();
+  await temperature.getByRole('combobox', { name: 'Höhe', exact: true }).selectOption('320');
   await expect(temperature.locator('.history-chart')).toHaveCSS('height', '320px');
   await expect(pressure.locator('.history-chart')).toHaveCSS('height', '640px');
   const exported = page.waitForRequest(r => r.url().includes('/api/v1/export.csv?'));
@@ -137,4 +138,43 @@ test('E2 optional analysis failure preserves existing charts and reports the lim
   await expect(page.locator('.history-chart svg')).toBeVisible();
   await page.getByLabel('Spreizungsband', { exact: true }).check();
   await expect(page.locator('.history-chart path[fill="#177b83"]')).toHaveCount(0);
+});
+
+
+test('chart customization persists between overview and history and recovers from invalid options', async ({ page }) => {
+  await fixtures(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Übersicht', exact: true }).click();
+  const temperature = page.locator('[data-history-kind="temperature"]');
+  const settings = temperature.locator('.chart-settings');
+  await settings.getByText('Diagramm anpassen', { exact: true }).click();
+  await settings.getByRole('combobox', { name: 'Darstellung', exact: true }).selectOption('bar');
+  await settings.getByRole('combobox', { name: 'Höhe', exact: true }).selectOption('480');
+  await settings.getByRole('combobox', { name: 'Renderer', exact: true }).selectOption('canvas');
+  await expect(temperature.locator('.history-chart canvas')).toBeVisible();
+  await expect(temperature.locator('.history-chart')).toHaveCSS('height', '480px');
+  await settings.getByLabel('Erweiterte ECharts-Optionen (JSON)').fill('{');
+  await settings.getByRole('button', { name: 'Optionen anwenden', exact: true }).click();
+  await expect(temperature.getByRole('alert')).toContainText('Ungültige Optionen');
+  await expect(temperature.locator('.history-chart canvas')).toBeVisible();
+  await settings.getByLabel('Erweiterte ECharts-Optionen (JSON)').fill('{"title":{"text":"Mein Verlauf"}}');
+  await settings.getByRole('button', { name: 'Optionen anwenden', exact: true }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Verlauf', exact: true }).click();
+  await settings.getByText('Diagramm anpassen', { exact: true }).click();
+  await expect(settings.getByRole('combobox', { name: 'Darstellung', exact: true })).toHaveValue('bar');
+  await expect(settings.getByRole('combobox', { name: 'Renderer', exact: true })).toHaveValue('canvas');
+  await expect(settings.getByLabel('Erweiterte ECharts-Optionen (JSON)')).toHaveValue('{"title":{"text":"Mein Verlauf"}}');
+  const pressure = page.locator('[data-history-kind="pressure"]');
+  await expect(pressure.locator('.history-chart')).toHaveCSS('height', '640px');
+  await settings.getByLabel('Erweiterte ECharts-Optionen (JSON)').fill('{"series":[{"xAxisIndex":999}]}');
+  await settings.getByRole('button', { name: 'Optionen anwenden', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('heishamon-cockpit.chart.v1.view.temperature')!).advanced)).toBe('{"series":[{"xAxisIndex":999}]}');
+  await expect(temperature.getByRole('alert')).toContainText('Diese Optionskombination');
+  await settings.getByRole('button', { name: 'Einstellungen zurücksetzen', exact: true }).click();
+  await expect(temperature.locator('.history-chart svg')).toBeVisible();
+  await expect(temperature.locator('.history-chart')).toHaveCSS('height', '640px');
+  const states = page.locator('.state-timeline').first();
+  await states.getByText('Diagramm anpassen', { exact: true }).click();
+  await expect(states.getByRole('combobox', { name: 'Darstellung', exact: true })).toBeDisabled();
 });

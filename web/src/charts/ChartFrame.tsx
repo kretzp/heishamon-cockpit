@@ -3,19 +3,11 @@ import { useLanguage } from "../i18n/Language";
 import { useTheme } from '../Theme';
 import { themeChart } from './chartTheme';
 import { chartLocales } from './chartLocale';
-import ReactEChartsCore from 'echarts-for-react/lib/core';
-import * as echarts from 'echarts/core';
-import { LineChart, ScatterChart, CustomChart, HeatmapChart } from 'echarts/charts';
-import { GridComponent, TooltipComponent, MarkLineComponent, MarkAreaComponent, AriaComponent, DataZoomComponent, CalendarComponent, VisualMapComponent } from 'echarts/components';
-import { SVGRenderer } from 'echarts/renderers';
+import * as echarts from 'echarts';
 import type { EChartsOption } from 'echarts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { mergeOptions, parseOptions } from './metricChartOptions';
 import { boundedRange, type TimeRange } from './historyRange';
-echarts.use([LineChart, ScatterChart, CustomChart, HeatmapChart, CalendarComponent, VisualMapComponent, GridComponent, TooltipComponent, MarkLineComponent, MarkAreaComponent, AriaComponent, DataZoomComponent, SVGRenderer]);
-const style = {
-  width: '100%',
-  height: '100%'
-};
 export type ChartSync = {
   group: string;
   domain: TimeRange;
@@ -29,8 +21,12 @@ export function ChartFrame({
   className = 'history-chart',
   height = 320,
   sync,
-  onDateClick
+  onDateClick,
+  renderer = 'svg',
+  advanced = '{}'
 }: {
+  renderer?: 'svg' | 'canvas';
+  advanced?: string;
   option: EChartsOption;
   title: string;
   className?: string;
@@ -39,7 +35,10 @@ export function ChartFrame({
   onDateClick?: (date: string) => void;
 }) {
   const language = useLanguage();
-  const opts = useMemo(() => ({ renderer: 'svg' as const, locale: chartLocales[language] }), [language]);
+  const element = useRef<HTMLDivElement>(null);
+  const chart = useRef<echarts.EChartsType | null>(null);
+  const initialize = useRef<() => echarts.EChartsType>(() => { throw new Error('Chart not mounted'); });
+  const [error, setError] = useState(false);
   const {
     theme
   } = useTheme();
@@ -132,10 +131,42 @@ export function ChartFrame({
       throttle: 200
     }]
   }, [option, sync, compact, language]);
-  const themed = useMemo(() => themeChart(configured, theme), [configured, theme, language]);
-  return <div className={className} role="img" aria-label={localizeText(title)} style={{
-    height
-  }}>
-    <ReactEChartsCore echarts={echarts} option={themed} opts={opts} style={style} onChartReady={ready} onEvents={events} notMerge autoResize />
-  </div>;
+  const themed = useMemo(() => mergeOptions(themeChart(configured, theme), parseOptions(advanced)) as EChartsOption, [configured, theme, language, advanced]);
+  const currentEvents = useRef(events);
+  currentEvents.current = events;
+  useEffect(() => {
+    initialize.current = () => {
+      const instance = echarts.init(element.current!, undefined, { renderer, locale: chartLocales[language] });
+      chart.current = instance;
+      ready(instance);
+      instance.on('click', event => currentEvents.current.click(event));
+      instance.on('datazoom', event => currentEvents.current.datazoom(event as Parameters<typeof events.datazoom>[0]));
+      return instance;
+    };
+    initialize.current();
+    const observer = new ResizeObserver(() => chart.current?.resize());
+    observer.observe(element.current!);
+    return () => {
+      observer.disconnect();
+      chart.current?.dispose();
+      chart.current = null;
+    };
+  }, [renderer, language, sync?.group, ready]);
+  useEffect(() => {
+    try {
+      const instance = chart.current ?? initialize.current();
+      instance.setOption(themed, { notMerge: true });
+      setError(false);
+    } catch {
+      // A failed setOption can leave ECharts in its internal update phase.
+      // Dispose it so subsequent updates and reset always start with a usable instance.
+      chart.current?.dispose();
+      chart.current = null;
+      setError(true);
+    }
+  }, [themed, renderer, language, sync?.group]);
+  return <>
+    {error && <p role="alert" className="warning">{t('Diese Optionskombination kann nicht dargestellt werden. Optionen korrigieren oder Einstellungen zurücksetzen.')}</p>}
+    <div ref={element} className={className} role="img" aria-label={localizeText(title)} style={{ height }} />
+  </>;
 }

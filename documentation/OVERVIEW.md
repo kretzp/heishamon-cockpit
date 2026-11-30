@@ -50,3 +50,34 @@ selection. Existing saved layouts initially insert the new state after quiet
 mode. Its chart button opens the recorded state intervals; unavailable readings
 remain unknown and stale readings retain their quality marker. See
 [heating regulation](HEATING-REGULATION.md) for MQTT setup and switching.
+
+## Customize overview and history charts
+
+Expand **Customize chart** (**Diagramm anpassen**) below a chart in Overview or
+History to change its appearance. Numeric history and COP charts support lines,
+bars or points, area fill, stepped lines and measurement symbols. Chart height,
+SVG or Canvas rendering and advanced ECharts options are available in the same
+section. Height choices depend on the chart; the daily consumption calendar
+retains its larger calendar heights. Operating-state timelines and the calendar
+keep their specialized representation, so line-specific controls are disabled.
+
+Appearance settings are saved per chart in the current browser. The compact
+Overview temperature chart and the corresponding History chart share these
+settings. Other chart groups and individual operating-state timelines retain
+their own settings. The charts opened from measurement cards use the same editor
+and keep their existing measurement-specific settings. Colours remain available
+per measurement in **Colours** (**Farben**), shared with measurement-card charts;
+calculated trends and paired analysis overlays keep their distinct styling.
+
+Advanced options must be a JSON object of at most 100,000 characters. Choose
+**Apply options** to apply the JSON over the chart's themed defaults. Invalid JSON
+shows an error without replacing the applied options. If an accepted option
+combination cannot be rendered, the chart reports the problem; correct the
+options or choose **Reset settings** to restore the chart's default appearance.
+Resetting a chart does not reset the separate trend toggle or the history's
+per-measurement colour choices. Unavailable browser storage is reported and
+changes remain usable in the current view.
+
+Appearance settings do not modify recorded measurements, quality gaps, tables
+or CSV exports. Advanced JSON can override displayed data, so the original-value
+tables and CSV remain the reference for recorded readings.

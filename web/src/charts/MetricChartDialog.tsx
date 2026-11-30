@@ -14,8 +14,9 @@ import { metricNumber, chartNumber, chartTime, stateLabel, defaultMetricColor } 
 import { chartPreferencesChanged } from './useChartPreferences';
 import { validPoint, type History } from './historyOptions';
 import { boundedRange, csvAllowed } from './historyRange';
-import { defaults, metricOptions, mergeOptions, parseOptions, readPreferences, type Preferences } from './metricChartOptions';
+import { metricOptions, mergeOptions, parseOptions, readPreferences, type Preferences } from './metricChartOptions';
 import './metric-chart.css';
+import { ChartSettings } from './ChartSettings';
 import { TrendToggle } from './TrendToggle';
 function ConfigurableChart({
   option,
@@ -147,7 +148,6 @@ export default function MetricChartDialog({
       window.removeEventListener('storage', update);
     };
   }, [metricKey]);
-  const [draft, setDraft] = useState(preferences.advanced);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [data, setData] = useState<History | null>(null);
@@ -274,60 +274,7 @@ export default function MetricChartDialog({
       {data && !states && <TrendToggle checked={preferences.trend} onChange={trend => save({ ...preferences, trend })} />}
       {option && <ConfigurableChart option={option} preferences={preferences} />}
       <p className="field-note">{t("Zoom mit dem Schieberegler oder Strg + Mausrad. Die Tabelle zeigt bis zu 100 verdichtete Intervalle; CSV enthält die Rohwerte des gewählten Zeitraums (höchstens 30 Tage und 100.000 Werte). Erweiterte Optionen verändern nur die Darstellung.")}</p>
-      <details><summary>{t("Diagramm anpassen")}</summary><div className="toolbar">
-        <label>{t("Darstellung")}<select disabled={states} value={preferences.type} onChange={e => save({
-              ...preferences,
-              type: e.target.value as Preferences['type']
-            })}><option value="line">{t("Linie")}</option><option value="bar">{t("Balken")}</option><option value="scatter">{t("Punkte")}</option></select></label>
-        <label>{t("Farbe")}<input disabled={states} type="color" value={preferences.color} onChange={e => save({
-              ...preferences,
-              color: e.target.value
-            })} /></label>
-        <label><input type="checkbox" disabled={states} checked={preferences.area} onChange={e => save({
-              ...preferences,
-              area: e.target.checked
-            })} />{t("Fläche")}</label>
-        <label><input type="checkbox" disabled={states} checked={preferences.step} onChange={e => save({
-              ...preferences,
-              step: e.target.checked
-            })} />{t("Stufenlinie")}</label>
-        <label><input type="checkbox" disabled={states} checked={preferences.symbols} onChange={e => save({
-              ...preferences,
-              symbols: e.target.checked
-            })} />{t("Messpunkte")}</label>
-        <label className="chart-height-control">{t("Höhe")}<select value={preferences.height} onChange={e => save({
-              ...preferences,
-              height: Number(e.target.value)
-            })}>{localizeText([300, 420, 600].map(n => <option key={n} value={n}>{localizeText(n)}{t(" px")}</option>))}</select></label>
-        <label>{t("Renderer")}<select value={preferences.renderer} onChange={e => save({
-              ...preferences,
-              renderer: e.target.value as Preferences['renderer']
-            })}><option value="svg">{t("SVG")}</option><option value="canvas">{t("Canvas")}</option></select></label>
-      </div><label className="chart-options-label">{t("Erweiterte ECharts-Optionen (JSON)")}<textarea spellCheck={false} value={draft} onChange={e => setDraft(e.target.value)} /></label>
-      <p>{t("Alle ECharts-Kernmodule sind geladen. JSON-Optionen werden über die Grundeinstellungen gelegt; Komponentenlisten werden positionsweise ergänzt. Beispiel: ")}<code>{'{"series":[{"markLine":{"data":[{"yAxis":40}]}}]}'}</code>{t(". Daten können mit eigenen Optionen überschrieben werden. JavaScript-Callbacks, externe Erweiterungen (z. B. ECharts GL) und zusätzliche Kartendaten sind hier nicht enthalten. ")}<a href="https://echarts.apache.org/en/option.html" target="_blank" rel="noreferrer">{t("ECharts-Optionsreferenz")}</a></p>
-      <Button onClick={() => {
-          try {
-            parseOptions(draft);
-            save({
-              ...preferences,
-              advanced: draft
-            });
-            setError('');
-          } catch {
-            setError('Ungültige Optionen: Ein gültiges JSON-Objekt mit höchstens 100.000 Zeichen wird erwartet.');
-          }
-        }}>{t("Optionen anwenden")}</Button>{localizeText(' ')}
-      <Button onClick={() => {
-          const next = {
-            ...defaults,
-            color: defaultMetricColor(metricKey)
-          };
-          setDraft('{}');
-          save(next);
-          setError('');
-        }}>{t("Einstellungen zurücksetzen")}</Button>
-      {notice && <p role="status">{localizeText(notice)}</p>}</details>
-      {preferences.advanced.trim() !== '{}' && <p className="warning">{t("Benutzerdefinierte ECharts-Optionen aktiv. Maßgeblich bleiben die Originalwerte in Tabelle und CSV.")}</p>}
+      <ChartSettings preferences={preferences} save={save} states={states} resetColor={defaultMetricColor(metricKey)} notice={notice} />
       {data && <details><summary>{t("Originalwerte und Qualität (letzte 100 Einträge)")}</summary><div className="history-table-wrap"><table><thead><tr><th>{t("Zeit · Berlin")}</th>{companion && <th>{t("Messwert")}</th>}<th>{t("Wert")}</th><th>{t("Qualität")}</th></tr></thead><tbody>{localizeText(data.series.flatMap(s => s.intervals ? s.intervals.slice(-100).map(p => <tr key={`${s.key}:${p.from}`}><td>{localizeText(chartTime(p.from))} – {localizeText(chartTime(p.to))}</td>{companion && <td>{localizeText(s.key === companion.key ? companion.label : companion.actualLabel)}</td>}<td>{localizeText(stateLabel(s.key, p.value) ?? p.value)}</td><td>{p.quality === 'valid' ? localizeText('Gültig') : localizeText('Unbekannt')}</td></tr>) : s.points.slice(-100).map(p => <tr key={`${s.key}:${p.time}`}><td>{localizeText(chartTime(p.time))}</td>{companion && <td>{localizeText(s.key === companion.key ? companion.label : companion.actualLabel)}</td>}<td>{validPoint(p) ? localizeText(metricNumber(p.value!, s.key)) + localizeText(' ') + localizeText(s.unit) : localizeText('—')}</td><td>{localizeText({
                     valid: 'Gültig',
                     unknown: 'Unbekannt',

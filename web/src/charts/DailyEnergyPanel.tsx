@@ -1,10 +1,10 @@
+import { CustomizableChart } from './CustomizableChart';
 import { downloadCsv } from './csvExport';
 import { t, text as localizeText } from "../i18n/core";
 import { useLanguage } from "../i18n/Language";
 import { Button } from '../components/ui/button';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sessionFetch } from '../Access';
-import { ChartFrame } from './ChartFrame';
 import { chartNumber } from './chartFormat';
 import { energyOptions, energySourceLabel, dayStatus, type EnergyResult } from './efficiencyOptions';
 import type { TimeRange } from './historyRange';
@@ -25,7 +25,6 @@ export function DailyEnergyPanel({ onSelect }: { onSelect: (range: TimeRange) =>
     year: 'numeric'
   }).format(new Date()));
   const [year, setYear] = useState(currentYear);
-  const [calendarHeight, setCalendarHeight] = useState(1760);
   const [calendarMode, setCalendarMode] = useState<EnergyCalendarMode>('consumption');
   const [energy, setEnergy] = useState<EnergyResult | null>(null);
   const [energyError, setEnergyError] = useState('');
@@ -69,7 +68,6 @@ export function DailyEnergyPanel({ onSelect }: { onSelect: (range: TimeRange) =>
     <Button onClick={() => setCalendarRefresh(x => x + 1)}>{t("Kalender aktualisieren")}</Button>
     <Button disabled={!energy || energy.year !== year || energyLoading || !!energyError} onClick={downloadEnergy}>{t("CSV exportieren")}</Button>
     <p className="field-note">{t("CSV: ausgewähltes Kalenderjahr mit Tagesverbrauch und tiefster gemessener Außentemperatur (°C). Fehlende Werte bleiben leer; Temperaturminimum nur aus vorhandenen gültigen Messungen, keine vollständige Tagesabdeckung zugesichert.")}</p>
-    <label>{t("Kalenderhöhe")}<select value={calendarHeight} onChange={e => setCalendarHeight(Number(e.target.value))}>{[880, 1320, 1760].map(n => <option key={n} value={n}>{n} px</option>)}</select></label>
     <label>{t("Kalenderjahr")}<select value={year} onChange={e => setYear(Number(e.target.value))}>{localizeText(Array.from({
           length: currentYear - 1970
         }, (_, i) => currentYear - i).map(y => <option key={y}>{localizeText(y)}</option>))}</select></label>
@@ -88,7 +86,7 @@ export function DailyEnergyPanel({ onSelect }: { onSelect: (range: TimeRange) =>
       </select></label>
       <p className="field-note">{t('Tagesmittel aus gültigen aufgezeichneten Außentemperaturen. Fehlende Messungen werden nicht ergänzt.')}</p>
       <div className="energy-calendar-scroll" tabIndex={0} role="region" aria-label={t('Verbrauchskalender')}>
-        <ChartFrame option={energyOption} height={calendarHeight} className="energy-calendar" title={localizeText(`Verbrauchskalender ${year}. Unvollständige Tage getrennt gekennzeichnet. Tastaturauswahl in der Tagestabelle.`)} onDateClick={selectDay} />
+        <CustomizableChart settingsKey="energy-calendar" heights={[880, 1320, 1760]} states option={energyOption} height={1760} className="energy-calendar" title={localizeText(`Verbrauchskalender ${year}. Unvollständige Tage getrennt gekennzeichnet. Tastaturauswahl in der Tagestabelle.`)} onDateClick={selectDay} />
       </div>
       <details><summary>{t("Tagestabelle und Tagesauswahl")}</summary><div className="history-table-wrap"><table><thead><tr><th>{t("Tag")}</th><th>{t("Erfasst")}</th><th>{t("Tiefste Außentemperatur · °C")}</th><th>Ø {t("Außentemperatur")} · °C</th><th>{t("Abdeckung")}</th><th>{t("Status")}</th></tr></thead><tbody>{localizeText(energy.days.map(d => <tr key={d.date}><td><Button disabled={d.status === 'future'} onClick={() => selectDay(d.date)}>{localizeText(d.date)}</Button></td><td>{d.kwh === null ? localizeText('—') : localizeText(chartNumber(d.kwh)) + localizeText(' kWh')}</td><td>{d.minOutdoorTemperatureC == null ? localizeText('—') : localizeText(chartNumber(d.minOutdoorTemperatureC))}</td><td>{d.averageOutdoorTemperatureC == null ? localizeText("—") : localizeText(chartNumber(d.averageOutdoorTemperatureC))}</td><td>{localizeText(chartNumber(d.validSeconds / 3600))} / {localizeText(chartNumber(d.expectedSeconds / 3600))}{t(" h")}</td><td>{localizeText(dayStatus[d.status])}</td></tr>))}</tbody></table></div></details>
     </>}

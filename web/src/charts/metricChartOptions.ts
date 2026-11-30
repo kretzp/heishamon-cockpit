@@ -50,14 +50,15 @@ export function mergeOptions(base: unknown, override: unknown): unknown {
   }
   return override;
 }
-export function readPreferences(key: string): Preferences {
+export function readPreferences(key: string, height = 420, heights = [300, 420, 600]): Preferences {
   const fallback = {
     ...defaults,
+    height,
     color: metricColor(key)
   };
   try {
     const p = JSON.parse(localStorage.getItem('heishamon-cockpit.chart.v1.' + key) ?? 'null');
-    if (!p || !['line', 'bar', 'scatter'].includes(p.type) || !/^#[0-9a-f]{6}$/i.test(p.color) || !['svg', 'canvas'].includes(p.renderer) || ![300, 420, 600].includes(p.height) || ['area', 'step', 'symbols'].some(k => typeof p[k] !== 'boolean') || typeof p.advanced !== 'string') return fallback;
+    if (!p || !['line', 'bar', 'scatter'].includes(p.type) || !/^#[0-9a-f]{6}$/i.test(p.color) || !['svg', 'canvas'].includes(p.renderer) || !heights.includes(p.height) || ['area', 'step', 'symbols'].some(k => typeof p[k] !== 'boolean') || typeof p.advanced !== 'string') return fallback;
     parseOptions(p.advanced);
     return { ...p, trend: typeof p.trend === 'boolean' ? p.trend : true };
   } catch {

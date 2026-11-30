@@ -1,3 +1,4 @@
+import { customizeSeries } from './src/charts/chartCustomization.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lineOptions, stateIntervals, numericScale } from './src/charts/historyOptions.ts';
@@ -394,3 +395,22 @@ test('paired temperature charts retain both labelled series with independent qua
    assert.equal(option.series[0].data[0].label.formatter.replace('\n', ' '), '22,06 kWh / 3,5°C');
 
  });
+
+
+test('chart customization preserves measurements, colours, gaps and analysis overlays', () => {
+  const data = [[1000, 12], [2000, null]];
+  const measurement = { id: 'flowTemperature', type: 'line', data, connectNulls: false, itemStyle: { color: '#112233' } };
+  const trend = { id: 'trend:flowTemperature', type: 'line', data };
+  const pair = { id: 'pair:flowTemperature', type: 'line', data };
+  const band = { type: 'custom', data: [] };
+  const result = customizeSeries({ series: [measurement, trend, pair, band] }, { ...defaults, type: 'bar', area: true, step: true, symbols: false });
+  assert.equal(result.series[0].type, 'bar');
+  assert.equal(result.series[0].data, data);
+  assert.equal(result.series[0].connectNulls, false);
+  assert.deepEqual(result.series[0].itemStyle, { color: '#112233' });
+  assert.equal(result.series[0].showSymbol, false);
+  assert.equal(result.series[1], trend);
+  assert.equal(result.series[2], pair);
+  assert.equal(result.series[3], band);
+  assert.equal(measurement.type, 'line');
+});
