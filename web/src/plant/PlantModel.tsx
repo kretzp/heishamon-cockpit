@@ -140,7 +140,7 @@ export function PlantModel({ snapshot, live, now, labels, openChart }: Props) {
     </section>
     <div className="plant-workbench"><section className="panel plant-canvas"><div className="plant-section-heading"><h2>{t('Hydraulik & Energiefluss')}</h2><span>{t(activityLabels[plant.activity])}</span></div>
       <div className="plant-operating-status" aria-label={t('Regelung und Flüstermodus')}>
-        {['heatingRegulation', 'quietMode'].map(key => <div key={key}><span>{t(labels[key])}</span><strong>{operatingStatus(key)}</strong><Button type="button" className="plant-status-chart" aria-label={t('{0} – Diagramm öffnen', [t(labels[key])])} onClick={() => openChart(key)}><Icon name="chart" /></Button></div>)}
+        {['heatingRegulation', 'quietMode', 'quietModePriority'].map(key => <div key={key}><span>{t(labels[key])}</span><strong>{operatingStatus(key)}</strong><Button type="button" className={key === 'quietModePriority' ? 'plant-status-chart plant-status-chart-full' : 'plant-status-chart'} aria-label={t('{0} – Diagramm öffnen', [t(labels[key])])} onClick={() => openChart(key)}><Icon name="chart" /></Button></div>)}
       </div>
       <div className="plant-diagram-scroll" role="region" aria-label={t("Hydraulik & Energiefluss")} tabIndex={0}><PlantDiagram profile={profile} config={config} plant={plant} reading={key => reading(key === 'indoorTemperature' && saved?.configuration.houseTemperature.enabled ? 'mqttHouseTemperature' : key)} /></div>
       <div className="plant-components">{components.map(name => <button type="button" key={name} aria-pressed={component === name} onClick={() => setComponent(name)}>{t(name)}</button>)}</div>

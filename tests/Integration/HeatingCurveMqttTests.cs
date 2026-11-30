@@ -147,6 +147,18 @@ public sealed class HeatingCurveMqttTests
                 foreach (var invalid in new[] { -1d, 2d, .5d, double.NaN })
                     await Assert.ThrowsAsync<CommandRejected>(() => scalar.SendAsync("heatingRegulation", invalid));
                 Assert.Equal(18, messages.Count);
+                await scalar.SendAsync("quietModePriority", 0);
+                await scalar.SendAsync("quietModePriority", 1);
+                await Until(() => messages.Count == 20);
+                Assert.All(messages.Skip(18), m => {
+                    Assert.Equal("cockpit_test/commands/SetQuietModePriority", m.Topic);
+                    Assert.False(m.Retain);
+                    Assert.Equal(MqttQualityOfServiceLevel.AtMostOnce, m.QualityOfServiceLevel);
+                });
+                Assert.Equal(new[] { "0", "1" }, messages.Skip(18).Select(m => Encoding.UTF8.GetString(m.Payload)));
+                foreach (var invalid in new[] { -1d, 2d, .5d, double.NaN })
+                    await Assert.ThrowsAsync<CommandRejected>(() => scalar.SendAsync("quietModePriority", invalid));
+                Assert.Equal(20, messages.Count);
             } else await Assert.ThrowsAsync<CommandRejected>(()=>((ICommandTransport)writer).SendAsync("dhwTargetTemperature",52));
             Assert.Throws<ArgumentException>(()=>new SqliteCurveJournal(path,"simulator"));
         } finally {await stop.CancelAsync();try{await Task.WhenAll(running,readRunning);}catch(OperationCanceledException){}await broker.StopAsync();Directory.Delete(folder,true);}

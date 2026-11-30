@@ -193,7 +193,7 @@ export default function MetricChartDialog({
       try {
         const storage = await get('/api/v1/storage');
         const bucket = Math.max(storage.sampleSeconds, Math.ceil((range.to - range.from) / 1000 / 800 / storage.sampleSeconds) * storage.sampleSeconds);
-        const intervals = ['heatingRegulation', 'heatpumpState', 'internalHeaterState', 'threeWayValveState', 'relayOne', 'relayTwo'].includes(metricKey);
+        const intervals = ['quietModePriority', 'heatingRegulation', 'heatpumpState', 'internalHeaterState', 'threeWayValveState', 'relayOne', 'relayTwo'].includes(metricKey);
         const result = await get('/api/v1/history' + (intervals ? '/intervals' : '') + '?' + new URLSearchParams({
           keys: requestedKeys,
           from: new Date(range.from).toISOString(),

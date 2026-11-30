@@ -61,7 +61,7 @@ h2 { font-size: 1.334rem; font-weight: 650; color: #101c36; margin-bottom: 20px;
 .plant-metric .metric-icon { height: 88px; width: 104px; margin-bottom: 14px; stroke-width: 1.1; filter: drop-shadow(0 4px 2px #15305012); }
 .plant-metric .value { font-size: 1.518rem; font-weight: 600; margin: 8px 0; }
 .plant-metric .metric-top { gap: 5px; }
-.plant-details { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; padding-top: 15px; border-color: #e7edf5; }
+.plant-details { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; padding-top: 15px; border-color: #e7edf5; }
 .plant-details .metric-top { align-items: start; }
 .plant-details h3 { font-size: .84rem; min-width: 0; overflow-wrap: anywhere; }
 .plant-details .value { font-size: .88rem; }
@@ -97,7 +97,14 @@ button.primary:disabled { background: #edf4ff; color: #566f99; border-color: #ba
   .header-connection, .header-age { padding-left: 14px; }
 }
 @media (max-width: 1100px) { .header-age { display: none; }.header-state { font-size: .85rem; }.header-mode { font-size: .75rem; }.plant-metric .metric-icon { width: 68px; height: 72px; }.plant-metric .value { font-size: 1.242rem; } }
-@media (min-width: 961px) { .plant-details { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (min-width: 961px) {
+  .plant-details { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+  .plant-details .metric.compact { padding: 10px 6px; column-gap: 4px; }
+  .plant-details .metric-top { min-width: 0; }
+  .plant-details .metric-heading { max-width: 100%; font-size: .76rem; overflow-wrap: anywhere; }
+  .plant-details .quality { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .plant-details .value { min-width: 0; font-size: .92rem; overflow-wrap: anywhere; }
+}
 @media (max-width: 960px) { .overview-layout { grid-template-columns: 1fr; }.control-panel { display: none; }.header-state { display: flex; }.temperature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.header-connection small { display: none; }.app-header { gap: 12px; }.header-connection { font-size: .75rem; } }
 @media (max-width: 650px) {
   .layout { display: flex; flex-direction: column; }

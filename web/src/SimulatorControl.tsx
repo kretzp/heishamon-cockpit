@@ -1,3 +1,4 @@
+import { quietModePriorityLabel } from './i18n/quietModePriority';
 import { t, text as localizeText, getLocale } from "./i18n/core";
 import { useLanguage } from "./i18n/Language";
 import { Input } from './components/ui/input';
@@ -58,6 +59,10 @@ const extended = [{
   label: 'Flüstermodus',
   unit: ''
 }, {
+  type: 'setQuietModePriority',
+  label: 'Flüsterpriorität',
+  unit: ''
+}, {
   type: 'setHeatingRegulation',
   label: 'Heizungsregelung',
   unit: ''
@@ -72,11 +77,12 @@ const sterilizationSettings = [
 ];
 const allParameters = [...parameters, sterilization, ...sterilizationSettings, ...extended];
 const enums: Record<string, string[]> = {
+  setQuietModePriority: ['Geräusch', 'Leistung'],
   setHeatingRegulation: ['Komfort', 'Effizienz'],
   setQuietMode: ['Aus', 'Stufe 1', 'Stufe 2', 'Stufe 3'],
   setOperatingMode: ['Heizen', 'Kühlen', 'Auto', 'Warmwasser', 'Heizen + Warmwasser', 'Kühlen + Warmwasser', 'Auto + Warmwasser']
 };
-const display = (type: string, value: number | null | undefined) => value == null ? '—' : type === 'setOperatingMode' && value === 7 ? 'Auto (Kühlen)' : type === 'setOperatingMode' && value === 8 ? 'Auto (Kühlen) + Warmwasser' : enums[type]?.[value] ?? value;
+const display = (type: string, value: number | null | undefined) => value == null ? '—' : type === 'setQuietModePriority' ? quietModePriorityLabel(value) ?? '—' : type === 'setOperatingMode' && value === 7 ? 'Auto (Kühlen)' : type === 'setOperatingMode' && value === 8 ? 'Auto (Kühlen) + Warmwasser' : enums[type]?.[value] ?? value;
 const states: Record<string, string> = {
   draft: 'Entwurf',
   validated: 'Geprüft – Bestätigung erforderlich',
@@ -278,10 +284,11 @@ export function SimulatorControlPanel({
         {type === 'setSterilizationMaxTime' && <p>{t("Haltezeit nach Erreichen der Zieltemperatur: 5–60 Minuten in 5-Minuten-Schritten.")}</p>}
         {type === 'setDhwHeatDelta' && <p>{t("Negative Einschaltdifferenz zum Warmwasser-Sollwert; von −12 bis −2 K.")}</p>}
         {type !== 'startSterilization' && !enums[type] && <label>{t("Gewünschter Wert (")}{context?.unit ?? localizeText(parameter.unit)})<Input type="number" required step={context?.step ?? 1} min={context?.minimum} max={context?.maximum} value={desired} disabled={!operator || busy || !!active || !context?.available} onChange={e => setDesired(e.target.value)} /></label>}
-        {enums[type] && <label>{t("Gewünschter Wert")}<select required value={desired} disabled={!operator || busy || !!active || !context?.available} onChange={e => setDesired(e.target.value)}><option value="">{t("Bitte wählen")}</option>{localizeText(enums[type].map((label, value) => <option key={value} value={value}>{localizeText(label)}</option>))}</select></label>}
+        {enums[type] && <label>{t("Gewünschter Wert")}<select required value={desired} disabled={!operator || busy || !!active || !context?.available} onChange={e => setDesired(e.target.value)}><option value="">{t("Bitte wählen")}</option>{localizeText(enums[type].map((label, value) => <option key={value} value={value}>{localizeText(type === 'setQuietModePriority' ? quietModePriorityLabel(value) : label)}</option>))}</select></label>}
         {type === 'setIndoorTemperature' && <p>{t("Raumsollwert für Heizen, Zone 1: 16–28 °C. Nur bei aktueller, bestätigter Raumregelung und aktiver Zone 1 im Heizbetrieb verfügbar.")}</p>}
         {type === 'setQuietMode' && <p>{t("Aus oder Stufe 1–3; höhere Stufen begrenzen die Leistung stärker.")}</p>}
         {type === 'setHeatingRegulation' && <p>{t((desired === '' ? context?.currentValue : Number(desired)) === 0 ? 'Regelt schneller hoch, um die gewünschte Vorlauftemperatur zu erreichen.' : 'Beginnt mit reduzierter Leistung zum Energiesparen.')}</p>}
+        {type === 'setQuietModePriority' && <p className="field-note">{t('HeishaMon muss aktuelle Werte der Flüsterpriorität über MQTT veröffentlichen. Dazu muss die Themengruppe „Installateur“ in HeishaMon aktiviert sein.')}</p>}
         {type === 'setHeatingRegulation' && <p className="field-note">{t('HeishaMon muss aktuelle Werte der Heizungsregelung über MQTT veröffentlichen. Dazu muss die Themengruppe „Installateur“ in HeishaMon aktiviert sein.')}</p>}
         {type === 'setOperatingMode' && <p>{t("Kühlen und Auto benötigen die Freischaltung am Bedienteil. HeishaMon 4.2.0 bietet dafür keinen eigenen Freischaltbefehl. Auto kann zwischen Heizen und Kühlen wechseln.")}</p>}
         <p>{type === "startSterilization" ? localizeText("Einmaliger Start mit den aktuell eingestellten Werten. Dabei wird das Warmwasser stark erhitzt. Keine automatische Wiederholung; Aktivstatus ist kein Nachweis eines abgeschlossenen Zyklus.") : <>{liveControl ? localizeText("Einstellbereich") : liveTest ? localizeText("Testbereich") : localizeText("Simulatorbereich")}: {localizeText(context?.minimum) ?? localizeText('—')}{t(" bis ")}{localizeText(context?.maximum) ?? localizeText('—')} {context?.unit ?? localizeText(parameter.unit)}.</>} {real ? localizeText("Am Bedienteil abgleichen; während einer Änderung keine parallelen Änderungen über Cloud oder Bedienteil.") : localizeText("Keine Freigabe für eine reale Anlage.")}</p>

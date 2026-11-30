@@ -286,6 +286,13 @@ test('heating regulation charts label both modes and retain quality gaps', () =>
   assert.equal(metricOptions(data, 'Heizungsregelung', defaults).series[0].data.length, 2);
   for (const value of [-1, 2, .5, NaN]) assert.equal(stateLabel('heatingRegulation', value), null);
 });
+test('quiet priority charts label both modes and retain quality gaps', () => {
+  const data = history([point(0, 1), point(30, 0), point(60, null, 'unknown'),
+    point(90, 1, 'stale'), point(120, 0, 'invalid'), point(150, 2), point(180, .5)], 'quietModePriority', 'enum');
+  assert.deepEqual(stateIntervals(data, data.series[0]).map(i => i.label), ['Leistung (1)', 'Geräusch (0)']);
+  assert.equal(metricOptions(data, 'Flüsterpriorität', defaults).series[0].data.length, 2);
+  for (const value of [-1, 2, .5, NaN]) assert.equal(stateLabel('quietModePriority', value), null);
+});
 test('Berlin timestamps distinguish repeated autumn hours regardless of host timezone', () => {
   assert.match(chartTime('2026-10-25T00:30:00Z'), /02:30:00.*GMT\+2/);
   assert.match(chartTime('2026-10-25T01:30:00Z'), /02:30:00.*GMT\+1/);

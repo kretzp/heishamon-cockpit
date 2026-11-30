@@ -25,7 +25,7 @@ test('overview visibility keeps new tiles opt-in and persists both sections', as
   }
   await page.getByRole('checkbox', { name: 'Durchfluss', exact: true }).uncheck();
   const statusVisibility = page.getByRole('group', { name: 'Sichtbare Betriebszustände', exact: true });
-  await expect(statusVisibility.getByRole('checkbox')).toHaveCount(6);
+  await expect(statusVisibility.getByRole('checkbox')).toHaveCount(7);
   await expect(statusVisibility.getByRole('checkbox', { name: 'Heizungsregelung', exact: true })).toBeChecked();
   await statusVisibility.getByRole('checkbox', { name: 'Flüstermodus', exact: true }).uncheck();
   await page.reload();
@@ -619,7 +619,7 @@ test('state timelines show stable colors and enum labels inside duration bars', 
   await page.locator('[data-history-kind="state"][aria-label="Wärmepumpe"]').getByLabel('Von (UTC)').fill('2026-09-20T10:00');
   await page.locator('[data-history-kind="state"][aria-label="Wärmepumpe"]').getByLabel('Bis (UTC)').fill('2026-09-20T11:00');
   await page.locator('[data-history-kind="state"][aria-label="Wärmepumpe"]').getByRole('button', { name: 'Zeitraum anzeigen' }).click();
-  await expect(page.locator('.state-timeline')).toHaveCount(8);
+  await expect(page.locator('.state-timeline')).toHaveCount(9);
   const pump = page.locator('.state-timeline').filter({ has: page.getByRole('heading', { name: 'Wärmepumpe', exact: true }) });
   await expect(pump.locator('svg text').filter({ hasText: 'Aus (0)' })).toBeVisible();
   await expect(pump.locator('svg text').filter({ hasText: 'Ein (1)' })).toHaveCount(2);

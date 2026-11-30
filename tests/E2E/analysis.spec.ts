@@ -51,7 +51,7 @@ test('history colours and independent trend choices survive reload', async ({ pa
 test('each history chart owns its range, zoom, refresh, height and CSV selection', async ({ page }) => {
   const requests = await fixtures(page);
   await page.goto('/'); await page.getByRole('button', { name: 'Verlauf', exact: true }).click();
-  await expect(page.locator('.state-timeline')).toHaveCount(8);
+  await expect(page.locator('.state-timeline')).toHaveCount(9);
   await expect(page.locator('[data-history-kind="state"]').filter({ has: page.getByRole('heading', { name: 'Heizungsregelung', exact: true, level: 2 }) })).toHaveCount(1);
   const temperature = page.locator('[data-history-kind="temperature"]');
   const pressure = page.locator('[data-history-kind="pressure"]');

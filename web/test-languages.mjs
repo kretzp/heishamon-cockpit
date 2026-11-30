@@ -105,3 +105,13 @@ test('empty command logs are complete sentences in every language', () => {
   }
   setLanguage('de');
 });
+
+
+test('quiet priority uses capacity rather than electrical power in every language', () => {
+  for (const [language, sound, capacity] of [['de','Geräusch','Leistung'],['en','Sound','Capacity'],['fr','Bruit','Puissance'],['es','Ruido','Capacidad'],['it','Rumore','Capacità'],['pt','Ruído','Capacidade']]) {
+    setLanguage(language);
+    assert.equal(stateLabel('quietModePriority', 0), `${sound} (0)`);
+    assert.equal(stateLabel('quietModePriority', 1), `${capacity} (1)`);
+  }
+  setLanguage('de');
+});

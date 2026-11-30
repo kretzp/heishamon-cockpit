@@ -1,3 +1,4 @@
+import { quietModePriorityLabel } from './i18n/quietModePriority';
 import { useTemperatureSource, indoorTemperatureKey } from './useTemperatureSource';
 import { derivePlantState } from './plant/plantModelState';
 import { AboutPanel } from './About';
@@ -103,6 +104,7 @@ const labels: Record<string, string> = {
   compressorFrequency: 'Verdichterfrequenz',
   heatpumpState: 'Wärmepumpe',
   quietMode: 'Flüstermodus',
+  quietModePriority: 'Flüsterpriorität',
   heatingRegulation: 'Heizungsregelung',
   operatingMode: 'Betriebsart',
   heatingControlMode: 'Heizregelung',
@@ -124,15 +126,16 @@ const temperatureKeys = ['flowTemperature', 'returnTemperature', 'temperatureSpr
 const optionalPlantKeys = ['outsidePipeTemperature', 'evaporatorOutletTemperature', 'dischargeTemperature'];
 const hiddenByDefault = optionalPlantKeys;
 const powerKeys = ['heatPowerConsumption', 'heatPowerProduction', 'dhwPowerConsumption', 'dhwPowerProduction'];
-const detailKeys = ['heatpumpState', 'internalHeaterState', 'heatingControlMode', 'quietMode', 'heatingRegulation', 'activeError'];
+const detailKeys = ['heatpumpState', 'internalHeaterState', 'heatingControlMode', 'quietMode', 'quietModePriority', 'heatingRegulation', 'activeError'];
 const technicalKeys = ['pumpSpeed', 'fanSpeed', 'compressorCurrent', 'highPressure'];
 const plantKeys = ['compressorFrequency', 'waterFlow', 'heishamonCop', ...technicalKeys, 'operationsHours', 'operationsCounter', 'threeWayValveState', 'waterPressure', ...powerKeys];
-const controlKeys = ['mode', 'indoor', 'dhw', 'quiet', 'heatingRegulation', 'sterilization'];
+const controlKeys = ['mode', 'indoor', 'dhw', 'quiet', 'quietModePriority', 'heatingRegulation', 'sterilization'];
 const controlLabels: Record<string, string> = {
   mode: 'Betriebsart',
   indoor: 'Innen',
   dhw: 'Warmwasser',
   quiet: 'Flüstermodus',
+  quietModePriority: 'Flüsterpriorität',
   heatingRegulation: 'Heizungsregelung',
   sterilization: 'Sterilisation'
 };
@@ -156,6 +159,7 @@ function display(value: Value) {
     });
   }
   if (twoDecimalMetrics.includes(value.key)) return value.quality === 'unknown' || value.quality === 'invalid' || typeof value.value !== 'number' || !Number.isFinite(value.value) ? '—' : metricNumber(value.value, value.key);
+  if (value.key === 'quietModePriority') return ['unknown', 'invalid'].includes(value.quality) || typeof value.value !== 'number' ? 'Unbekannt' : quietModePriorityLabel(value.value) ?? 'Unbekannt';
   if (value.key === 'heatingRegulation') return ['unknown', 'invalid'].includes(value.quality) || typeof value.value !== 'number' ? 'Unbekannt' : ['Komfort', 'Effizienz'][value.value] ?? 'Unbekannt';
   if (value.value === null) return value.key === 'activeError' ? 'Fehlerstatus unbekannt' : '—';
   if (value.key === 'activeError' && value.value === 'no error') return 'Fehlerfrei';
@@ -211,10 +215,18 @@ function App() {
     detailOrder.splice(detailOrder.indexOf('heatingRegulation'), 1);
     detailOrder.splice(detailOrder.indexOf('quietMode') + 1, 0, 'heatingRegulation');
   }
+  if (savedDetails && !savedDetails.includes('quietModePriority')) {
+    detailOrder.splice(detailOrder.indexOf('quietModePriority'), 1);
+    detailOrder.splice(detailOrder.indexOf('quietMode') + 1, 0, 'quietModePriority');
+  }
   const controlOrder = normalizeOrder(layout.orders.control, controlKeys);
+  if (layout.orders.control && !layout.orders.control.includes('quietModePriority')) {
+    controlOrder.splice(controlOrder.indexOf('quietModePriority'), 1);
+    controlOrder.splice(controlOrder.indexOf('quiet') + 1, 0, 'quietModePriority');
+  }
   if (layout.orders.control && !layout.orders.control.includes('heatingRegulation')) {
     controlOrder.splice(controlOrder.indexOf('heatingRegulation'), 1);
-    controlOrder.splice(controlOrder.indexOf('quiet') + 1, 0, 'heatingRegulation');
+    controlOrder.splice(controlOrder.indexOf('quietModePriority') + 1, 0, 'heatingRegulation');
   }
   const [editingOrder, setEditingOrder] = useState(false);
   const [chartKey, setChartKey] = useState<string | null>(null);
@@ -398,6 +410,7 @@ function App() {
     indoor: <><h2>{t("Innen")}</h2>{localizeText(card('indoorTargetTemperature', 'compact'))}{localizeText(card('indoorTemperature', 'compact'))}<p className="field-note">{t("Raumsollwert für Heizen, Zone 1. Nur bei bestätigter Raumregelung verfügbar.")}</p></>,
     dhw: <><h2>{t("Warmwasser")}</h2>{localizeText(card('dhwTargetTemperature', 'compact'))}{localizeText(card('dhwTemperature', 'compact'))}{localizeText(card('dhwHeatDelta', 'compact'))}</>,
     quiet: <><h2>{t("Flüstermodus")}</h2>{localizeText(card('quietMode', 'compact'))}</>,
+    quietModePriority: <><h2>{t('Flüsterpriorität')}</h2>{localizeText(card('quietModePriority', 'compact'))}</>,
     heatingRegulation: <><h2>{t('Heizungsregelung')}</h2>{localizeText(card('heatingRegulation', 'compact'))}</>,
     sterilization: <><h2>{t("Sterilisation")}</h2>{localizeText(card('sterilizationState', 'compact'))}{localizeText(card('sterilizationTemperature', 'compact'))}{localizeText(card('sterilizationMaxTime', 'compact'))}<p className="field-note">{t("Temperatur, maximale Dauer und einmaligen Start unten in der Anlagensteuerung wählen. SET49/SET50 sind experimentell. „Aktiv“ bestätigt keinen abgeschlossenen Zyklus.")}</p></>
   };

@@ -1,3 +1,4 @@
+import { quietModePriorityLabel } from '../i18n/quietModePriority.ts';
 import { getLocale, text as localizeText, t as translate } from "../i18n/core.ts";
 export const chartNumber = (value: number, pressure = false) => value.toLocaleString(getLocale(), pressure ? {
   minimumFractionDigits: 2,
@@ -54,6 +55,10 @@ export function metricColor(key: string): string {
 }
 const operatingModes = ['Heizen', 'Kühlen', 'Auto (Heizen)', 'Warmwasser', 'Heizen + Warmwasser', 'Kühlen + Warmwasser', 'Auto (Heizen) + Warmwasser', 'Auto (Kühlen)', 'Auto (Kühlen) + Warmwasser'];
 export function stateLabel(key: string, value: number): string | null {
+  if (key === 'quietModePriority') {
+    const label = quietModePriorityLabel(value);
+    return label === null ? null : `${label} (${value})`;
+  }
   const names = key === 'heatingRegulation' ? ['Komfort', 'Effizienz'] : key === 'quietMode' ? ['Aus', 'Stufe 1', 'Stufe 2', 'Stufe 3'] : key === 'heatingControlMode' ? [translate("Heizkurve"), translate("Festwert")] : key === 'operatingMode' ? operatingModes : key === 'threeWayValveState' ? [translate("Raumheizung"), translate("Warmwasser")] : key === 'sterilizationState' ? [translate("Inaktiv"), translate("Aktiv")] : ['heatpumpState', 'internalHeaterState', 'defrostState', 'relayOne', 'relayTwo'].includes(key) ? [translate("Aus"), translate("Ein")] : [];
   return Number.isInteger(value) && names[value] !== undefined ? `${translate(names[value])} (${value})` : null;
 }

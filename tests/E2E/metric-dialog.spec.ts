@@ -197,9 +197,9 @@ test('quiet mode appears in overview order, opens by keyboard and follows operat
     })) } });
   });
   await page.goto('/'); await openOverview(page);
-  await expect(page.locator('.plant-details [data-sort-key]')).toHaveCount(6);
+  await expect(page.locator('.plant-details [data-sort-key]')).toHaveCount(7);
   expect(await page.locator('.plant-details [data-sort-key]').evaluateAll(cards => cards.map(card => card.getAttribute('data-sort-key'))))
-    .toEqual(['heatpumpState', 'internalHeaterState', 'heatingControlMode', 'quietMode', 'heatingRegulation', 'activeError']);
+    .toEqual(['heatpumpState', 'internalHeaterState', 'heatingControlMode', 'quietMode', 'quietModePriority', 'heatingRegulation', 'activeError']);
   await page.getByRole('button', { name: 'Flüstermodus – Diagramm öffnen', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -233,10 +233,10 @@ test('date fields and range actions align in tile charts and history', async ({ 
   expect(Math.max(...historyBottoms) - Math.min(...historyBottoms)).toBeLessThan(1);
 });
 
-test('six overview status tiles share a desktop row without overflow and remain readable on mobile', async ({ page }) => {
+test('seven overview status tiles share a desktop row without overflow and remain readable on mobile', async ({ page }) => {
   await page.goto('/'); await openOverview(page);
   const cards = page.locator('.plant-details > article');
-  await expect(cards).toHaveCount(6);
+  await expect(cards).toHaveCount(7);
   for (const width of [1920, 1440, 1280, 1024, 390, 320]) {
     await page.setViewportSize({ width, height: 1000 });
     const boxes = await cards.evaluateAll(items => items.map(item => {

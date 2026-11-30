@@ -80,3 +80,5 @@
 .plant-operating-status { display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; margin: .8rem 0; padding: 0 22px; }
 .plant-operating-status > div { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; position: relative; padding: .5rem .7rem; border: 1px solid var(--border); border-radius: .5rem; }
 .plant-operating-status .plant-status-chart { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 44px; height: 44px; padding: 8px; }
+
+.plant-status-chart-full::after { content: ""; position: absolute; inset: 0; border-radius: .5rem; }

@@ -62,6 +62,7 @@ const labels: Record<string, string> = {
   heatpumpState: 'Wärmepumpe',
   operatingMode: 'Betriebsart',
   quietMode: 'Flüstermodus',
+  quietModePriority: 'Flüsterpriorität',
   heatingRegulation: 'Heizungsregelung',
   internalHeaterState: 'Heizstab',
   heatingControlMode: 'Heizregelung',
@@ -145,7 +146,7 @@ export function StorageNotice() {
   return <p className="storage-note" role="status">{storage?.state === 'ready' ? localizeText('Aufzeichnung aktiv') : localizeText('Aufzeichnung wird gestartet')} · {localizeText(storage?.sampleSeconds) ?? localizeText(30)}{t(" s Raster · ")}{localizeText(storage?.retentionDays) ?? localizeText(700)}{t(" Tage Aufbewahrung")}</p>;
 }
 type HistoryKind = 'temperature' | 'technical' | 'pressure' | 'power' | 'efficiency' | 'state';
-const stateKeys = ['heatpumpState', 'operatingMode', 'quietMode', 'heatingRegulation', 'internalHeaterState', 'defrostState', 'threeWayValveState', 'sterilizationState'];
+const stateKeys = ['heatpumpState', 'operatingMode', 'quietMode', 'quietModePriority', 'heatingRegulation', 'internalHeaterState', 'defrostState', 'threeWayValveState', 'sterilizationState'];
 export function HistoryPanel({ compact = false }: { compact?: boolean }) {
   const [energySelection, setEnergySelection] = useState<TimeRange | null>(null);
   if (compact) return <HistorySection compact />;

@@ -81,6 +81,7 @@ public static class Catalog
         new Metric("outsidePipeTemperature", Celsius, "main/Outside_Pipe_Temp", "number", Optional: true, Top: 21),
         new Metric("evaporatorOutletTemperature", Celsius, "main/Eva_Outlet_Temp", "number", Optional: true, Top: 53),
         new Metric("dischargeTemperature", Celsius, "main/Discharge_Temp", "number", Optional: true, Top: 50),
-        new Metric("heatingRegulation", "enum", "main/Heating_Control", "enum", 1, Optional: true, Top: 139)
+        new Metric("heatingRegulation", "enum", "main/Heating_Control", "enum", 1, Optional: true, Top: 139),
+        new Metric("quietModePriority", "enum", "main/Quiet_Mode_Priority", "enum", 1, Optional: true, Top: 141)
     ]).ToArray());
 }

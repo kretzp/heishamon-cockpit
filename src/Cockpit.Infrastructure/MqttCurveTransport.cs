@@ -118,7 +118,7 @@ public sealed class MqttCurveTransport : ICurveTransport, ICommandTransport, IDi
         if (parameter is null || !double.IsFinite(value) || value != Math.Truncate(value) || value < parameter.Minimum || value > parameter.Maximum)
             throw new CommandRejected(422,"invalid_command");
         if (value % parameter.Step != 0) throw new CommandRejected(422,"invalid_step");
-        var command = key switch { "zone1HeatRequest" => "SetZ1HeatRequestTemperature", "quietMode" => "SetQuietMode", "heatingRegulation" => "SetHeatingControl", "operatingMode" => "SetOperationMode", "dhwTargetTemperature" => "SetDHWTemp", "dhwHeatDelta" => "SetDHWHeatDelta", "sterilizationState" => "SetForceSterilization", "sterilizationTemperature" => "SetSterilizationTemp", "sterilizationMaxTime" => "SetSterilizationMaxTime", _ => throw new CommandRejected(422,"invalid_command") };
+        var command = key switch { "zone1HeatRequest" => "SetZ1HeatRequestTemperature", "quietMode" => "SetQuietMode", "heatingRegulation" => "SetHeatingControl", "quietModePriority" => "SetQuietModePriority", "operatingMode" => "SetOperationMode", "dhwTargetTemperature" => "SetDHWTemp", "dhwHeatDelta" => "SetDHWHeatDelta", "sterilizationState" => "SetForceSterilization", "sterilizationTemperature" => "SetSterilizationTemp", "sterilizationMaxTime" => "SetSterilizationMaxTime", _ => throw new CommandRejected(422,"invalid_command") };
         if (!await sending.WaitAsync(0)) throw new CommandRejected(409,"command_pending");
         try {
             if (!Connected) throw new CommandRejected(409,"state_unavailable");

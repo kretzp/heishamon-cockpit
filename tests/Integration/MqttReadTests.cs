@@ -45,7 +45,8 @@ public sealed class MqttReadTests
     public void AcceptsExplicitLiveReadOnlyConfigurationWithoutConnecting(string host, string prefix, bool tls)
     {
         var source = new MqttReadSource(new() { Host = host, Prefix = prefix, Port = 1883, LiveReadOnly = true, UseTls = tls });
-        Assert.Equal(53, source.Subscriptions.Count);
+        Assert.Equal(54, source.Subscriptions.Count);
+        Assert.Contains(prefix + "/main/Quiet_Mode_Priority", source.Subscriptions);
         Assert.Contains(prefix + "/main/Heating_Control", source.Subscriptions);
         Assert.Contains(prefix + "/main/Heat_Pump_Model", source.Subscriptions);
         Assert.Contains(prefix + "/main/Outside_Pipe_Temp", source.Subscriptions);
@@ -156,6 +157,7 @@ public sealed class MqttReadTests
                 ("Operations_Counter", "operationsCounter", "2345", 2345d),
                 ("Water_Pressure", "waterPressure", "1.6", 1.6d),
                 ("DHW_Heat_Delta", "dhwHeatDelta", "-6", -6d),
+                ("Quiet_Mode_Priority", "quietModePriority", "1", 1d),
                 ("Pump_Speed", "pumpSpeed", "1750", 1750d),
                 ("Fan1_Motor_Speed", "fanSpeed", "0", 0d),
                 ("Compressor_Current", "compressorCurrent", "4.44", 4.44d),
@@ -163,7 +165,7 @@ public sealed class MqttReadTests
             {
                 await Inject("main/" + suffix, payload);
                 await Until(() => store.Read().Values.Single(v => v.Key == key).Quality == Quality.Valid);
-                Assert.Equal(expected, store.Read().Values.Single(v => v.Key == key).Value);
+                Assert.Equal(expected, Convert.ToDouble(store.Read().Values.Single(v => v.Key == key).Value));
             }
             await Inject("main/ThreeWay_Valve_State", "1");
             await Until(() => Equals(store.Read().Values.Single(v => v.Key == "threeWayValveState").Value, 1));

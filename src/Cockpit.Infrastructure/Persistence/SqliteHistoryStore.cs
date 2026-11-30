@@ -113,6 +113,7 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
             string[] names = value.Key switch
             {
                 "quietMode" => ["Aus", "Stufe 1", "Stufe 2", "Stufe 3"],
+                "quietModePriority" => ["Geräusch", "Leistung"],
                 "heatingRegulation" => ["Komfort", "Effizienz"],
                 "operatingMode" => ["Heizen", "Kühlen", "Auto (Heizen)", "Warmwasser", "Heizen + Warmwasser", "Kühlen + Warmwasser", "Auto (Heizen) + Warmwasser", "Auto (Kühlen)", "Auto (Kühlen) + Warmwasser"],
                 "threeWayValveState" => ["Raumheizung", "Warmwasser"],

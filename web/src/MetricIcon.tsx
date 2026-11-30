@@ -72,6 +72,7 @@ export const metricIconNames: Record<string, MetricIconName> = {
   "activeError": "error",
   "operatingMode": "heatpump",
   "quietMode": "fan",
+  "quietModePriority": "fan",
   "heatingRegulation": "regulation",
   "sterilizationState": "water",
   "sterilizationTemperature": "water",
