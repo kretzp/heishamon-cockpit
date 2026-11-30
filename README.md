@@ -247,6 +247,9 @@ These readings describe the HeishaMon measurement boundary and do not establish 
 
 ## MCP integration
 
+Available from version **1.2.0**. See the [1.2.0 release notes](documentation/RELEASE-NOTES.md)
+for MCP migration, chart customization and [quiet mode priority](documentation/QUIET-MODE-PRIORITY.md).
+
 Detailed guides: [server setup and operation](documentation/MCP.md),
 [Claude app](documentation/MCP-CLAUDE.md), [ChatGPT app](documentation/MCP-CHATGPT.md),
 and [architecture, migration and verification](documentation/MCP-DEVELOPMENT.md).

@@ -25,6 +25,10 @@ for the additional measurements without connecting to a heat pump.
 
 ## Actual and target temperatures
 
+From 1.2.0, a separate Quiet mode priority card and state timeline accompany Quiet
+mode. See [quiet mode priority](QUIET-MODE-PRIORITY.md) for values, topic requirements
+and confirmed control.
+
 The **Flow / Target** and **Hot water / Target** cards show both readings. The
 flow target uses TOP7 (`main/Main_Target_Temp`); there is no separate flow-target
 card. Clicking either combined card opens actual and target curves with a shared
@@ -52,6 +56,8 @@ remain unknown and stale readings retain their quality marker. See
 [heating regulation](HEATING-REGULATION.md) for MQTT setup and switching.
 
 ## Customize overview and history charts
+
+Version 1.2.0 introduces these shared chart appearance controls.
 
 Expand **Customize chart** (**Diagramm anpassen**) below a chart in Overview or
 History to change its appearance. Numeric history and COP charts support lines,

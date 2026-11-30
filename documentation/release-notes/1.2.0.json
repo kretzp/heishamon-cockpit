@@ -1,0 +1,65 @@
+{
+  "sourceSha256": "120952b919c412c32c65c8bf0712e5ffa22c46b54b3cd1f85d26860640fc6b78",
+  "translations": {
+    "de": {
+      "title": "Integrierter MCP, Diagrammanpassung und Flüsterpriorität",
+      "items": [
+        "Der Python-stdio-MCP wird durch Streamable HTTP im C#-Backend ersetzt. Vorhandene Clients müssen auf HTTP/OAuth umgestellt werden. Python bleibt für Installationsupdates nötig; der Updater entfernt die alte Bridge und erhält Daten sowie Rücksicherungen.",
+        "Unter Einstellungen > MCP gibt es getrennte, dauerhaft gespeicherte Admin-Schalter für Serveraktivierung und Schreibzugriff. Beide sind standardmäßig aus und gelten sofort. Der Risiko- und Haftungshinweis erscheint in allen sechs Oberflächensprachen.",
+        "MCP verwendet bestehende Cockpit-Konten und registrierte öffentliche OAuth-Clients mit PKCE. Jeder Aufruf prüft aktuelle Rollen, Kontoversionen und Scopes. Befristete eigene Entwürfe, ausdrückliche menschliche Bestätigung und die bestehenden Steuerungssicherungen bleiben erhalten.",
+        "Diagramme in Übersicht und Verlauf lassen sich mit Linien, Balken, Punkten, Flächen, Stufenlinien, Symbolen, Höhe, SVG/Canvas und erweiterten JSON-Optionen anpassen. Einstellungen werden je Diagramm im Browser gespeichert; Originalwerte, Qualitätslücken, Tabellen und CSV bleiben erhalten.",
+        "Flüsterpriorität erscheint in Steuerung, Übersicht, Anlagenmodell und Zustandsverlauf mit Geräusch beziehungsweise Leistung und Diagrammzugang. HeishaMon TOP141 Quiet_Mode_Priority wird gelesen. Bestätigte SetQuietModePriority-Änderungen benötigen aktuelle nicht-retained Werte und freigegebene Steuerung. Die Priorität ist vom Flüsterpegel getrennt.",
+        "Englische Anleitungen für Server, Claude und ChatGPT erklären lokalen und Cloud-Zugriff, feste OAuth-Registrierung, Scopes, Sicherung, Widerruf und Fehlerbehebung. Projektdokumentation ist auf Englisch vorgeschrieben. Ein Helfer regeneriert Lockfiles aus echten Publish-Graphen und prüft alle drei Plattformen.",
+        "Abhängigkeits-Lockfiles und Lizenznachweise wurden aktualisiert, Simulator-, Authentifizierungs-, Updater-, Sprach- und Desktop-/Mobiltests erweitert. Echte Claude-/ChatGPT-Anmeldungen und Schreibannahme am realen Gerät bleiben ungeprüft; die Installationspaketprüfung für 1.2.0 erfolgt später."
+      ]
+    },
+    "fr": {
+      "title": "MCP intégré, personnalisation des graphiques et priorité silencieuse",
+      "items": [
+        "Le pont MCP Python stdio est remplacé par Streamable HTTP dans le backend C#. Les clients existants doivent migrer vers HTTP/OAuth. Python reste nécessaire aux mises à jour ; le programme retire l’ancien pont en conservant données et sauvegardes de retour.",
+        "Deux options administrateur persistantes activent séparément le serveur MCP et l’écriture dans Paramètres > MCP. Désactivées par défaut, elles s’appliquent immédiatement. L’avertissement de risque et de responsabilité existe dans les six langues.",
+        "MCP utilise les comptes Cockpit existants et des clients OAuth publics enregistrés avec PKCE. Chaque appel vérifie rôles, versions du compte et portées actuels. Les brouillons personnels expirants, la confirmation humaine explicite et les protections de commande sont conservés.",
+        "Personnalisez les graphiques de vue d’ensemble et d’historique : lignes, barres, points, remplissage, paliers, symboles, hauteur, SVG/Canvas et options JSON avancées. Les préférences restent dans le navigateur par graphique, sans modifier mesures originales, lacunes de qualité, tableaux ni CSV.",
+        "La priorité silencieuse apparaît dans Contrôle, la vue d’ensemble, le modèle et l’historique avec Bruit ou Capacité et accès au graphique. Lecture de TOP141 Quiet_Mode_Priority ; SetQuietModePriority exige confirmation, valeurs récentes non conservées et commande autorisée. Cette priorité reste distincte du niveau silencieux.",
+        "Des guides anglais couvrent serveur, Claude et ChatGPT, accès local ou cloud, inscription OAuth fixe, portées, sauvegarde, révocation et dépannage. La documentation du projet doit être en anglais. Un outil régénère les fichiers de verrouillage avec les graphes de publication réels et vérifie les trois plateformes.",
+        "Fichiers de verrouillage et licences actualisés ; couverture étendue pour simulateur, authentification, mises à jour, langues et bureau/mobile. Les connexions réelles Claude/ChatGPT et l’acceptation d’écriture sur appareil réel restent non vérifiées ; la vérification des paquets 1.2.0 est reportée."
+      ]
+    },
+    "es": {
+      "title": "MCP integrado, personalización de gráficos y prioridad silenciosa",
+      "items": [
+        "El puente MCP Python stdio se sustituye por Streamable HTTP en el backend C#. Los clientes existentes deben migrar a HTTP/OAuth. Python sigue siendo necesario para actualizar instalaciones; el actualizador elimina el puente anterior conservando datos y copias de recuperación.",
+        "Dos opciones administrativas persistentes permiten activar por separado MCP y su escritura en Ajustes > MCP. Ambas están desactivadas por defecto y se aplican de inmediato. El aviso de riesgo y responsabilidad aparece en los seis idiomas.",
+        "MCP utiliza las cuentas Cockpit existentes y clientes OAuth públicos registrados con PKCE. Cada llamada valida roles, versiones de cuenta y permisos actuales. Se conservan borradores propios con caducidad, confirmación humana explícita y protecciones de control.",
+        "Personalice gráficos de Resumen e Historial con líneas, barras, puntos, áreas, escalones, símbolos, altura, SVG/Canvas y opciones JSON avanzadas. Las preferencias se guardan por gráfico en el navegador sin modificar medidas originales, huecos de calidad, tablas ni CSV.",
+        "La prioridad silenciosa aparece en Control, Resumen, modelo e historial con Ruido o Capacidad y acceso al gráfico. Se lee TOP141 Quiet_Mode_Priority; SetQuietModePriority requiere confirmación, lecturas recientes no retenidas y control habilitado. Sigue siendo independiente del nivel silencioso.",
+        "Guías en inglés para servidor, Claude y ChatGPT explican acceso local y cloud, registro OAuth fijo, permisos, copias, revocación y diagnóstico. La documentación del proyecto debe estar en inglés. Una herramienta regenera bloqueos mediante publicaciones reales y verifica las tres plataformas.",
+        "Bloqueos de dependencias y licencias actualizados; más pruebas de simulador, autenticación, actualizador, idiomas y escritorio/móvil. Las conexiones reales con Claude/ChatGPT y la aceptación de escritura en equipos reales siguen sin verificarse; la comprobación de paquetes 1.2.0 se aplaza."
+      ]
+    },
+    "it": {
+      "title": "MCP integrato, grafici personalizzabili e priorità silenziosa",
+      "items": [
+        "Il bridge MCP Python stdio è sostituito da Streamable HTTP nel backend C#. I client esistenti devono passare a HTTP/OAuth. Python resta necessario per aggiornare le installazioni; l’aggiornamento rimuove il vecchio bridge preservando dati e copie di ripristino.",
+        "Due opzioni amministrative persistenti in Impostazioni > MCP attivano separatamente server e scrittura. Entrambe sono disattivate per impostazione predefinita e hanno effetto immediato. L’avviso su rischi e responsabilità è disponibile nelle sei lingue.",
+        "MCP usa gli account Cockpit esistenti e client OAuth pubblici registrati con PKCE. Ogni chiamata verifica ruoli, versioni account e ambiti correnti. Restano bozze proprie con scadenza, conferma umana esplicita e protezioni di controllo esistenti.",
+        "Personalizza i grafici di Panoramica e Storico con linee, barre, punti, aree, gradini, simboli, altezza, SVG/Canvas e JSON avanzato. Le preferenze sono salvate per grafico nel browser senza alterare misure originali, lacune di qualità, tabelle o CSV.",
+        "La priorità silenziosa appare in Controllo, Panoramica, modello e storico con Rumore o Capacità e accesso al grafico. Lettura di TOP141 Quiet_Mode_Priority; SetQuietModePriority richiede conferma, valori recenti non retained e controllo autorizzato. La priorità resta distinta dal livello silenzioso.",
+        "Guide inglesi per server, Claude e ChatGPT descrivono accesso locale e cloud, registrazione OAuth fissa, ambiti, backup, revoca e diagnosi. La documentazione del progetto deve essere inglese. Uno strumento rigenera i lockfile con pubblicazioni reali e verifica le tre piattaforme.",
+        "Lockfile e licenze aggiornati; test ampliati per simulatore, autenticazione, aggiornamenti, lingue e desktop/mobile. Connessioni reali Claude/ChatGPT e accettazione delle scritture sul dispositivo restano non verificate; la verifica dei pacchetti 1.2.0 è rinviata."
+      ]
+    },
+    "pt": {
+      "title": "MCP integrado, gráficos personalizáveis e prioridade silenciosa",
+      "items": [
+        "A ponte MCP Python stdio é substituída por Streamable HTTP no backend C#. Os clientes existentes devem migrar para HTTP/OAuth. Python continua necessário para atualizar instalações; o atualizador remove a ponte antiga preservando dados e cópias de recuperação.",
+        "Duas opções administrativas persistentes em Definições > MCP ativam separadamente servidor e escrita. Ambas estão desativadas por predefinição e aplicam-se imediatamente. O aviso de risco e responsabilidade está disponível nas seis línguas.",
+        "O MCP usa contas Cockpit existentes e clientes OAuth públicos registados com PKCE. Cada chamada verifica funções, versões da conta e âmbitos atuais. Mantêm-se rascunhos próprios com prazo, confirmação humana explícita e proteções de controlo existentes.",
+        "Personalize gráficos de Visão geral e Histórico com linhas, barras, pontos, áreas, degraus, símbolos, altura, SVG/Canvas e JSON avançado. As preferências são guardadas por gráfico no navegador sem alterar medições originais, lacunas de qualidade, tabelas ou CSV.",
+        "A prioridade silenciosa aparece em Controlo, Visão geral, modelo e histórico com Ruído ou Capacidade e acesso ao gráfico. Leitura de TOP141 Quiet_Mode_Priority; SetQuietModePriority exige confirmação, valores recentes não retidos e controlo autorizado. É distinta do nível silencioso.",
+        "Guias ingleses para servidor, Claude e ChatGPT explicam acesso local e cloud, registo OAuth fixo, âmbitos, cópias, revogação e diagnóstico. A documentação do projeto deve ser inglesa. Uma ferramenta regenera os lockfiles com publicações reais e verifica as três plataformas.",
+        "Lockfiles e licenças atualizados; testes ampliados de simulador, autenticação, atualizador, línguas e desktop/móvel. Ligações reais Claude/ChatGPT e aceitação de escrita no equipamento continuam por verificar; a verificação dos pacotes 1.2.0 fica adiada."
+      ]
+    }
+  }
+}

@@ -153,6 +153,10 @@ and [Podman Compose provider documentation](https://docs.podman.io/en/latest/mar
 
 ## Bundled release notes
 
+Version 1.2.0 includes the integrated C# MCP server, chart customization and quiet
+mode priority. See the [release notes](RELEASE-NOTES.md),
+[MCP guide](MCP.md) and [quiet mode priority guide](QUIET-MODE-PRIORITY.md).
+
 The frontend build includes the current version section from `documentation/RELEASE-NOTES.md`
 and its five translations from `documentation/release-notes/<version>.json` for the
 About page. German, English, French, Spanish, Italian and Portuguese are available
@@ -160,3 +164,24 @@ offline in the built application. The build checks frontend/backend version equa
 all translations, and the SHA-256 of the normalized original release section. When
 preparing a release, update its notes and translations together; a mismatch stops the
 build rather than displaying stale release information.
+
+## MCP behind a container port mapping
+
+From 1.2.0, set `Mcp__PublicUrl` in the Cockpit service environment to the origin
+used by clients, including the published host port when it is not 443. For example,
+an existing HTTPS deployment published as `https://localhost:5082` uses:
+
+```yaml
+services:
+  cockpit:
+    environment:
+      Mcp__PublicUrl: https://localhost:5082/
+```
+
+Merge this into the existing deployment override and preserve its other environment,
+ports and volume settings. Recreate the container after changing the environment.
+This origin does not open a listener or change device-control settings. Both MCP
+activation and writes remain off by default and are enabled separately by an admin.
+Cloud connectors need their own reachable, trusted public HTTPS origin; a localhost
+mapping alone does not provide one. Back up the complete stopped data volume before
+an upgrade, preserve OAuth keys with account data, and retain the old image for rollback.

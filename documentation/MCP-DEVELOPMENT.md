@@ -133,6 +133,14 @@ with the pinned npm; this .NET helper does not handle it.
 
 ## Recorded verification
 
+For version 1.2.0, self-contained installation-package verification was explicitly
+deferred. Version-dependent lockfiles were regenerated using restore-only targets;
+the normal locked solution restore passed. The Docker image build, network-isolated
+container smoke test and local production health/version checks passed separately.
+These Docker checks do not replace the deferred win-x64, linux-x64 and linux-arm64
+installation publishes described above. The results below record the earlier MCP
+implementation checks, not a new 1.2.0 installer certification.
+
 Executed during implementation on 30 November 2026:
 
 | Check | Evidence |

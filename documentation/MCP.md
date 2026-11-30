@@ -14,6 +14,7 @@ Claude or ChatGPT account connection has not yet been tested. Menus and availabl
 features depend on the app version, account and organization.
 
 The MCP server runs in `Cockpit.Web` using the official C# SDK and Streamable HTTP.
+This integration replaces the Python bridge starting with version **1.2.0**.
 No Python process, MQTT connection or additional listener is started for MCP.
 
 ## Enable and connect
