@@ -50,6 +50,7 @@ public static class McpHosting
                 options.SetAuthorizationEndpointUris("/connect/authorize").SetTokenEndpointUris("/connect/token");
                 options.AllowAuthorizationCodeFlow().AllowRefreshTokenFlow().RequireProofKeyForCodeExchange();
                 options.RegisterScopes("cockpit.read", "cockpit.control", "cockpit.settings");
+                options.RegisterResources(new Uri(origin, "/mcp").AbsoluteUri);
                 options.SetAccessTokenLifetime(TimeSpan.FromMinutes(5)).SetRefreshTokenLifetime(TimeSpan.FromDays(30));
                 options.AddSigningCertificate(certificate).AddEncryptionCertificate(certificate);
                 var integration = options.UseAspNetCore().EnableAuthorizationEndpointPassthrough().EnableTokenEndpointPassthrough();
@@ -104,6 +105,19 @@ public static class McpHosting
                 throw new InvalidOperationException("The MCP OAuth database must be accessible only to its owner.");
         }
         await database.Database.EnsureCreatedAsync();
+        // Existing Cockpit registrations already target this server. Preserve their
+        // scopes/grants while allowing clients to send its RFC 8707 resource indicator.
+        var applications = scope.ServiceProvider.GetRequiredService<OpenIddict.Abstractions.IOpenIddictApplicationManager>();
+        var resourcePermission = OpenIddict.Abstractions.OpenIddictConstants.Permissions.Prefixes.Resource
+            + app.Services.GetRequiredService<McpAddress>().Resource.AbsoluteUri;
+        await foreach (var application in applications.ListAsync())
+        {
+            if (await applications.HasPermissionAsync(application, resourcePermission)) continue;
+            var descriptor = new OpenIddict.Abstractions.OpenIddictApplicationDescriptor();
+            await applications.PopulateAsync(descriptor, application);
+            descriptor.Permissions.Add(resourcePermission);
+            await applications.UpdateAsync(application, descriptor);
+        }
         var settings = app.Services.GetRequiredService<AppSettingsStore>();
         var drafts = app.Services.GetRequiredService<McpDrafts>();
         settings.Changed += _ => drafts.Clear();

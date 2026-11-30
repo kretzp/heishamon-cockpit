@@ -96,11 +96,19 @@ public sealed class McpProtocolTests
     {
         var verifier = Base64UrlTextEncoder.Encode(RandomNumberGenerator.GetBytes(48));
         var arguments = new Dictionary<string, string?> { ["client_id"] = "test-client", ["response_type"] = "code", ["redirect_uri"] = "http://127.0.0.1:19999/callback",
-            ["scope"] = scopes, ["state"] = "test-state", ["code_challenge_method"] = "S256", ["code_challenge"] = Base64UrlTextEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))) };
+            ["scope"] = scopes, ["resource"] = new Uri(browser.BaseAddress!, "/mcp").AbsoluteUri, ["state"] = "test-state", ["code_challenge_method"] = "S256", ["code_challenge"] = Base64UrlTextEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))) };
         var url = QueryHelpers.AddQueryString("/connect/authorize", arguments);
+        var wrongResource = new Dictionary<string, string?>(arguments) { ["resource"] = "https://unregistered.invalid/mcp" };
+        using var rejected = await browser.GetAsync(QueryHelpers.AddQueryString("/connect/authorize", wrongResource));
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        Assert.Contains("invalid_target", await rejected.Content.ReadAsStringAsync());
         var page = await browser.GetAsync(url);
-        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.True(page.StatusCode == HttpStatusCode.OK, await page.Content.ReadAsStringAsync());
         var html = await page.Content.ReadAsStringAsync();
+        var policy = page.Headers.GetValues("Content-Security-Policy").Single();
+        Assert.Contains("form-action 'self' http://127.0.0.1:19999;", policy);
+        Assert.Contains("default-src 'none'", policy);
+        Assert.Contains("frame-ancestors 'none'", policy);
         var csrf = Regex.Match(html, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"").Groups[1].Value;
         Assert.NotEmpty(csrf);
         var form = arguments.ToDictionary(p => p.Key, p => p.Value!);
@@ -110,7 +118,7 @@ public sealed class McpProtocolTests
         var query = QueryHelpers.ParseQuery(response.Headers.Location!.Query);
         Assert.True(query.ContainsKey("code"), response.Headers.Location.ToString());
         var token = await browser.PostAsync("/connect/token", new FormUrlEncodedContent(new Dictionary<string, string> {
-            ["grant_type"] = "authorization_code", ["code"] = query["code"]!, ["client_id"] = "test-client", ["redirect_uri"] = arguments["redirect_uri"]!, ["code_verifier"] = verifier }));
+            ["grant_type"] = "authorization_code", ["code"] = query["code"]!, ["client_id"] = "test-client", ["redirect_uri"] = arguments["redirect_uri"]!, ["code_verifier"] = verifier, ["resource"] = arguments["resource"]! }));
         var result = await token.Content.ReadAsStringAsync();
         Assert.True(token.IsSuccessStatusCode, result);
         return JsonDocument.Parse(result).RootElement.GetProperty("access_token").GetString()!;
@@ -193,11 +201,23 @@ public sealed class McpProtocolTests
         Assert.Equal(HttpStatusCode.OK, (await browser.PostAsJsonAsync("/api/v1/settings/mcp", new { enabled = true, allowWrites = true, revision = 0 })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await browser.PostAsJsonAsync("/api/v1/settings/mcp/clients", new { clientId = "test-client", displayName = "Restart test", redirectUri = "http://127.0.0.1:19999/callback" })).StatusCode);
         var token = await Grant(browser);
+        // Emulate a registration saved before resource-indicator support.
+        await using (var scope = host.App.Services.CreateAsyncScope())
+        {
+            var applications = scope.ServiceProvider.GetRequiredService<OpenIddict.Abstractions.IOpenIddictApplicationManager>();
+            var application = (await applications.FindByClientIdAsync("test-client"))!;
+            var descriptor = new OpenIddict.Abstractions.OpenIddictApplicationDescriptor();
+            await applications.PopulateAsync(descriptor, application);
+            descriptor.Permissions.Remove(OpenIddict.Abstractions.OpenIddictConstants.Permissions.Prefixes.Resource + new Uri(host.Address, "/mcp").AbsoluteUri);
+            await applications.UpdateAsync(application, descriptor);
+        }
         await host.App.StopAsync(); await host.App.DisposeAsync(); await host.Start();
         Assert.True(host.Settings.Read().McpEnabled); Assert.True(host.Settings.Read().McpAllowWrites);
         using var mcp = host.Client(); mcp.DefaultRequestHeaders.Authorization = new("Bearer", token);
         var result = await Rpc(mcp, "tools/call", new { name = "get_system", arguments = new { } });
         Assert.False(result.GetProperty("result").TryGetProperty("isError", out var error) && error.GetBoolean());
+        await Login(browser, "admin");
+        Assert.NotEmpty(await Grant(browser, "cockpit.read offline_access"));
     }
 
     [Fact]

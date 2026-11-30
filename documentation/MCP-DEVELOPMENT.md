@@ -1,7 +1,7 @@
 # MCP architecture, migration and verification
 
 Updated: **30 November 2026**. Operating guide: [MCP](MCP.md).
-Client guides: [Claude](MCP-CLAUDE.md), [ChatGPT](MCP-CHATGPT.md).
+Client guides: [Claude](MCP-CLAUDE.md), [ChatGPT](MCP-CHATGPT.md), [Codex](MCP-CODEX.md).
 All project documentation must be in English; see [contribution guidelines](../CONTRIBUTING.md#documentation-language).
 
 ## Architecture and responsibilities
@@ -165,6 +165,35 @@ in-memory simulators. Coverage includes real OAuth code/token exchange, read/wri
 tool calls, single-use confirmation, account changes, grant revocation and restart
 persistence. The role/scope/switch matrix and foreign/expired drafts are covered
 separately. No real heat pump was operated.
+
+### Local Codex connection tested on 30 November 2026
+
+Codex CLI 0.171.0 authenticated to the local Cockpit 1.2.0 container through
+Streamable HTTP at `https://localhost:5082/mcp`. The registered public PKCE
+client used a fixed loopback callback, trusted local HTTPS and scopes
+`cockpit.read offline_access`. The CLI reported successful login and OAuth
+authentication status. A separate ephemeral Codex session successfully called
+`get_system` and `get_snapshot`; the source was MQTT and telemetry was returned.
+MCP writes remained disabled. See the [reproducible setup](MCP-CODEX.md).
+
+The real connection exposed and verified these fixes:
+
+- HTTP partition cleanup must not dispose the DI-owned write budget shared with
+  MCP. A non-owning adapter preserves the existing 30/minute limit.
+- OpenIddict must register the exact `/mcp` resource and grant its resource
+  permission to new and existing registrations. Unknown resources remain rejected.
+- Consent CSP must permit the canonical origin of the OpenIddict-validated
+  callback. Chromium otherwise blocks the post-consent redirect.
+
+The affected integration suite passed **12 tests**, including resource indicators
+in authorization/token requests, rejection of foreign resources, legacy-client
+migration, retained grants, revocation and limiter ownership. The solution build
+passed without warnings/errors, and **297 unit tests** passed. An isolated
+Chromium reproduction confirmed the old CSP blockage and the corrected callback.
+Docker image builds used locked restore; isolated simulator container smoke tests
+passed. The final local deployment retained its existing data volume and reported
+ready. These are connection/runtime checks, not new installer matrix certification.
+No real-device command was prepared or executed in the connection test.
 
 Package publish does not prove Linux/ARM hardware execution. Actual Claude/ChatGPT
 connections, public reachability, organization-specific permissions and production

@@ -2,6 +2,9 @@
 
 Updated: **30 November 2026**. Provider documentation and Cockpit source have been
 checked; an actual ChatGPT account connection has not yet been tested.
+The separate local **Codex** connection has been tested successfully, including
+OAuth and both system/snapshot read calls. Follow the [tested Codex guide](MCP-CODEX.md)
+for fixed callback-port configuration; this does not establish ChatGPT cloud compatibility.
 
 There are two separate connection paths:
 
@@ -51,7 +54,13 @@ callback URL** printed by the command. Register it in Cockpit:
 | Redirect URL | The exact local callback URL printed by the command |
 
 Callback selection depends on server metadata and host configuration. A guessed
-example address or port is not a substitute. For the first login, request reads only:
+example address or port is not a substitute.
+
+For a portless loopback callback, also configure a matching fixed listener port;
+otherwise Codex can send a temporary port that Cockpit rejects. See the
+[tested callback configuration](MCP-CODEX.md#register-and-configure-codex).
+
+For the first login, request reads only:
 
 ```powershell
 codex mcp login heishamon --scopes cockpit.read,offline_access

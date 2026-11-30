@@ -6,12 +6,15 @@ Updated: **30 November 2026**. These technical details describe the current sour
 
 - [Connect the Claude app](MCP-CLAUDE.md): web connector with a registered OAuth client.
 - [Connect the ChatGPT app](MCP-CHATGPT.md): local desktop and cloud plugin connections.
+- [Connect Codex](MCP-CODEX.md): tested local HTTP/OAuth setup and fixed callback configuration.
 - [Development, migration and verification](MCP-DEVELOPMENT.md): architecture,
   dependencies, lockfiles and recorded checks.
 
 The app guides were checked against official provider documentation. An actual
 Claude or ChatGPT account connection has not yet been tested. Menus and available
-features depend on the app version, account and organization.
+features depend on the app version, account and organization. The local Codex
+connection was tested successfully on 30 November 2026: OAuth completed and
+`get_system` and `get_snapshot` returned MQTT-backed data with writes disabled.
 
 The MCP server runs in `Cockpit.Web` using the official C# SDK and Streamable HTTP.
 This integration replaces the Python bridge starting with version **1.2.0**.
@@ -267,6 +270,10 @@ encrypted tokens may become unusable without the OAuth keys.
 | 403 | Role/account version, requested scopes, write switch, host, Origin and HTTPS validation |
 | `invalid_client` | Exact client ID, empty secret, no automatic registration |
 | Redirect error | Register the exact URL shown by the app; use a new client ID if the URL changes |
+| Codex loopback port mismatch | Configure the same fixed `oauth.callback_port` and `oauth.callback_url`; see the [tested Codex setup](MCP-CODEX.md). |
+| `invalid_target` or resource permission error | The exact MCP resource must be registered with OAuth and permitted for the client; current startup updates existing registrations. |
+| Consent click appears to do nothing | Check browser CSP errors: `form-action` must allow the validated callback origin as well as the server itself. |
+| Activation save or grant revocation fails after idle time | Check for `FixedWindowRateLimiter` disposal errors; the shared HTTP/MCP budget must remain owned by DI. |
 | `invalid_scope` or rejected consent | Required `cockpit.read`, no OIDC scopes and every requested scope permitted for the role |
 | Connection ends after a few minutes | Request refresh tokens with `offline_access`, or sign in again |
 | Reads work but write tools are missing | Role, scopes and both switches; refresh the app's tool catalog |

@@ -252,7 +252,8 @@ for MCP migration, chart customization and [quiet mode priority](documentation/Q
 
 Detailed guides: [server setup and operation](documentation/MCP.md),
 [Claude app](documentation/MCP-CLAUDE.md), [ChatGPT app](documentation/MCP-CHATGPT.md),
-and [architecture, migration and verification](documentation/MCP-DEVELOPMENT.md).
+[tested Codex setup](documentation/MCP-CODEX.md), and
+[architecture, migration and verification](documentation/MCP-DEVELOPMENT.md).
 The app guides distinguish local desktop access from cloud connections and document
 the required static OAuth client registration and current compatibility limits.
 

@@ -8,9 +8,22 @@ using System.Threading.RateLimiting;
 
 public sealed class CockpitWriteLimiter : IDisposable
 {
-    public FixedWindowRateLimiter Limiter { get; } = new(new FixedWindowRateLimiterOptions {
+    private readonly FixedWindowRateLimiter budget = new(new FixedWindowRateLimiterOptions {
         PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
-    public void Dispose() => Limiter.Dispose();
+    public RateLimiter Limiter { get; }
+    public CockpitWriteLimiter() => Limiter = new SharedBudget(budget);
+    public void Dispose() => budget.Dispose();
+
+    // HTTP partitions may evict/dispose their limiter. DI alone owns this budget,
+    // which must remain shared with MCP and must never reset on partition eviction.
+    private sealed class SharedBudget(FixedWindowRateLimiter budget) : RateLimiter
+    {
+        public override TimeSpan? IdleDuration => null;
+        public override RateLimiterStatistics? GetStatistics() => budget.GetStatistics();
+        protected override RateLimitLease AttemptAcquireCore(int permitCount) => budget.AttemptAcquire(permitCount);
+        protected override ValueTask<RateLimitLease> AcquireAsyncCore(int permitCount, CancellationToken cancellationToken)
+            => budget.AcquireAsync(permitCount, cancellationToken);
+    }
 }
 
 public sealed class McpOperationGate

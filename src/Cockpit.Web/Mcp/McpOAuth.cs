@@ -38,7 +38,8 @@ public static class McpOAuth
                 RedirectUris = { redirect },
                 Permissions = { Permissions.Endpoints.Authorization, Permissions.Endpoints.Token, Permissions.GrantTypes.AuthorizationCode,
                     Permissions.GrantTypes.RefreshToken, Permissions.ResponseTypes.Code, Permissions.Prefixes.Scope + "cockpit.read",
-                    Permissions.Prefixes.Scope + "cockpit.control", Permissions.Prefixes.Scope + "cockpit.settings" },
+                    Permissions.Prefixes.Scope + "cockpit.control", Permissions.Prefixes.Scope + "cockpit.settings",
+                    Permissions.Prefixes.Resource + app.Services.GetRequiredService<McpAddress>().Resource.AbsoluteUri },
                 Requirements = { Requirements.Features.ProofKeyForCodeExchange }
             }, token);
             return Results.NoContent();
@@ -92,7 +93,10 @@ public static class McpOAuth
         var content = account is null
             ? "<form id=login><label>Benutzername / Username <input name=username autocomplete=username required maxlength=64></label><label>Passwort / Password <input name=password type=password autocomplete=current-password required maxlength=128></label><button>Anmelden / Sign in</button><p id=error role=alert></p></form><script src=/mcp/login.js defer></script>"
             : $"<p>{E(account.Username)} → {E(clientName)}</p><p>Berechtigungen / Permissions: {E(string.Join(", ", request.GetScopes()))}</p><p>Der Client erhält diese Rechte bis zum Widerruf. / The client receives these permissions until revoked.</p><form method=post>{hidden}<input type=hidden name=\"{E(tokens.FormFieldName)}\" value=\"{E(tokens.RequestToken)}\"><button name=decision value=allow>Erlauben / Allow</button><button name=decision value=deny>Ablehnen / Deny</button></form>";
-        context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+        // Chromium also checks the redirect after consent against form-action.
+        // OpenIddict has already validated this client's exact redirect URI.
+        var callbackOrigin = new Uri(request.RedirectUri!).GetLeftPart(UriPartial.Authority);
+        context.Response.Headers.ContentSecurityPolicy = $"default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'self' {callbackOrigin}; frame-ancestors 'none'; base-uri 'none'";
         context.Response.Headers.CacheControl = "no-store";
         return Results.Content($"<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Cockpit MCP</title><h1>Cockpit MCP</h1>{content}</html>", "text/html");
     }
