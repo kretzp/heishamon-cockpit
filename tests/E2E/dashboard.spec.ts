@@ -288,7 +288,7 @@ test('session lookup outage preserves drafts and blocks interaction until recove
   });
   // Even a scripted submit must not bypass the write guard while access is unknown.
   await name.evaluate(input => input.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
-  await expect(page.locator('.settings-content .warning')).toContainText('Anmeldedienst');
+  await expect(page.locator('.settings-content').getByRole('alert').filter({ hasText: 'Anmeldedienst' })).toBeVisible();
   expect(saves).toBe(0);
   await page.unroute('**/api/v1/auth/session');
   await page.route('**/api/v1/auth/session', route => route.fulfill({ json: {

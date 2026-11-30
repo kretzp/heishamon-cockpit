@@ -266,6 +266,16 @@ custom data locations if configured. Do not copy a running SQLite database separ
 from its journal files. Restore configuration, databases and keys together. Existing
 encrypted tokens may become unusable without the OAuth keys.
 
+After a quiet-priority or heating-regulation command has been sent, a brief
+age-only gap in its guarded telemetry does not by itself cancel readback
+observation. The observer waits within its
+existing timeout for fresh, non-retained data. A matching observation still needs
+the actual current safety context and a target reading received after the send;
+stale values cannot confirm success. Real connection epochs, errors, invalid or
+retained readings and relevant state changes still terminate observation. All
+freshness checks before preparation/confirmation remain unchanged, and no command
+is automatically resent. Historical journal entries are not rewritten after a fix.
+
 | Symptom | Check |
 | --- | --- |
 | 404 at `/mcp` or discovery | Saved activation switch, new C# version and correct proxy paths |

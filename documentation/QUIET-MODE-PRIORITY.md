@@ -36,3 +36,13 @@ extended-control permissions and device safety checks still apply.
 Labels, explanations and chart states support all six UI languages. Existing tests
 cover simulator, MQTT mapping, history and UI behavior. Acceptance of writes on a
 real heat pump remains unverified.
+
+## Readback freshness boundary
+
+A sent priority change can reach the device just as a guarded reading crosses
+the telemetry freshness limit. The observer now waits for refreshed readings
+within the existing timeout instead of immediately recording a cancellation for
+age alone. A subsequent matching value is an observation, not proof of causality.
+Freshness before sending, actual error/connection checks and no-replay behavior
+are unchanged. The fix is covered by isolated clock-controlled unit and MCP
+protocol tests; it does not require another command to the real heat pump.

@@ -173,11 +173,15 @@ public sealed class CommandService
                 continue;
             }
             var target = Value(s,policy.Parameter(c.CommandType).Key);
-            // Compare original context with original target substituted: mode/connection/quality changes cancel.
-            var original = s with { Values = s.Values.Select(v => v.Key == target.Key ? v with { Value = v.Value is int ? (object)(int)c.OldValue : c.OldValue } : v).ToArray() };
-            if (!Available(s,c.CommandType) || Revision(original,c.CommandType) != c.ExpectedStateRevision)
+            // After sending, aging alone pauses readback until fresh data or timeout.
+            // This comparison never authorizes a send or a successful observation;
+            // actual errors, invalid/retained data and connection epochs still cancel.
+            var comparison = s with { Values = s.Values.Select(v =>
+                v.Quality == Quality.Stale && !v.Retained && v.Value is not null ? v with { Quality = Quality.Valid } : v).ToArray() };
+            var original = comparison with { Values = comparison.Values.Select(v => v.Key == target.Key ? v with { Value = v.Value is int ? (object)(int)c.OldValue : c.OldValue } : v).ToArray() };
+            if (!Available(comparison,c.CommandType) || Revision(original,c.CommandType) != c.ExpectedStateRevision)
                 Save(c with { State = CommandState.Cancelled, UpdatedUtc = now, Reason = "connection_or_state_changed" });
-            else if (now - c.SentUtc >= TimeSpan.FromSeconds(10) && target.ReceivedAtUtc > c.SentUtc && Number(target) is double observed && SimulatorParameter.Comparable(c.CommandType,observed) == c.DesiredValue)
+            else if (Available(s,c.CommandType) && now - c.SentUtc >= TimeSpan.FromSeconds(10) && target.ReceivedAtUtc > c.SentUtc && Number(target) is double observed && SimulatorParameter.Comparable(c.CommandType,observed) == c.DesiredValue)
                 Save(c with { State = CommandState.ObservedMatchingState, ObservedValue = observed, UpdatedUtc = now, Reason = c.CommandType == "startSterilization" ? "sterilization_active_observed" : "matching_state_observed" });
             else if (now - c.SentUtc >= TimeSpan.FromSeconds(policy.TimeoutSeconds))
                 Save(c with { State = CommandState.TimedOut, ObservedValue = Number(target), UpdatedUtc = now, Reason = "no_matching_state" });

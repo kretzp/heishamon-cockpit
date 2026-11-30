@@ -10,7 +10,7 @@ public sealed class ExtendedCommandTests {
         public void Save(CommandRecord record)=>Records.Add(record);
     }
     private sealed class Sender : ICommandTransport {
-        public bool Connected=>true; public long ConnectionEpoch=>0;
+        public bool Connected { get; set; } = true; public long ConnectionEpoch { get; set; }
         public List<(string,double)> Sends=[];
         public Task SendAsync(string key,double value){Sends.Add((key,value));return Task.CompletedTask;}
     }
@@ -57,6 +57,56 @@ public sealed class ExtendedCommandTests {
         store.Receive("main/Quiet_Mode_Priority","1");store.Receive("main/DHW_Target_Temp","?");Assert.True(service.Context("setQuietModePriority").Available);
         Assert.Throws<CommandRejected>(()=>new CommandPolicy().Parameter("setQuietModePriority"));
         Assert.Throws<CommandRejected>(()=>new CommandPolicy(LiveTest:true,ExtendedControlsEnabled:true).Parameter("setQuietModePriority"));
+    }
+    [Theory]
+    [InlineData("setQuietModePriority", "main/Quiet_Mode_Priority")]
+    [InlineData("setHeatingRegulation", "main/Heating_Control")]
+    public void TelemetryAgingJustAfterSendWaitsForFreshMatchingReadback(string type, string topic){
+        store.Receive(topic,"1"); clock.Now=clock.Now.AddSeconds(119.9);
+        var c=Prepare(type,0); service.Confirm("operator",c.Id);
+        clock.Now=clock.Now.AddSeconds(.2); service.Tick();
+        Assert.Equal(CommandState.Sent,service.Get(c.Id).State);
+        store.Receive("main/Error",Catalog.NoError); store.Receive(topic,"0");
+        service.Tick(); Assert.Equal(CommandState.Sent,service.Get(c.Id).State);
+        clock.Advance(10); service.Tick();
+        Assert.Equal(CommandState.ObservedMatchingState,service.Get(c.Id).State);
+        Assert.Equal(0d,service.Get(c.Id).ObservedValue); Assert.Single(sender.Sends);
+    }
+    [Theory]
+    [InlineData("setQuietModePriority", "main/Quiet_Mode_Priority")]
+    [InlineData("setHeatingRegulation", "main/Heating_Control")]
+    public void StaleGuardCannotConfirmReadbackAndEventuallyTimesOut(string type, string topic){
+        store.Receive(topic,"1"); clock.Now=clock.Now.AddSeconds(119.9);
+        var c=Prepare(type,0); service.Confirm("operator",c.Id);
+        clock.Now=clock.Now.AddSeconds(.2); store.Receive(topic,"0"); service.Tick();
+        Assert.Equal(CommandState.Sent,service.Get(c.Id).State);
+        clock.Advance(10); service.Tick();
+        Assert.Equal(CommandState.Sent,service.Get(c.Id).State);
+        clock.Advance(10); service.Tick();
+        Assert.Equal(CommandState.TimedOut,service.Get(c.Id).State); Assert.Single(sender.Sends);
+    }
+    [Fact] public void TelemetryAgingBeforeConfirmationStillPreventsSend(){
+        store.Receive("main/Quiet_Mode_Priority","1");
+        clock.Now=clock.Now.AddSeconds(119.9); var c=Prepare("setQuietModePriority",0);
+        clock.Now=clock.Now.AddSeconds(.2);
+        Assert.Equal("state_unavailable",Assert.Throws<CommandRejected>(()=>service.Confirm("operator",c.Id)).Code);
+        Assert.Empty(sender.Sends);
+    }
+    [Theory]
+    [InlineData("error")][InlineData("retained")][InlineData("invalid")]
+    [InlineData("reader-reconnect")][InlineData("writer-reconnect")]
+    public void RealGuardChangesAfterSendStillCancelWithoutReplay(string change){
+        store.Receive("main/Quiet_Mode_Priority","1"); var c=Prepare("setQuietModePriority",0); service.Confirm("operator",c.Id);
+        switch(change){
+            case "error": store.Receive("main/Error","H76"); break;
+            case "retained": store.Receive("main/Quiet_Mode_Priority","0",true); break;
+            case "invalid": store.Receive("main/Quiet_Mode_Priority","?"); break;
+            case "reader-reconnect": store.SetConnection(false); store.SetConnection(true); SimulatorSource.Apply(store,"no-error"); break;
+            case "writer-reconnect": sender.ConnectionEpoch++; break;
+        }
+        service.Tick(); Assert.Equal(CommandState.Cancelled,service.Get(c.Id).State);
+        clock.Advance(10); SimulatorSource.Apply(store,"no-error"); store.Receive("main/Quiet_Mode_Priority","0"); service.Tick();
+        Assert.Equal(CommandState.Cancelled,service.Get(c.Id).State); Assert.Single(sender.Sends);
     }
     [Fact] public void AutoCoolingIsSameAutoSelection(){store.Receive("main/Operating_Mode_State","7");Assert.Equal("unchanged_value",Assert.Throws<CommandRejected>(()=>Prepare("setOperatingMode",2)).Code);}
     [Fact] public void OldPoliciesDoNotEnableExtendedCommands(){Assert.Throws<CommandRejected>(()=>new CommandPolicy().Parameter("setOperatingMode"));Assert.Throws<CommandRejected>(()=>new CommandPolicy(LiveTest:true,ExtendedControlsEnabled:true).Parameter("setOperatingMode"));}

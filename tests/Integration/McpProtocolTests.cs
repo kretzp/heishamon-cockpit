@@ -154,6 +154,7 @@ public sealed class McpProtocolTests
             response.GetProperty("result").TryGetProperty("isError", out var error) && error.GetBoolean();
         static JsonElement Payload(JsonElement response) => JsonDocument.Parse(response.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!).RootElement.Clone();
         mcp.DefaultRequestHeaders.Authorization = new("Bearer", await Grant(browser, "cockpit.read"));
+        host.Clock.Now += TimeSpan.FromSeconds(119.9);
         var contextResponse = await Rpc(mcp, "tools/call", new { name = "get_command_context", arguments = new { commandType } });
         Assert.False(Failed(contextResponse));
         var context = Payload(contextResponse);
@@ -181,8 +182,13 @@ public sealed class McpProtocolTests
         Assert.Equal(1, host.Sender.Count);
         Assert.True(Failed(await Rpc(mcp, "tools/call", new { name = "confirm_command", arguments = new { area = "scalar", id, confirmed = true } })));
         Assert.Equal(1, host.Sender.Count);
-        host.Clock.Now += TimeSpan.FromSeconds(10);
+        // Reproduce telemetry crossing the freshness boundary immediately after send.
+        host.Clock.Now += TimeSpan.FromSeconds(.2); host.Commands.Tick();
+        Assert.Equal(CommandState.Sent, host.Commands.Get(id).State);
+        host.Telemetry.Receive("main/Error", Catalog.NoError);
         host.Telemetry.Receive(topic, desired.ToString()); host.Commands.Tick();
+        Assert.Equal(CommandState.Sent, host.Commands.Get(id).State);
+        host.Clock.Now += TimeSpan.FromSeconds(10); host.Commands.Tick();
         Assert.Equal(CommandState.ObservedMatchingState, host.Commands.Get(id).State);
     }
 
