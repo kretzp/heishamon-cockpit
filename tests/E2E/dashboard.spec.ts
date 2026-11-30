@@ -1001,13 +1001,13 @@ test('control cards reorder independently and persist without moving the final p
   await expect(toggle).toHaveAttribute('aria-pressed','false');
   await toggle.click();
   const cards=page.locator('.control-status-grid > [data-sort-key]');
-  await expect(cards).toHaveCount(6);
+  await expect(cards).toHaveCount(7);
   const handle=page.getByRole('button', {name:'Betriebsart verschieben',exact:true});
   await handle.focus(); await page.keyboard.press('ArrowRight');
   await expect(cards.nth(1)).toHaveAttribute('data-sort-key','mode');
   await expect(handle).toBeFocused();
   await page.getByRole('button', {name:'Sterilisation nach vorne',exact:true}).click();
-  await expect(cards.nth(4)).toHaveAttribute('data-sort-key','sterilization');
+  await expect(cards.nth(5)).toHaveAttribute('data-sort-key','sterilization');
   await expect(page.locator('.control-page > :last-child [data-sort-key]')).toHaveCount(0);
   await expect(page.locator('.control-page > :last-child .sort-controls')).toHaveCount(0);
   await page.getByRole('button', {name:'Anordnung fertig',exact:true}).click();
@@ -1016,7 +1016,7 @@ test('control cards reorder independently and persist without moving the final p
   await expect(page.locator('.temperature-grid > article').nth(1)).toHaveClass(/flowTemperature/);
   await page.getByRole('button', {name:'Steuerung',exact:true}).click();
   await expect(cards.nth(1)).toHaveAttribute('data-sort-key','mode');
-  await expect(cards.nth(4)).toHaveAttribute('data-sort-key','sterilization');
+  await expect(cards.nth(5)).toHaveAttribute('data-sort-key','sterilization');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
 });
 

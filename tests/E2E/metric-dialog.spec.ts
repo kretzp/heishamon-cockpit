@@ -348,9 +348,10 @@ test('all numerical overview tiles use supported history keys and state charts r
   await expect.poll(async () => (await (await request.get('/api/v1/storage')).json()).state).toBe('ready');
   await page.goto('/'); await openOverview(page);
   const keys = await page.locator('[data-sort-key]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-sort-key')!).filter(k => k !== 'activeError'));
-  expect(keys.length).toBe(26);
+  expect(keys.length).toBe(27);
   expect(keys).toContain('heishamonCop');
   expect(keys).toContain('heatingRegulation');
+  expect(keys).toContain('quietModePriority');
   for (const key of keys) {
     const q = new URLSearchParams({ keys: key, from: new Date(Date.now() - 3600000).toISOString(), to: new Date().toISOString(), bucketSeconds: '30' });
     const response = await request.get('/api/v1/history?' + q);
