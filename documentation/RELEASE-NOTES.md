@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.2.1 — Backup heater symbol in the system model, 2026-12-01
+
+- Show the backup heater as an unlabelled heating-coil symbol above the indoor unit, or above the outdoor unit for models without an indoor unit. Keep it grey when off and orange with heat marks when on. Move the model heading clear of the symbol. Implements issue #40, proposed by sigma415.
+- Use the existing live backup-heater status independently of compressor activity. Hide the symbol when the status is missing, invalid, stale, retained or disconnected. Include the current state in the diagram's accessible description and tooltip.
+- Add status validation and rendering regression tests for all 96 catalogued model profiles. Preserve existing status panels and history charts; no new dependencies or database migration are required.
+
 ## 1.2.0 — Integrated MCP, chart customization and quiet mode priority, 2026-11-30
 
 - Replace the Python stdio MCP bridge with Streamable HTTP in the C# backend. Existing clients must migrate to HTTP/OAuth; Python remains required by installation update tools, and the updater removes the obsolete installed bridge while preserving data and rollback backups.

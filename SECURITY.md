@@ -7,6 +7,8 @@ Versions below 1.0.0 are no longer supported.
 
 | Version | Supported          |
 | ------- | ------------------ |
+| 1.2.1   | :white_check_mark: |
+| 1.2.0   | :white_check_mark: |
 | 1.1.0   | :white_check_mark: |
 | 1.0.7   | :white_check_mark: |
 | 1.0.6   | :white_check_mark: |

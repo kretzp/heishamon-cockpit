@@ -470,7 +470,7 @@
       "cockpit.application": {
         "type": "Project",
         "dependencies": {
-          "Cockpit.Domain": "[1.2.0, )"
+          "Cockpit.Domain": "[1.2.1, )"
         }
       },
       "cockpit.domain": {
@@ -479,7 +479,7 @@
       "cockpit.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "Cockpit.Application": "[1.2.0, )",
+          "Cockpit.Application": "[1.2.1, )",
           "MQTTnet": "[5.2.0.1603, )",
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.15, )"
         }
@@ -487,14 +487,14 @@
       "cockpit.simulator": {
         "type": "Project",
         "dependencies": {
-          "Cockpit.Application": "[1.2.0, )"
+          "Cockpit.Application": "[1.2.1, )"
         }
       },
       "cockpit.web": {
         "type": "Project",
         "dependencies": {
-          "Cockpit.Infrastructure": "[1.2.0, )",
-          "Cockpit.Simulator": "[1.2.0, )",
+          "Cockpit.Infrastructure": "[1.2.1, )",
+          "Cockpit.Simulator": "[1.2.1, )",
           "ModelContextProtocol.AspNetCore": "[2.4.0, )",
           "OpenIddict.EntityFrameworkCore": "[7.10.0, )",
           "OpenIddict.Server.AspNetCore": "[7.10.0, )",

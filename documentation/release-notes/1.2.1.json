@@ -1,0 +1,45 @@
+{
+  "sourceSha256": "0995bf47d9f05f950fdfd87c6980da9301f110bc62a44522f1192a0f9815df60",
+  "translations": {
+    "de": {
+      "title": "Heizstab-Symbol im Anlagenmodell",
+      "items": [
+        "Der Heizstab erscheint als Heizwendel-Symbol ohne Beschriftung über dem Innengerät oder bei Modellen ohne Innengerät über dem Außengerät. Ausgeschaltet ist es grau, eingeschaltet orange mit Wärmestrichen. Die Modellüberschrift wird versetzt, damit sie das Symbol nicht überlagert. Setzt Issue #40 nach dem Vorschlag von sigma415 um.",
+        "Die Anzeige verwendet den vorhandenen Live-Heizstabstatus unabhängig vom Verdichterbetrieb. Bei fehlendem, ungültigem, veraltetem, retained oder nicht verbundenem Status wird das Symbol ausgeblendet. Der aktuelle Zustand steht in der barrierefreien Beschreibung des Diagramms und im Tooltip.",
+        "Statusvalidierung und Darstellung werden für alle 96 hinterlegten Modellprofile durch Regressionstests geprüft. Vorhandene Statusanzeigen und Verlaufsdiagramme bleiben erhalten; neue Abhängigkeiten oder eine Datenbankmigration sind nicht erforderlich."
+      ]
+    },
+    "fr": {
+      "title": "Symbole de résistance dans le modèle du système",
+      "items": [
+        "La résistance apparaît sous forme de serpentin sans libellé au-dessus de l’unité intérieure, ou de l’unité extérieure pour les modèles sans unité intérieure. Le symbole est gris à l’arrêt et orange avec des traits de chaleur en marche. Le titre du modèle est déplacé pour éviter tout chevauchement. Réalise la proposition de sigma415 dans le ticket #40.",
+        "L’affichage utilise l’état existant de la résistance en direct, indépendamment du compresseur. Le symbole est masqué si l’état est absent, invalide, périmé, retenu ou déconnecté. L’état actuel figure dans la description accessible du schéma et dans l’infobulle.",
+        "Des tests de régression vérifient la validation de l’état et le rendu des 96 profils de modèles du catalogue. Les panneaux d’état et graphiques historiques existants sont conservés ; aucune nouvelle dépendance ni migration de base de données n’est nécessaire."
+      ]
+    },
+    "es": {
+      "title": "Símbolo de resistencia en el modelo del sistema",
+      "items": [
+        "La resistencia se muestra como un serpentín sin etiqueta sobre la unidad interior, o sobre la exterior en los modelos sin unidad interior. Es gris cuando está apagada y naranja con marcas de calor cuando está encendida. El título del modelo se desplaza para evitar superposiciones. Implementa la propuesta de sigma415 en la incidencia #40.",
+        "La visualización utiliza el estado existente de la resistencia en directo, independientemente del compresor. El símbolo se oculta si el estado falta, es inválido, está obsoleto, retenido o desconectado. El estado actual se incluye en la descripción accesible del diagrama y en la información emergente.",
+        "Las pruebas de regresión verifican la validación del estado y la representación de los 96 perfiles del catálogo. Se conservan los paneles de estado y los gráficos históricos existentes; no se requieren nuevas dependencias ni migración de la base de datos."
+      ]
+    },
+    "it": {
+      "title": "Simbolo della resistenza nel modello dell’impianto",
+      "items": [
+        "La resistenza appare come una serpentina senza etichetta sopra l’unità interna, oppure sopra l’unità esterna nei modelli senza unità interna. Il simbolo è grigio da spenta e arancione con tratti di calore da accesa. Il titolo del modello viene spostato per evitare sovrapposizioni. Realizza la proposta di sigma415 nella segnalazione #40.",
+        "La visualizzazione usa lo stato esistente della resistenza in tempo reale, indipendentemente dal compressore. Il simbolo è nascosto se lo stato manca, non è valido, è obsoleto, retained o disconnesso. Lo stato attuale è incluso nella descrizione accessibile del diagramma e nel suggerimento.",
+        "I test di regressione verificano la validazione dello stato e il rendering di tutti i 96 profili del catalogo. I pannelli di stato e i grafici storici esistenti sono mantenuti; non servono nuove dipendenze né una migrazione del database."
+      ]
+    },
+    "pt": {
+      "title": "Símbolo da resistência no modelo do sistema",
+      "items": [
+        "A resistência aparece como uma serpentina sem legenda acima da unidade interior, ou da unidade exterior nos modelos sem unidade interior. O símbolo fica cinzento quando desligada e laranja com traços de calor quando ligada. O título do modelo é deslocado para evitar sobreposição. Implementa a proposta de sigma415 na questão #40.",
+        "A apresentação usa o estado existente da resistência em direto, independentemente do compressor. O símbolo é ocultado se o estado estiver ausente, inválido, desatualizado, retido ou desligado da comunicação. O estado atual consta da descrição acessível do diagrama e da dica.",
+        "Os testes de regressão verificam a validação do estado e a apresentação dos 96 perfis do catálogo. Mantêm-se os painéis de estado e os gráficos históricos existentes; não são necessárias novas dependências nem migração da base de dados."
+      ]
+    }
+  }
+}

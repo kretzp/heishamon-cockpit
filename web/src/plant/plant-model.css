@@ -82,3 +82,7 @@
 .plant-operating-status .plant-status-chart { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 44px; height: 44px; padding: 8px; }
 
 .plant-status-chart-full::after { content: ""; position: absolute; inset: 0; border-radius: .5rem; }
+
+.plant-model .plant-heater{fill:none;stroke:var(--muted);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.plant-model .plant-heater.is-on{stroke:var(--orange)}
+.plant-model .plant-heater-warmth{stroke-width:2}

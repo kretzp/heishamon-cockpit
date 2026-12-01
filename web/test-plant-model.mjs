@@ -3,10 +3,55 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { derivePlantState, readNumber, readConfiguration } from './src/plant/plantModelState.ts';
 import { resolve, models, layout } from './src/plant/plantHousing.ts';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { transformSync } from 'rolldown/experimental';
+
+const diagramSource = readFileSync(new URL('./src/plant/PlantDiagram.tsx', import.meta.url), 'utf8')
+  .replace("'react'", JSON.stringify(import.meta.resolve('react')))
+  .replace("'../i18n/core'", JSON.stringify(new URL('./src/i18n/core.ts', import.meta.url).href))
+  .replace("'./plantHousing'", JSON.stringify(new URL('./src/plant/plantHousing.ts', import.meta.url).href));
+const diagramJs = transformSync('PlantDiagram.tsx', diagramSource, { jsx: { runtime: 'classic' } }).code;
+const { PlantDiagram } = await import(`data:text/javascript;base64,${Buffer.from(`import React from ${JSON.stringify(import.meta.resolve('react'))};\n${diagramJs}`).toString('base64')}`);
 
 const now = Date.now();
 const value = (key, number, quality = 'valid') => ({ key, value: number, quality, unit: '', receivedAtUtc: new Date(now).toISOString(), retained: false });
 const sample = (changes = {}) => ({ brokerConnected: true, deviceAvailability: 'online', values: Object.entries({ heatpumpState: 1, compressorFrequency: 34, waterFlow: 20, pumpSpeed: 2000, fanSpeed: 420, defrostState: 0, threeWayValveState: 0, operatingMode: 4, ...changes }).map(([key, n]) => value(key, n)) });
+
+test('heater status requires live binary data and is independent of compressor activity', () => {
+  for (const n of [0, 1]) assert.equal(derivePlantState(sample({ internalHeaterState: n, heatpumpState: 0, compressorFrequency: 0 }), true).heaterState, n);
+  assert.equal(derivePlantState(sample(), true).heaterState, null);
+  for (const n of [null, -1, 2, '1', NaN]) assert.equal(derivePlantState(sample({ internalHeaterState: n }), true).heaterState, null);
+  const base = sample({ internalHeaterState: 1 });
+  for (const patch of [{ quality: 'stale' }, { quality: 'invalid' }, { retained: true }, { receivedAtUtc: null }]) {
+    const snapshot = { ...base, values: base.values.map(v => v.key === 'internalHeaterState' ? { ...v, ...patch } : v) };
+    assert.equal(derivePlantState(snapshot, true).heaterState, null);
+  }
+  assert.equal(derivePlantState(base, false).heaterState, null);
+  assert.equal(derivePlantState({ ...base, brokerConnected: false }, true).heaterState, null);
+  assert.equal(derivePlantState({ ...base, deviceAvailability: 'offline' }, true).heaterState, null);
+});
+
+test('heater symbol follows every catalog housing and shows warmth only when on', () => {
+  for (const model of models) {
+    const profile = resolve(model.signature);
+    const geometry = layout(profile);
+    const owner = geometry.indoor ?? geometry.outdoor;
+    for (const state of [0, 1, null]) {
+      const markup = renderToStaticMarkup(React.createElement(PlantDiagram, {
+        profile, config: readConfiguration(null),
+        plant: derivePlantState(sample({ internalHeaterState: state }), true), reading: () => '—'
+      }));
+      if (state === null) { assert.ok(!markup.includes('class="plant-heater')); continue; }
+      assert.ok(markup.includes(`class="plant-heater${state === 1 ? ' is-on' : ''}"`));
+      assert.ok(markup.includes(`translate(${owner.x + owner.width / 2 - 24} ${owner.y - 52})`));
+      assert.equal(markup.includes('class="plant-heater-warmth"'), state === 1);
+      assert.ok(markup.includes(`aria-label="Hydraulik &amp; Energiefluss · Heizstab: ${state === 1 ? 'Ein' : 'Aus'}"`));
+      assert.ok(markup.includes(`aria-label="Heizstab: ${state === 1 ? 'Ein' : 'Aus'}"`));
+      assert.ok(owner.y - 52 > 70, 'symbol must clear the model heading');
+    }
+  }
+});
 
 test('actual activity uses valve, defrost and compressor rather than selected mode alone', () => {
   assert.equal(derivePlantState(sample(), true).activity, 'heating');
