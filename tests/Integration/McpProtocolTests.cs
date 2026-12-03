@@ -114,7 +114,19 @@ public sealed class McpProtocolTests
         Assert.NotEmpty(csrf);
         var form = arguments.ToDictionary(p => p.Key, p => p.Value!);
         form["decision"] = "allow"; form["__RequestVerificationToken"] = WebUtility.HtmlDecode(csrf);
+        // A GET may show consent but must never grant it, even with an allow decision.
+        using var getConsent = await browser.GetAsync(url + "&decision=allow");
+        Assert.Equal(HttpStatusCode.OK, getConsent.StatusCode);
+        Assert.Null(getConsent.Headers.Location);
+        // Login installs a CSRF header; remove it to exercise the form-token boundary.
+        var csrfHeaders = browser.DefaultRequestHeaders.GetValues("X-CSRF-TOKEN").ToArray();
+        browser.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        var noCsrf = new Dictionary<string, string>(form);
+        noCsrf.Remove("__RequestVerificationToken");
+        using var missingCsrf = await browser.PostAsync("/connect/authorize", new FormUrlEncodedContent(noCsrf));
+        Assert.Equal(HttpStatusCode.BadRequest, missingCsrf.StatusCode);
         var response = await browser.PostAsync("/connect/authorize", new FormUrlEncodedContent(form));
+        browser.DefaultRequestHeaders.Add("X-CSRF-TOKEN", csrfHeaders);
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         var query = QueryHelpers.ParseQuery(response.Headers.Location!.Query);
         Assert.True(query.ContainsKey("code"), response.Headers.Location.ToString());

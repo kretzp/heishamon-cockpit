@@ -48,7 +48,9 @@ exec "$@"
     script = join(packageDir, 'install.sh'); destination = shellPath(join(folder, 'new installation'));
   }
   try {
-    const result = spawnSync(shell, ['-c', 'export PATH="$TEST_BIN:/usr/bin:/bin"; exec sh "$@"', 'service-test', shellPath(script), destination],
+    const launcher = join(folder, 'launch.sh');
+    put(launcher, '#!/bin/sh\nexport PATH="$TEST_BIN:/usr/bin:/bin"\nexec sh "$@"\n');
+    const result = spawnSync(shell, [shellPath(launcher), shellPath(script), destination],
       { env: { ...process.env, TEST_BIN: shellPath(bin), TEST_TRACE: shellPath(folder), TEST_SCENARIO: scenario,
         TEST_UID: scenario === 'root' ? '0' : '1001' }, input: existingAnswer ?? input, encoding: 'utf8', timeout: 10000 });
     return { ...result, commands: existsSync(join(folder, 'commands')) ? readFileSync(join(folder, 'commands'), 'utf8') : '',

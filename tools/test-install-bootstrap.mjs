@@ -37,7 +37,9 @@ function runShell(script, args = [], extraEnv = {}) {
   const setup = fixture();
   try {
     const destination = shellPath(join(setup.folder, 'new install'));
-    const result = spawnSync(shell, ['-c', 'export PATH="$TEST_BIN:/usr/bin:/bin" HOME="$TEST_HOME"; exec sh "$@"', 'bootstrap-test',
+    const launcher = join(setup.folder, 'launch.sh');
+    put(launcher, '#!/bin/sh\nexport PATH="$TEST_BIN:/usr/bin:/bin" HOME="$TEST_HOME"\nexec sh "$@"\n');
+    const result = spawnSync(shell, [shellPath(launcher),
       shellPath(join(root, 'installation', script)), ...args.map(arg => arg === '$destination' ? destination : arg)],
       { env: { ...setup.env, ...extraEnv }, encoding: 'utf8', timeout: 10000 });
     return { ...result, destination,

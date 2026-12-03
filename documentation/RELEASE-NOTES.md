@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.2.2 — Security hardening and history chart tooltips, 2026-12-03
+
+- Separate OAuth consent display from consent submission so CSRF and account checks always run before authorization. Replace MQTT topic-prefix regex validation with bounded, linear ASCII segment validation.
+- Keep certificate and hostname validation enabled in the HTTPS test, pass installer-test arguments without shell command strings, and use exact URL and chart-output assertions. Add OAuth and MQTT regression coverage for the CodeQL findings.
+- Update vulnerable frontend dependencies: minimatch 11.0.10, glob 14.0.6, cross-spawn 7.1.2 and ws 7.5.14, with regenerated lockfiles.
+- Keep history chart tooltips visible when inspecting measurements.
+
 ## 1.2.1 — Backup heater symbol in the system model, 2026-12-01
 
 - Show the backup heater as an unlabelled heating-coil symbol above the indoor unit, or above the outdoor unit for models without an indoor unit. Keep it grey when off and orange with heat marks when on. Move the model heading clear of the symbol. Implements issue #40, proposed by sigma415.

@@ -179,7 +179,7 @@ test('About sits between settings and logout and includes build release notes in
   const notes = readReleaseNotes(resolvePath(process.cwd(), '..'));
   await page.route('**/api/v1/auth/session', route => route.fulfill({ json: { loginRequired: true, authenticated: true, username: 'testreader', role: 'reader', csrfToken: 'isolated-test' } }));
   const externalRequests: string[] = [];
-  page.on('request', request => { if (request.url().startsWith('https://github.com')) externalRequests.push(request.url()); });
+  page.on('request', request => { if (new URL(request.url()).origin === 'https://github.com') externalRequests.push(request.url()); });
   await page.goto('/');
   for (const [index, about] of ['Über…', 'About…', 'À propos…', 'Acerca de…', 'Informazioni…', 'Sobre…'].entries()) {
     const language = languages[index];

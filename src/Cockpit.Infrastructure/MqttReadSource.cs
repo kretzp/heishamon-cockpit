@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using System.Text.RegularExpressions;
 using Cockpit.Application;
 using Cockpit.Domain;
 using MQTTnet;
@@ -30,10 +29,30 @@ public sealed record MqttReadOptions
         if (LiveReadOnly && UseTls is null)
             throw new ArgumentException("Explicitly configure TLS for the live broker.");
         if (Port is < 1 or > 65535 || (IsolatedTestBroker && Port < 1024)
-            || Prefix is null || !Regex.IsMatch(Prefix, "^[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*$") || Prefix.Length > 128)
+            || !IsValidPrefix(Prefix))
             throw new ArgumentException("Invalid MQTT port or exact topic prefix.");
         if (!string.IsNullOrEmpty(Password) && string.IsNullOrWhiteSpace(Username))
             throw new ArgumentException("MQTT password requires a username.");
+    }
+
+    private static bool IsValidPrefix(string? prefix)
+    {
+        if (string.IsNullOrEmpty(prefix) || prefix.Length > 128) return false;
+        var segmentStart = true;
+        foreach (var character in prefix)
+        {
+            if (character == '/')
+            {
+                if (segmentStart) return false;
+                segmentStart = true;
+            }
+            else
+            {
+                if (!char.IsAsciiLetterOrDigit(character) && character is not ('_' or '-')) return false;
+                segmentStart = false;
+            }
+        }
+        return !segmentStart;
     }
 }
 

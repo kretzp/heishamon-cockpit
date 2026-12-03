@@ -12,6 +12,28 @@ namespace Cockpit.Integration;
 
 public sealed class MqttReadTests
 {
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("/home")]
+    [InlineData("home/")]
+    [InlineData("home//pump")]
+    [InlineData("home\n")]
+    [InlineData("hôme")]
+    [InlineData("home/+")]
+    [InlineData("home/#")]
+    public void RejectsInvalidExactPrefixes(string? prefix)
+        => Assert.Throws<ArgumentException>(() => new MqttReadOptions { IsolatedTestBroker = true, Prefix = prefix! }.Validate());
+
+    [Fact]
+    public void PrefixValidationBoundsInputAndAcceptsExactAsciiSegments()
+    {
+        new MqttReadOptions { IsolatedTestBroker = true, Prefix = new string('a', 128) }.Validate();
+        new MqttReadOptions { IsolatedTestBroker = true, Prefix = "Home_1/pump-2" }.Validate();
+        foreach (var prefix in new[] { new string('a', 129), new string('a', 100_000) + "!" })
+            Assert.Throws<ArgumentException>(() => new MqttReadOptions { IsolatedTestBroker = true, Prefix = prefix }.Validate());
+    }
+
     [Fact]
     public void AlternativeTopicsAreExactDeduplicatedAndMayBeOutsideHeishamonPrefix()
     {

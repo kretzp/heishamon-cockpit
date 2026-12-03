@@ -1,0 +1,50 @@
+{
+  "sourceSha256": "3754bca75d9279aa6df7747166f1eafb851a6c7c51541d2eca021feac4ea1208",
+  "translations": {
+    "de": {
+      "title": "Sicherheit und Tooltips im Verlauf",
+      "items": [
+        "OAuth-Anzeige und Zustimmung werden getrennt verarbeitet; vor der Autorisierung werden CSRF und Benutzerkonto immer geprüft. MQTT-Themenpräfixe werden längenbegrenzt und linear anhand ihrer ASCII-Segmente validiert.",
+        "Der HTTPS-Test behält Zertifikats- und Hostnamenprüfung bei. Installer-Tests übergeben Argumente ohne Shell-Befehlsstrings; URL- und Diagrammausgaben werden exakt geprüft. Neue OAuth- und MQTT-Regressionstests decken die CodeQL-Befunde ab.",
+        "Verwundbare Frontend-Abhängigkeiten werden auf minimatch 11.0.10, glob 14.0.6, cross-spawn 7.1.2 und ws 7.5.14 aktualisiert; die Lockfiles werden neu erzeugt.",
+        "Tooltips in Verlaufsdiagrammen bleiben beim Prüfen von Messwerten sichtbar."
+      ]
+    },
+    "fr": {
+      "title": "Sécurité et infobulles des graphiques historiques",
+      "items": [
+        "L’affichage du consentement OAuth est séparé de sa soumission ; les contrôles CSRF et du compte précèdent toujours l’autorisation. Les préfixes MQTT sont validés par segments ASCII avec une longueur limitée et un traitement linéaire.",
+        "Le test HTTPS conserve la validation du certificat et du nom d’hôte. Les tests d’installation passent les arguments sans chaînes de commandes shell et vérifient exactement les URL et les sorties des graphiques. Des tests de régression OAuth et MQTT couvrent les constats CodeQL.",
+        "Les dépendances vulnérables sont mises à jour : minimatch 11.0.10, glob 14.0.6, cross-spawn 7.1.2 et ws 7.5.14, avec régénération des fichiers de verrouillage.",
+        "Les infobulles des graphiques historiques restent visibles pendant l’examen des mesures."
+      ]
+    },
+    "es": {
+      "title": "Seguridad y ayudas de los gráficos históricos",
+      "items": [
+        "La presentación del consentimiento OAuth se separa de su envío; las comprobaciones CSRF y de cuenta siempre preceden a la autorización. Los prefijos MQTT se validan por segmentos ASCII con longitud limitada y procesamiento lineal.",
+        "La prueba HTTPS mantiene la validación del certificado y del nombre del servidor. Las pruebas de instalación pasan argumentos sin cadenas de comandos shell y comprueban exactamente las URL y las salidas de gráficos. Nuevas pruebas OAuth y MQTT cubren los hallazgos de CodeQL.",
+        "Se actualizan las dependencias vulnerables: minimatch 11.0.10, glob 14.0.6, cross-spawn 7.1.2 y ws 7.5.14, regenerando los archivos de bloqueo.",
+        "Las ayudas de los gráficos históricos permanecen visibles al consultar las mediciones."
+      ]
+    },
+    "it": {
+      "title": "Sicurezza e suggerimenti nei grafici storici",
+      "items": [
+        "La visualizzazione del consenso OAuth è separata dall’invio; i controlli CSRF e dell’account precedono sempre l’autorizzazione. I prefissi MQTT sono validati per segmenti ASCII con lunghezza limitata ed elaborazione lineare.",
+        "Il test HTTPS mantiene la verifica del certificato e del nome host. I test di installazione passano argomenti senza stringhe di comandi shell e verificano esattamente URL e risultati dei grafici. Nuovi test OAuth e MQTT coprono i rilievi CodeQL.",
+        "Le dipendenze vulnerabili sono aggiornate: minimatch 11.0.10, glob 14.0.6, cross-spawn 7.1.2 e ws 7.5.14, con rigenerazione dei file di blocco.",
+        "I suggerimenti dei grafici storici restano visibili durante l’esame delle misurazioni."
+      ]
+    },
+    "pt": {
+      "title": "Segurança e dicas nos gráficos históricos",
+      "items": [
+        "A apresentação do consentimento OAuth é separada do envio; as verificações CSRF e da conta precedem sempre a autorização. Os prefixos MQTT são validados por segmentos ASCII com comprimento limitado e processamento linear.",
+        "O teste HTTPS mantém a validação do certificado e do nome do servidor. Os testes de instalação passam argumentos sem cadeias de comandos shell e verificam exatamente os URL e os resultados dos gráficos. Novos testes OAuth e MQTT cobrem os alertas CodeQL.",
+        "As dependências vulneráveis são atualizadas: minimatch 11.0.10, glob 14.0.6, cross-spawn 7.1.2 e ws 7.5.14, com regeneração dos ficheiros de bloqueio.",
+        "As dicas dos gráficos históricos permanecem visíveis durante a consulta das medições."
+      ]
+    }
+  }
+}

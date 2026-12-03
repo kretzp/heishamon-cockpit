@@ -399,7 +399,7 @@ test('paired temperature charts retain both labelled series with independent qua
 
    assert.equal(option.series[0].data[0].label.show, true);
 
-   assert.equal(option.series[0].data[0].label.formatter.replace('\n', ' '), '22,06 kWh / 3,5°C');
+   assert.equal(option.series[0].data[0].label.formatter, '22,06 kWh\n/ 3,5°C');
 
  });
 
