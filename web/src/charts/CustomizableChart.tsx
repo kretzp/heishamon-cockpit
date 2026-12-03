@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { ChartFrame } from './ChartFrame';
 import { ChartSettings } from './ChartSettings';
 import { readPreferences, type Preferences } from './metricChartOptions';
@@ -16,6 +16,8 @@ export function CustomizableChart({ settingsKey, states = false, heights = [320,
   const key = 'view.' + settingsKey;
   const [preferences, setPreferences] = useState(() => readPreferences(key, height, heights));
   const [notice, setNotice] = useState('');
+  // Keep ECharts hover state when the dashboard re-renders without changing the chart.
+  const customized = useMemo(() => states ? option : customizeSeries(option, preferences), [states, option, preferences]);
   const heightValues = heights.join(',');
   useEffect(() => {
     const update = () => setPreferences(readPreferences(key, height, heights));
@@ -44,7 +46,7 @@ export function CustomizableChart({ settingsKey, states = false, heights = [320,
   }
   return <>
       <ChartFrame {...props} height={preferences.height} renderer={preferences.renderer} advanced={preferences.advanced}
-        option={states ? option : customizeSeries(option, preferences)} />
+        option={customized} />
     <ChartSettings preferences={preferences} save={save} states={states} showColor={false}
       heights={heights} defaultHeight={height} notice={notice}>{children}</ChartSettings>
   </>;

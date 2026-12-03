@@ -24,6 +24,26 @@ async function fixtures(page: Page) {
   return requests;
 }
 
+test('history curve tooltip stays visible while the pointer is still', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Mouse hover requires a desktop pointer');
+  await page.clock.install();
+  await fixtures(page);
+  await page.goto('/');
+  const historyTab = page.getByRole('button', { name: 'Verlauf', exact: true });
+  await historyTab.click();
+  const chart = page.locator('[data-history-kind="temperature"] .history-chart');
+  await chart.scrollIntoViewIfNeeded();
+  await chart.hover({ position: { x: (await chart.boundingBox())!.width / 2, y: 120 } });
+  const value = chart.locator('svg text').filter({ hasText: /^Vorlauf: / });
+  await expect(value).toBeVisible();
+  await page.clock.runFor(2500);
+  await expect(value).toBeVisible({ timeout: 500 });
+
+  await historyTab.hover();
+  await page.clock.runFor(500);
+  await expect(value).toBeHidden();
+});
+
 test('history colours and independent trend choices survive reload', async ({ page }) => {
   await fixtures(page);
   await page.goto('/');
