@@ -37,11 +37,21 @@ concurrency:
 
 jobs:
   playwright:
-    name: Playwright desktop and mobile
+    name: Playwright (${{ matrix.project }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - project: desktop
+            port: 15080
+          - project: mobile
+            port: 15081
     env:
       COCKPIT_TEST_CONFIGURATION: Release
+      COCKPIT_TEST_PORT: ${{ matrix.port }}
     defaults:
       run:
         working-directory: web
@@ -66,12 +76,13 @@ jobs:
         working-directory: .
       - run: dotnet build Cockpit.slnx --configuration Release --no-restore
         working-directory: .
-      # The existing config starts the loopback simulator with device control disabled.
-      - run: npm run test:e2e
+      # Each matrix job has its own runner and loopback simulator/database.
+      # The existing Playwright config keeps device control disabled and workers at 1.
+      - run: npm run test:e2e -- --project=${{ matrix.project }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ failure() }}
         with:
-          name: playwright-failure-artifacts
+          name: playwright-failure-artifacts-${{ matrix.project }}-${{ github.run_attempt }}
           path: |
             web/test-results/
             web/playwright-report/
