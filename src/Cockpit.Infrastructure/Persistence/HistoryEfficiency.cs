@@ -11,7 +11,7 @@ public sealed partial class SqliteHistoryStore
     private static readonly string[] EnergyKeys = ["heatPowerConsumption", "coolPowerConsumption", "dhwPowerConsumption"];
     private static readonly string[] CopKeys = [.. EnergyKeys, "heatPowerProduction", "dhwPowerProduction",
         "heatpumpState", "compressorFrequency", "defrostState", "internalHeaterState", "operatingMode", "threeWayValveState", "alternativeHeatpumpPower", "alternativeHeaterPower", "alternativePowerEnabled", "alternativePowerGeneration"];
-    private sealed record PowerFrame(long Time, double?[] Values, long?[] Received)
+    private sealed record PowerFrame(long Time, double?[] Values, long?[] Received, long End)
     {
         public bool Compatible(IEnumerable<int> indices, int skew)
         {
@@ -26,7 +26,7 @@ public sealed partial class SqliteHistoryStore
         public int[] RequiredIndices(string mode) => Alternative
             ? [mode == "heat" ? 3 : 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
             : [0, 1, 2, mode == "heat" ? 3 : 4, 5, 6, 7, 8, 9, 10];
-        public (string Mode, double Electric, double Thermal, double State)? Cop(CopPolicy policy, int sampleSeconds)
+        public (string Mode, double Electric, double Thermal, double State)? Cop(CopPolicy policy)
         {
             var mode = Alternative ? Values[10] == 0 ? 0 : Values[10] == 1 ? 2 : -1 : EnergyMode(CopPolicy.MaxAgeSeconds);
             if (mode is not (0 or 2)) return null;
@@ -35,7 +35,7 @@ public sealed partial class SqliteHistoryStore
             var electric = Alternative ? Values[11] + Values[12] : Values[mode];
             if (!Compatible(required, CopPolicy.MaxAgeSeconds)
                 || !Compatible(Alternative ? [11, 12, thermal] : [mode, thermal], policy.MaxPairSeconds)
-                || required.Any(i => Received[i] >= (Time + sampleSeconds) * 1000
+                || required.Any(i => Received[i] >= End * 1000
                     || Time * 1000 - Received[i] > CopPolicy.MaxAgeSeconds * 1000L)
                 || Values[5] != 1 || Values[6] <= 0 || Values[7] != 0 || Values[8] != 0
                 || electric is null || !double.IsFinite(electric.Value) || electric < policy.MinimumElectricalWatts) return null;
@@ -50,6 +50,7 @@ public sealed partial class SqliteHistoryStore
     private async IAsyncEnumerable<PowerFrame> PowerFrames(string[] keys, long from, long to,
         [EnumeratorCancellation] CancellationToken token)
     {
+        var schedule = Volatile.Read(ref timeline);
         await using var db = new HistoryDb(options);
         await db.Database.OpenConnectionAsync(token);
         await using var command = db.Database.GetDbConnection().CreateCommand();
@@ -67,18 +68,19 @@ public sealed partial class SqliteHistoryStore
             var values = new double?[keys.Length]; var received = new long?[keys.Length];
             for (var i = 0; i < keys.Length; i++)
             { values[i] = reader.IsDBNull(i * 2 + 1) ? null : reader.GetDouble(i * 2 + 1); received[i] = reader.IsDBNull(i * 2 + 2) ? null : reader.GetInt64(i * 2 + 2); }
-            yield return new(reader.GetInt64(0), values, received);
+            var time = reader.GetInt64(0);
+            yield return new(time, values, received, schedule.End(time));
         }
     }
-    private sealed record CopFrame(double Time, string Generation, string? Mode, double Electric, double Thermal, int? State, double ValidUntil = double.MaxValue);
+    private sealed record CopFrame(double Time, string Generation, string? Mode, double Electric, double Thermal, int? State, double ValidUntil, long End);
     private async IAsyncEnumerable<CopFrame> CopFrames(HistoryQuery query, int minutes, CopPolicy policy, [EnumeratorCancellation] CancellationToken token)
     {
-        await foreach (var s in PowerFrames(CopKeys, Math.Max(0, query.From.ToUnixTimeSeconds() - minutes * 60 - Policy.SampleSeconds), CeilingSeconds(query.To) + Policy.SampleSeconds, token))
+        await foreach (var s in PowerFrames(CopKeys, Math.Max(0, query.From.ToUnixTimeSeconds() - minutes * 60 - Volatile.Read(ref timeline).MaximumSeconds), CeilingSeconds(query.To) + Volatile.Read(ref timeline).MaximumSeconds, token))
         {
-            var c = s.Cop(policy, Policy.SampleSeconds);
+            var c = s.Cop(policy);
             var oldest = c.HasValue ? s.RequiredIndices(c.Value.Mode).Select(i => s.Received[i]).Min() : null;
             yield return new(s.Time, s.Generation, c?.Mode, c?.Electric ?? 0, c?.Thermal ?? 0, c.HasValue ? (int)c.Value.State : null,
-                oldest.HasValue ? oldest.Value / 1000d + CopPolicy.MaxAgeSeconds : 0);
+                oldest.HasValue ? oldest.Value / 1000d + CopPolicy.MaxAgeSeconds : 0, s.End);
         }
     }
     private sealed class CopBucket
@@ -90,7 +92,7 @@ public sealed partial class SqliteHistoryStore
     }
     public async Task<CopResult> CopAsync(HistoryQuery query, int windowMinutes, CopPolicy policy, CancellationToken token)
     {
-        query.Validate(Policy); policy.Validate();
+        ValidateQuery(query, Volatile.Read(ref timeline)); policy.Validate();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(30)); token = deadline.Token;
         if (query.Keys.Length != 1 || query.Keys[0] != EnergyKeys[0] || query.To - query.From > TimeSpan.FromDays(31)
@@ -112,7 +114,7 @@ public sealed partial class SqliteHistoryStore
                 if (frame.Time >= from && frame.Time < to) electricalSources.Add(frame.Generation.StartsWith("alternative:", StringComparison.Ordinal) ? "alternative-mqtt" : "heishamon-extra");
                 var a = previous; var b = frame;
                 if (a is null || a.Mode is null || b.Mode is null || b.Time <= a.Time || a.Generation != b.Generation
-                    || b.Time - a.Time != Policy.SampleSeconds
+                    || b.Time != a.End
                     || b.Time > a.ValidUntil || a.Mode != b.Mode || a.State != b.State)
                 { window.Clear(); sum = 0; windowSeconds = 0; previous = frame; continue; }
                 var value = a.Thermal / a.Electric;
@@ -185,6 +187,7 @@ public sealed partial class SqliteHistoryStore
         var minima = new double?[result.Days.Count];
         var averages = new double[result.Days.Count];
         var counts = new int[result.Days.Count];
+        var weights = new double[result.Days.Count];
         await readers.WaitAsync(token);
         try
         {
@@ -197,7 +200,10 @@ public sealed partial class SqliteHistoryStore
                 if (frame.Values[0] is not { } value || !double.IsFinite(value)) continue;
                 minima[day] = minima[day] is { } min ? Math.Min(min, value) : value;
                 counts[day]++;
-                averages[day] += (value - averages[day]) / counts[day];
+                var weight = Math.Max(0, Math.Min(frame.End, Math.Min(result.Days[day].To.ToUnixTimeSeconds(),
+                    Math.Min(rangeTo.ToUnixTimeSeconds(), now.ToUnixTimeSeconds()))) - frame.Time);
+                weights[day] += weight;
+                if (weights[day] > 0) averages[day] += (value - averages[day]) * weight / weights[day];
             }
         }
         finally { readers.Release(); }
@@ -218,11 +224,11 @@ public sealed partial class SqliteHistoryStore
         try
         {
             PowerFrame? previous = null; var day = 0;
-            await foreach (var frame in PowerFrames(EnergyKeys, rangeFrom.ToUnixTimeSeconds() - Policy.SampleSeconds,
+            await foreach (var frame in PowerFrames(EnergyKeys, rangeFrom.ToUnixTimeSeconds() - Volatile.Read(ref timeline).MaximumSeconds,
                 Math.Min(rangeTo.ToUnixTimeSeconds(), now.ToUnixTimeSeconds()), token))
             {
                 var mode = previous?.EnergyMode(maxPairSeconds) ?? -1;
-                if (previous is not null && frame.Time - previous.Time == Policy.SampleSeconds && mode >= 0 && mode == frame.EnergyMode(maxPairSeconds))
+                if (previous is not null && frame.Time == previous.End && mode >= 0 && mode == frame.EnergyMode(maxPairSeconds))
                 {
                     var start = Math.Max(previous.Time, rangeFrom.ToUnixTimeSeconds());
                     var end = Math.Min(frame.Time, rangeTo.ToUnixTimeSeconds());

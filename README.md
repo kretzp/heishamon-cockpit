@@ -245,6 +245,19 @@ COP is thermal power divided by electrical power, using HeishaMon Extra readings
 
 These readings describe the HeishaMon measurement boundary and do not establish a certified whole-installation energy measurement or an annual performance factor. An empty history database needs time to accumulate usable intervals.
 
+## History sampling and CSV export
+
+From **1.2.3**, history recording intervals can be changed while keeping the same
+database. The raw CSV limit is configurable up to **100,000,000** data rows
+(default **100,000**) and takes effect immediately. See
+[sampling periods, CSV limits and restart behavior](documentation/HISTORY-SAMPLING.md)
+and the [1.2.3 release notes](documentation/RELEASE-NOTES.md).
+
+Before updating to 1.2.3, stop Cockpit and create a database/installation backup.
+The [backup examples](documentation/HISTORY-SAMPLING.md#back-up-before-updating-to-123)
+cover Docker Desktop, Windows, Linux and Raspberry Pi, including shared data
+directories. Startup automatically applies a database migration.
+
 ## MCP integration
 
 Available from version **1.2.0**. See the [1.2.0 release notes](documentation/RELEASE-NOTES.md)

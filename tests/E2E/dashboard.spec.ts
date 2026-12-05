@@ -1123,6 +1123,12 @@ test('settings sections save independently and preserve unsaved drafts', async (
   await page.getByRole('navigation').getByRole('button', { name: 'Einstellungen', exact: true }).click();
   await expect(page.getByRole('tab', { selected: true })).toHaveText('Anlage & Daten');
   await page.getByLabel('Anlagenname', { exact: true }).fill('Unsaved plant');
+  await page.getByLabel('Aufzeichnungsintervall in Sekunden', { exact: true }).fill('60');
+  const csvLimit = page.getByLabel('Maximale CSV-Zeilen', { exact: true });
+  await expect(csvLimit).toHaveValue('100000');
+  await expect(csvLimit).toHaveAttribute('max', '100000000');
+  expect(await csvLimit.evaluate(input => !!(input.compareDocumentPosition(document.querySelector('[aria-label="Tagesverlauf unvollständig ab"]')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBeTruthy();
+  await csvLimit.fill('100000000');
   await page.getByRole('tab', { name: 'Leistungsdaten', exact: true }).click();
   await page.getByRole('switch', { name: 'Alternative Leistungsdaten verwenden', exact: true }).check();
   await page.getByRole('tab', { name: 'Steuerung & Relais', exact: true }).click();
@@ -1135,6 +1141,9 @@ test('settings sections save independently and preserve unsaved drafts', async (
   await page.getByRole('button', { name: 'Einstellungen speichern', exact: true }).click();
   await expect.poll(() => saves.length).toBe(2);
   expect(saves[1]).toMatchObject({ plantName: 'Unsaved plant', enableRelaySwitching: true, alternativePower: { enabled: false } });
+  expect(saves[1]).toHaveProperty('sampleSeconds', 60);
+  expect(saves[1]).toHaveProperty('csvMaxRows', 100000000);
+  await expect(page.getByRole('status').filter({ hasText: 'Cockpit-Neustart ausstehend' })).toBeVisible();
   await page.getByRole('tab', { name: 'Leistungsdaten', exact: true }).click();
   await expect(page.getByRole('switch', { name: 'Alternative Leistungsdaten verwenden', exact: true })).toBeChecked();
   await page.getByRole('button', { name: 'Leistungsdaten speichern', exact: true }).click();

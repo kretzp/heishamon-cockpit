@@ -34,7 +34,7 @@ public sealed partial class SqliteHistoryStore
             await SampleMeterEnergyAsync(calendar, maxPairSeconds, sources.LastRaw, sources.FirstMarker, now, token);
         }
         finally { readers.Release(); }
-        return calendar.Result(Policy.SampleSeconds);
+        return calendar.Result(Volatile.Read(ref timeline).MaximumSeconds);
     }
 
     private async Task<(long? LastRaw, long? FirstMarker)> MeterSourcesAsync(DateTimeOffset first, DateTimeOffset last, CancellationToken token)
@@ -116,11 +116,11 @@ public sealed partial class SqliteHistoryStore
     private async Task SampleMeterEnergyAsync(MeterEnergyCalendar calendar, int maxPairSeconds, long? lastRaw, long? firstMarker, DateTimeOffset now, CancellationToken token)
     {
         PowerFrame? previous = null;
-        var from = Math.Max(calendar.First / 1000 - Policy.SampleSeconds, lastRaw.HasValue ? (lastRaw.Value + 999) / 1000 : 0);
+        var from = Math.Max(calendar.First / 1000 - Volatile.Read(ref timeline).MaximumSeconds, lastRaw.HasValue ? (lastRaw.Value + 999) / 1000 : 0);
         await foreach (var current in PowerFrames(MeterEnergyKeys, from, Math.Min(calendar.Last / 1000, now.ToUnixTimeSeconds()), token))
         {
             var p = previous; previous = current;
-            if (p is null || current.Time - p.Time != Policy.SampleSeconds
+            if (p is null || current.Time != p.End
                 || p.Values[5] != current.Values[5] || p.Values[6] != current.Values[6]) continue;
             if (p.Values[5] == 1)
             {
@@ -129,7 +129,7 @@ public sealed partial class SqliteHistoryStore
                     calendar.Sources.Add("alternative-mqtt");
                 bool Fresh(PowerFrame frame, int index) => frame.Values[index] is { } watts && double.IsFinite(watts) && watts >= 0
                     && frame.Received[index] is { } received && received >= 0
-                    && received < (frame.Time + Policy.SampleSeconds) * 1000
+                    && received < frame.End * 1000
                     && frame.Time * 1000 - received <= CopPolicy.MaxAgeSeconds * 1000L;
                 bool Valid(int index) => Fresh(p, index) && Fresh(current, index)
                     && current.Time * 1000 - p.Received[index] <= CopPolicy.MaxAgeSeconds * 1000L;

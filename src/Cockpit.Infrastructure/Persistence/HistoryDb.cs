@@ -29,6 +29,11 @@ public sealed class StoreMetadata
     public string Source { get; set; } = "";
     public int SampleSeconds { get; set; }
 }
+public sealed class SamplingPeriodRow
+{
+    public long From { get; set; }
+    public int SampleSeconds { get; set; }
+}
 public sealed class DailyEnergyRow
 {
     public string Date { get; set; } = "";
@@ -38,6 +43,7 @@ public sealed class DailyEnergyRow
 }
 public sealed class HistoryDb(DbContextOptions<HistoryDb> options) : DbContext(options)
 {
+    public DbSet<SamplingPeriodRow> SamplingPeriods => Set<SamplingPeriodRow>();
     public DbSet<DailyEnergyRow> DailyEnergy => Set<DailyEnergyRow>();
     public DbSet<SampleRow> Samples => Set<SampleRow>();
     public DbSet<EventRow> Events => Set<EventRow>();
@@ -45,6 +51,8 @@ public sealed class HistoryDb(DbContextOptions<HistoryDb> options) : DbContext(o
     protected override void OnModelCreating(ModelBuilder model) => Configure(model);
     internal static void Configure(ModelBuilder model)
     {
+        model.Entity<SamplingPeriodRow>().ToTable("SamplingPeriods").HasKey(x => x.From);
+        model.Entity<SamplingPeriodRow>().Property(x => x.From).ValueGeneratedNever();
         model.Entity<DailyEnergyRow>().ToTable("DailyEnergy").HasKey(x => x.Date);
         model.Entity<SampleRow>().ToTable("Samples").HasKey(x => new { x.Key, x.Time });
         model.Entity<SampleRow>().HasIndex(x => x.Time);

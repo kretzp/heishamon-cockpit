@@ -3,7 +3,7 @@ using Cockpit.Application;
 public sealed class HistoryWorker(IHistoryStore history, TelemetryStore telemetry) : BackgroundService
 {
     private StorageStatus status = new("starting", null, history.Policy.SampleSeconds, history.Policy.RetentionDays);
-    public StorageStatus Status => Volatile.Read(ref status);
+    public StorageStatus Status => Volatile.Read(ref status) with { SamplingPeriods = history.SamplingPeriods, CsvMaxRows = history.CsvMaxRows };
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var initialized = false;

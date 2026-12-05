@@ -16,13 +16,19 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
     private readonly SemaphoreSlim readers = new(2, 2);
     private FileStream? lease;
     private Snapshot? previous;
+    private SamplingTimeline timeline;
+    private readonly Func<int> csvMaxRows;
+    public int CsvMaxRows => csvMaxRows();
+    public IReadOnlyList<SamplingPeriod> SamplingPeriods => Volatile.Read(ref timeline).Periods;
     public HistoryPolicy Policy { get; }
-    public SqliteHistoryStore(string path, SourceKind source, HistoryPolicy policy)
+    public SqliteHistoryStore(string path, SourceKind source, HistoryPolicy policy, Func<int>? csvMaxRows = null)
     {
         policy.Validate();
         this.path = Path.GetFullPath(path);
         this.source = source;
         Policy = policy;
+        this.csvMaxRows = csvMaxRows ?? (() => CsvExportPolicy.DefaultRows);
+        timeline = new([new(0, policy.SampleSeconds)]);
         options = new DbContextOptionsBuilder<HistoryDb>().UseSqlite(new SqliteConnectionStringBuilder
         { DataSource = this.path, DefaultTimeout = 5 }.ToString(), sqlite => sqlite.CommandTimeout(15)).Options;
     }
@@ -51,8 +57,15 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
                 db.Metadata.Add(new() { Id = 1, Source = source.ToString(), SampleSeconds = Policy.SampleSeconds });
                 await db.SaveChangesAsync(token);
             }
-            else if (metadata.Source != source.ToString() || metadata.SampleSeconds != Policy.SampleSeconds)
-                throw new InvalidOperationException("Database source or sampling interval mismatch; use a separate database.");
+            else if (metadata.Source != source.ToString())
+                throw new InvalidOperationException("Database source mismatch; use a separate database.");
+            if (!await db.SamplingPeriods.AnyAsync(token))
+            {
+                db.SamplingPeriods.Add(new() { From = 0, SampleSeconds = metadata?.SampleSeconds ?? Policy.SampleSeconds });
+                await db.SaveChangesAsync(token);
+            }
+            var periods = await db.SamplingPeriods.AsNoTracking().OrderBy(p => p.From).ToListAsync(token);
+            Volatile.Write(ref timeline, new(periods.Select(p => new SamplingPeriod(p.From, p.SampleSeconds)).ToArray()));
         }
         finally { writer.Release(); }
     }
@@ -65,8 +78,18 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
             await using var db = new HistoryDb(options);
             await using var transaction = await db.Database.BeginTransactionAsync(token);
             var now = snapshot.GeneratedAtUtc.ToUnixTimeSeconds();
+            var schedule = Volatile.Read(ref timeline);
+            if (sample && schedule.Periods[^1].SampleSeconds != Policy.SampleSeconds)
+            {
+                var latest = await db.Samples.MaxAsync(s => (long?)s.Time, token);
+                var earliest = Math.Max(now, latest.HasValue ? schedule.End(latest.Value) : 0);
+                earliest = Math.Max(earliest, schedule.Periods[^1].From + 1);
+                var start = (earliest + Policy.SampleSeconds - 1) / Policy.SampleSeconds * Policy.SampleSeconds;
+                db.SamplingPeriods.Add(new() { From = start, SampleSeconds = Policy.SampleSeconds });
+                schedule = new([.. schedule.Periods, new(start, Policy.SampleSeconds)]);
+            }
             var slot = now / Policy.SampleSeconds * Policy.SampleSeconds;
-            if (sample)
+            if (sample && slot >= schedule.Periods[^1].From)
                 foreach (var v in snapshot.Values)
                 {
                     double? number = v.Quality == Quality.Valid ? v.Value switch { double d when double.IsFinite(d) => d, int i => i, _ => null } : null;
@@ -100,6 +123,7 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
             }
             await db.SaveChangesAsync(token);
             await transaction.CommitAsync(token);
+            Volatile.Write(ref timeline, schedule);
             previous = snapshot;
         }
         finally { writer.Release(); }
@@ -155,7 +179,8 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
         => await QueryCoreAsync(query, false, token);
     private async Task<HistoryResult> QueryCoreAsync(HistoryQuery query, bool excludeRetained, CancellationToken token)
     {
-        query.Validate(Policy);
+        var schedule = Volatile.Read(ref timeline);
+        ValidateQuery(query, schedule);
         await readers.WaitAsync(token);
         try
         {
@@ -169,10 +194,18 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
                 await using var command = db.Database.GetDbConnection().CreateCommand();
                 command.CommandTimeout = 15;
                 command.CommandText = """
+                    WITH Periods AS (
+                        SELECT "From", SampleSeconds, LEAD("From",1,9223372036854775807) OVER (ORDER BY "From") AS Until
+                        FROM SamplingPeriods
+                    ), Weighted AS (
+                        SELECT s.*, MIN(s.Time + p.SampleSeconds, p.Until, $to, (s.Time / $width + 1) * $width) - s.Time AS Weight
+                        FROM Samples s JOIN Periods p ON s.Time >= p."From" AND s.Time < p.Until
+                        WHERE s.Key=$key AND s.Time >= $from AND s.Time < $to
+                    )
                     SELECT (Time / $width) * $width AS Bucket, COUNT(*),
                         SUM(CASE WHEN Quality=1 AND Value IS NOT NULL AND ($strict=0 OR Retained=0) THEN 1 ELSE 0 END),
-                        AVG(Value), MIN(Value), MAX(Value), MAX(Quality)
-                    FROM Samples WHERE Key=$key AND Time >= $from AND Time < $to
+                        CASE WHEN MIN(Value)=MAX(Value) THEN MIN(Value) ELSE SUM(Value * Weight) / SUM(CASE WHEN Value IS NOT NULL THEN Weight END) END, MIN(Value), MAX(Value), MAX(Quality)
+                    FROM Weighted
                     GROUP BY Bucket ORDER BY Bucket
                     """;
                 foreach (var (name, value) in new (string, object)[] { ("$width", width), ("$key", key), ("$from", from), ("$to", to), ("$strict", excludeRetained ? 1 : 0) })
@@ -183,8 +216,7 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
                     {
                         var time = reader.GetInt64(0);
                         var count = reader.GetInt32(1);
-                        var expected = (Math.Min(to, time + width) + Policy.SampleSeconds - 1) / Policy.SampleSeconds
-                            - (Math.Max(from, time) + Policy.SampleSeconds - 1) / Policy.SampleSeconds;
+                        var expected = schedule.Expected(Math.Max(from, time), Math.Min(to, time + width));
                         var complete = count == expected && reader.GetInt32(2) == count;
                         var stable = metric.Type is not ("enum" or "relay") || (!reader.IsDBNull(4) && reader.GetDouble(4) == reader.GetDouble(5));
                         double? value = complete && stable && !reader.IsDBNull(3) ? reader.GetDouble(3) : null;
@@ -226,26 +258,38 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
     }
     public async Task<string> ExportAsync(HistoryQuery query, CancellationToken token)
     {
-        query.Validate(Policy, export: true);
+        var csv = new StringBuilder();
+        await foreach (var row in ExportRowsAsync(query, token)) csv.Append(row);
+        return csv.ToString();
+    }
+    public async IAsyncEnumerable<string> ExportRowsAsync(HistoryQuery query,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token)
+    {
+        ValidateQuery(query, Volatile.Read(ref timeline), export: true);
+        var limit = CsvMaxRows;
+        if (!CsvExportPolicy.IsValid(limit)) throw new InvalidOperationException("Invalid CSV export limit.");
         await readers.WaitAsync(token);
         try
         {
             await using var db = new HistoryDb(options);
+            await db.Database.OpenConnectionAsync(token);
+            // Count and stream the same read snapshot, including concurrent recording.
+            await using var transaction = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: true);
+            await db.Database.UseTransactionAsync(transaction, token);
             long from = CeilingSeconds(query.From), to = CeilingSeconds(query.To);
-            var rows = await db.Samples.AsNoTracking().Where(x => query.Keys.Contains(x.Key) && x.Time >= from && x.Time < to)
-                .OrderBy(x => x.Time).ThenBy(x => x.Key).Take(100001).ToListAsync(token);
-            if (rows.Count > 100000) throw new HistoryRequestException("export_too_large", "CSV ist auf 100.000 Zeilen begrenzt. Bitte kürzeren Zeitraum oder weniger Messwerte wählen.");
-            var csv = new StringBuilder("timeUtc;key;value;unit;quality;source;receivedAtUtc;retained\r\n");
-            foreach (var row in rows)
+            var selected = db.Samples.AsNoTracking().Where(x => query.Keys.Contains(x.Key) && x.Time >= from && x.Time < to);
+            if (await selected.Take(limit + 1).CountAsync(token) > limit)
+                throw new HistoryRequestException("export_too_large", $"CSV-Zeilengrenze ({limit}) überschritten. Bitte kürzeren Zeitraum oder weniger Messwerte wählen.");
+            yield return "timeUtc;key;value;unit;quality;source;receivedAtUtc;retained\r\n";
+            await foreach (var row in selected.OrderBy(x => x.Time).ThenBy(x => x.Key).AsAsyncEnumerable().WithCancellation(token))
             {
                 var fields = new[] { DateTimeOffset.FromUnixTimeSeconds(row.Time).ToString("O"), row.Key,
                     row.Text ?? row.Value?.ToString("R", CultureInfo.InvariantCulture).Replace('.', ',') ?? "", HistoryQuery.FindMetric(row.Key)!.Unit,
                     ((Quality)row.Quality).ToString().ToLowerInvariant(), source.ToString().ToLowerInvariant(),
                     row.Received.HasValue ? DateTimeOffset.FromUnixTimeMilliseconds(row.Received.Value).ToString("O") : "", row.Retained ? "true" : "false" };
                 // Numeric negative values are generated from doubles, never untrusted spreadsheet formulas.
-                csv.AppendJoin(';', fields.Select((value, i) => i == 2 && row.Value.HasValue ? value : CsvCell(value))).Append("\r\n");
+                yield return string.Join(';', fields.Select((value, i) => i == 2 && row.Value.HasValue ? value : CsvCell(value))) + "\r\n";
             }
-            return csv.ToString();
         }
         finally { readers.Release(); }
     }

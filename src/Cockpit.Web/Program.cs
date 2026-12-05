@@ -113,7 +113,7 @@ if (authenticationEnabled)
     builder.Services.AddSingleton(users);
 }
 var settings = new AppSettingsStore(historyPath + ".settings.json", historyPolicy.RetentionDays);
-historyPolicy = historyPolicy with { RetentionDays = settings.Read().RetentionDays };
+historyPolicy = historyPolicy with { RetentionDays = settings.Read().RetentionDays, SampleSeconds = settings.Read().SampleSeconds ?? historyPolicy.SampleSeconds };
 store.ConfigureAlternativePower(settings.Read().AlternativePower, settings.Read().PowerGeneration);
 settings.Changed += value => store.ConfigureAlternativePower(value.AlternativePower, value.PowerGeneration);
 store.ConfigureHouseTemperature(settings.Read().PlantModel.HouseTemperature, settings.Read().HouseTemperatureGeneration);
@@ -124,7 +124,7 @@ builder.Services.AddSingleton(settings);
 builder.Services.AddSingleton(mqttSettings);
 builder.Services.AddSingleton(controlSetup);
 builder.Services.AddSingleton<IHistoryStore>(_ => new SqliteHistoryStore(historyPath,
-    source == "simulator" ? SourceKind.Simulator : SourceKind.Mqtt, historyPolicy));
+    source == "simulator" ? SourceKind.Simulator : SourceKind.Mqtt, historyPolicy, () => settings.Read().CsvMaxRows));
 builder.Services.AddSingleton<HistoryWorker>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<HistoryWorker>());
 builder.Services.AddSingleton<IReadOnlyTelemetrySource>(source == "simulator"

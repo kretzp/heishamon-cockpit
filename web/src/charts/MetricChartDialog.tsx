@@ -13,7 +13,7 @@ import { EventsPanel } from '../History';
 import { metricNumber, chartNumber, chartTime, stateLabel, defaultMetricColor } from './chartFormat';
 import { chartPreferencesChanged } from './useChartPreferences';
 import { validPoint, type History } from './historyOptions';
-import { boundedRange, csvAllowed } from './historyRange';
+import { boundedRange, csvAllowed, samplingGrid, type SamplingPeriod } from './historyRange';
 import { metricOptions, mergeOptions, parseOptions, readPreferences, type Preferences } from './metricChartOptions';
 import './metric-chart.css';
 import { ChartSettings } from './ChartSettings';
@@ -153,6 +153,8 @@ export default function MetricChartDialog({
   const [data, setData] = useState<History | null>(null);
   const [loading, setLoading] = useState(true);
   const [step, setStep] = useState(30);
+  const [csvMaxRows, setCsvMaxRows] = useState(100000);
+  const [samplingPeriods, setSamplingPeriods] = useState<SamplingPeriod[]>([]);
   const [range, setRange] = useState(() => {
     const to = Date.now();
     return {
@@ -192,7 +194,8 @@ export default function MetricChartDialog({
     void (async () => {
       try {
         const storage = await get('/api/v1/storage');
-        const bucket = Math.max(storage.sampleSeconds, Math.ceil((range.to - range.from) / 1000 / 800 / storage.sampleSeconds) * storage.sampleSeconds);
+        const grid = samplingGrid(range, storage.sampleSeconds, storage.samplingPeriods);
+        const bucket = Math.max(grid, Math.ceil((range.to - range.from) / 1000 / 800 / grid) * grid);
         const intervals = ['quietModePriority', 'heatingRegulation', 'heatpumpState', 'internalHeaterState', 'threeWayValveState', 'relayOne', 'relayTwo'].includes(metricKey);
         const result = await get('/api/v1/history' + (intervals ? '/intervals' : '') + '?' + new URLSearchParams({
           keys: requestedKeys,
@@ -201,7 +204,9 @@ export default function MetricChartDialog({
           bucketSeconds: String(bucket)
         }));
         if (!controller.signal.aborted) {
-          setStep(storage.sampleSeconds);
+          setStep(grid);
+          setCsvMaxRows(storage.csvMaxRows ?? 100000);
+          setSamplingPeriods(storage.samplingPeriods ?? []);
           setData(result);
         }
       } catch (e) {
@@ -266,14 +271,14 @@ export default function MetricChartDialog({
           } else setError('Gültigen Zeitraum bis jetzt wählen (höchstens 700 Tage).');
         }}>{t("Zeitraum anwenden")}</Button>
         <Button onClick={() => setRefresh(n => n + 1)}>{t("Neu laden")}</Button>
-        <Button disabled={!data || loading || !csvAllowed(range, companion ? 2 : 1, step)} onClick={() => void csv()}>{t("Messwerte als CSV")}</Button>
+        <Button disabled={!data || loading || !csvAllowed(range, companion ? 2 : 1, step, samplingPeriods, csvMaxRows)} onClick={() => void csv()}>{t("Messwerte als CSV")}</Button>
       </div>
       {error && <p className="warning" role="alert">{localizeText(error)}</p>}{loading && <p role="status">{t("Messwertverlauf wird geladen …")}</p>}
       {data && <p className="field-note">{data.series[0]?.source === 'simulator' ? localizeText('SIMULATION · Simulierte Messwerte') : localizeText('MQTT · Aufgezeichnete Messwerte')} · {localizeText(chartTime(data.from))} – {localizeText(chartTime(data.to))}{t(" · Raster ")}{localizeText(data.bucketSeconds)}{t(" s · Einheit ")}{data.series[0]?.unit || localizeText('ohne Einheit')}</p>}
       {data && !data.series.some(s => localizeText(s.points.some(validPoint)) || s.intervals?.length) && <p>{t("Keine gültigen Messwerte im ausgewählten Zeitraum. Datenlücken bleiben leer.")}</p>}
       {data && !states && <TrendToggle checked={preferences.trend} onChange={trend => save({ ...preferences, trend })} />}
       {option && <ConfigurableChart option={option} preferences={preferences} />}
-      <p className="field-note">{t("Zoom mit dem Schieberegler oder Strg + Mausrad. Die Tabelle zeigt bis zu 100 verdichtete Intervalle; CSV enthält die Rohwerte des gewählten Zeitraums (höchstens 30 Tage und 100.000 Werte). Erweiterte Optionen verändern nur die Darstellung.")}</p>
+      <p className="field-note">{t("Zoom mit dem Schieberegler oder Strg + Mausrad. Tabelle: bis zu 100 verdichtete Intervalle. CSV: Rohwerte für maximal 30 Tage und {0} Datenzeilen.", [csvMaxRows.toLocaleString(getLocale())])}</p>
       <ChartSettings preferences={preferences} save={save} states={states} resetColor={defaultMetricColor(metricKey)} notice={notice} />
       {data && <details><summary>{t("Originalwerte und Qualität (letzte 100 Einträge)")}</summary><div className="history-table-wrap"><table><thead><tr><th>{t("Zeit · Berlin")}</th>{companion && <th>{t("Messwert")}</th>}<th>{t("Wert")}</th><th>{t("Qualität")}</th></tr></thead><tbody>{localizeText(data.series.flatMap(s => s.intervals ? s.intervals.slice(-100).map(p => <tr key={`${s.key}:${p.from}`}><td>{localizeText(chartTime(p.from))} – {localizeText(chartTime(p.to))}</td>{companion && <td>{localizeText(s.key === companion.key ? companion.label : companion.actualLabel)}</td>}<td>{localizeText(stateLabel(s.key, p.value) ?? p.value)}</td><td>{p.quality === 'valid' ? localizeText('Gültig') : localizeText('Unbekannt')}</td></tr>) : s.points.slice(-100).map(p => <tr key={`${s.key}:${p.time}`}><td>{localizeText(chartTime(p.time))}</td>{companion && <td>{localizeText(s.key === companion.key ? companion.label : companion.actualLabel)}</td>}<td>{validPoint(p) ? localizeText(metricNumber(p.value!, s.key)) + localizeText(' ') + localizeText(s.unit) : localizeText('—')}</td><td>{localizeText({
                     valid: 'Gültig',

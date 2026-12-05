@@ -31,7 +31,8 @@ public sealed class McpTools(IServiceProvider services, IHttpContextAccessor acc
     [McpServerTool(Name = "get_settings", ReadOnly = true)]
     public object Settings() => new { values = settings.Read(), enabled = runtime.SettingsEnabled, source = runtime.Source,
         sampleSeconds = history.Policy.SampleSeconds, activeRetentionDays = history.Policy.RetentionDays,
-        restartRequired = settings.Read().RetentionDays != history.Policy.RetentionDays };
+        restartRequired = settings.Read().RetentionDays != history.Policy.RetentionDays
+            || (settings.Read().SampleSeconds ?? history.Policy.SampleSeconds) != history.Policy.SampleSeconds };
     [McpServerTool(Name = "get_curve_context", ReadOnly = true)]
     public object CurveContext() => Curves.Context();
     [McpServerTool(Name = "get_command_context", ReadOnly = true)]
@@ -52,8 +53,10 @@ public sealed class McpTools(IServiceProvider services, IHttpContextAccessor acc
                 throw new HistoryRequestException("invalid_time", "ISO-8601 timezone required.");
             return date;
         }
-        var query = new HistoryQuery(keys.Split(',', StringSplitOptions.RemoveEmptyEntries), Date(from), Date(to), bucketSeconds ?? history.Policy.SampleSeconds);
-        query.Validate(history.Policy);
+        var fromTime = Date(from); var toTime = Date(to);
+        var grid = new SamplingTimeline(history.SamplingPeriods).GridSeconds(fromTime, toTime);
+        var query = new HistoryQuery(keys.Split(',', StringSplitOptions.RemoveEmptyEntries), fromTime, toTime, bucketSeconds ?? grid);
+        query.Validate(history.Policy with { SampleSeconds = grid });
         return query;
     }
     [McpServerTool(Name = "get_history", ReadOnly = true)]
@@ -83,7 +86,7 @@ public sealed class McpTools(IServiceProvider services, IHttpContextAccessor acc
     public async Task<object> Export(string keys, string from, string to, CancellationToken cancellationToken, int? bucketSeconds = null)
     {
         var query = Query(keys, from, to, bucketSeconds); query.Validate(history.Policy, export: true);
-        return new { csv = await history.ExportAsync(query, cancellationToken) };
+        return new { csv = await McpCsvExport.ReadAsync(history, query, cancellationToken) };
     }
 
     [Authorize(Policy = "mcp.control"), McpServerTool(Name = "prepare_command", Destructive = true), Description("Prepare one command; show old/new values to the human. Does not send.")]

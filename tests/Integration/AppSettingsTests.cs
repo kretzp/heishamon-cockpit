@@ -5,6 +5,34 @@ using Xunit;
 namespace Cockpit.Integration;
 public sealed class AppSettingsTests : IDisposable
 {
+    [Fact] public void CsvRowLimitDefaultsPersistsAndRejectsInvalidUpdates()
+    {
+        var store = new AppSettingsStore(FilePath, 700);
+        Assert.Equal(100_000, store.Read().CsvMaxRows);
+        var saved = store.Save(store.Read() with { CsvMaxRows = 500_000 }, false);
+        Assert.Equal(500_000, new AppSettingsStore(FilePath, 700).Read().CsvMaxRows);
+        saved = store.Save(saved with { CsvMaxRows = 100_000_000 }, false);
+        Assert.Equal(100_000_000, store.Read().CsvMaxRows);
+        foreach (var invalid in new[] { -1, 0, 999, 100_000_001, int.MaxValue })
+            Assert.Equal("invalid_csv_max_rows", Assert.Throws<CommandRejected>(() => store.Save(saved with { CsvMaxRows = invalid }, false)).Code);
+        Assert.Equal(saved, store.Read());
+    }
+    [Fact] public void SamplingIntervalDefaultsToConfigurationAndPersistsWithoutResettingOtherSettings()
+    {
+        var store = new AppSettingsStore(FilePath, 700);
+        Assert.Null(store.Read().SampleSeconds);
+        var saved = store.Save(store.Read() with { SampleSeconds = 60 }, false);
+        Assert.Equal(60, new AppSettingsStore(FilePath, 700).Read().SampleSeconds);
+        foreach (var invalid in new[] { 0, 4, 7, 301 })
+        {
+            var error = Assert.Throws<CommandRejected>(() => store.Save(saved with { SampleSeconds = invalid }, false));
+            Assert.Equal("invalid_sample_seconds", error.Code);
+        }
+        Assert.Equal(saved, store.Read());
+        var renamed = store.Save(saved with { PlantName = "New name" }, false);
+        Assert.Equal(60, renamed.SampleSeconds);
+        Assert.Equal(0, renamed.PowerGeneration);
+    }
     [Fact] public void PlantModelSurvivesRestartAndRejectsInvalidOrConflictingUpdates()
     {
         var store = new AppSettingsStore(FilePath, 700);

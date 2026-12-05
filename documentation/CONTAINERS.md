@@ -89,9 +89,10 @@ that the recreated container still mounts the same volume at `/data`, using
 The relay-switching feature does not introduce a history database schema
 migration. Its `EnableRelaySwitching` setting is stored in the existing settings
 JSON and defaults to false when absent. Existing database initialization applies
-pending EF migrations automatically, but refuses a different telemetry source or
-history sampling interval. Do not switch an MQTT database to simulator mode or
-change its sampling interval for this update. Use a separate volume for a
+pending EF migrations automatically, but refuses a different telemetry source.
+Sampling interval changes now retain the same database and are tracked by UTC
+periods; see [history sampling intervals](HISTORY-SAMPLING.md). Do not switch an
+MQTT database to simulator mode. Use a separate volume for a
 simulator-only test, and never run two Cockpit instances against the same database.
 
 If startup or data verification fails, stop the new container and retain the

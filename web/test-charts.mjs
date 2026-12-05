@@ -1,10 +1,37 @@
 import { customizeSeries } from './src/charts/chartCustomization.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lineOptions, stateIntervals, numericScale } from './src/charts/historyOptions.ts';
+import { lineOptions, stateIntervals, numericScale, stateOptions } from './src/charts/historyOptions.ts';
 import { stateLabel, stateColor, metricColor, metricNumber, chartTime } from './src/charts/chartFormat.ts';
 import { bandSegments } from './src/charts/analysisOptions.ts';
-import { boundedRange, csvAllowed, zoomRange } from './src/charts/historyRange.ts';
+import { boundedRange, csvAllowed, zoomRange, samplingGrid } from './src/charts/historyRange.ts';
+
+test('CSV counts and chart grids use the periods inside the selected range', () => {
+  const day = 86400000;
+  const periods = [{ from: 0, sampleSeconds: 30 }, { from: 7 * 86400, sampleSeconds: 60 }];
+  assert.equal(csvAllowed({ from: 0, to: 7 * day }, 5, 60, periods), false);
+  assert.equal(csvAllowed({ from: 7 * day, to: 14 * day }, 5, 30, periods), true);
+  assert.equal(samplingGrid({ from: 0, to: 7 * day }, 60, periods), 30);
+  assert.equal(samplingGrid({ from: 7 * day, to: 14 * day }, 30, periods), 60);
+  assert.equal(samplingGrid({ from: 6 * day, to: 8 * day }, 60, periods), 60);
+  assert.equal(csvAllowed({ from: 29999, to: 30001 }, 100000, 30, periods), true);
+  assert.equal(csvAllowed({ from: 29999, to: 60001 }, 100000, 30, periods), false);
+  assert.equal(csvAllowed({ from: 0, to: 7 * day }, 5, 30, periods, 100800), true);
+  assert.equal(csvAllowed({ from: 0, to: 7 * day }, 5, 30, periods, 100799), false);
+  assert.equal(csvAllowed({ from: 0, to: 30 * day }, 8, 5, [], 100000000), true);
+  assert.equal(csvAllowed({ from: 0, to: 31 * day }, 1, 30, [], 100000000), false);
+});
+
+test('state tooltips describe every sampling interval spanned by an observed state', () => {
+  const series = { key: 'heatpumpState', unit: 'enum', source: 'simulator', points: [],
+    intervals: [{ from: '2026-01-01T00:00:00Z', to: '2026-01-01T00:03:00Z', value: 1,
+      quality: 'valid', startObserved: false, endObserved: false }] };
+  const data = { from: series.intervals[0].from, to: series.intervals[0].to, bucketSeconds: 60,
+    resolution: 'sampled', series: [series], samplingPeriods: [
+      { from: 0, sampleSeconds: 30 }, { from: Date.parse('2026-01-01T00:01:00Z') / 1000, sampleSeconds: 60 }] };
+  const option = stateOptions(data, series);
+  assert.match(option.tooltip.formatter({ dataIndex: 0 }), /30 \/ 60/);
+});
 import { copOptions, copDisplayPoints, energyOptions, energySourceLabel, energyDayLabel } from './src/charts/efficiencyOptions.ts';
 import { copCsv } from './src/charts/copCsv.ts';
 import { heatingCurveCsv } from './src/charts/heatingCurveCsv.ts';

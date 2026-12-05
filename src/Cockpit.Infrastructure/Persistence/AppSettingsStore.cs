@@ -6,6 +6,8 @@ namespace Cockpit.Infrastructure.Persistence;
 
 public sealed record AppSettings(string PlantName, int RetentionDays, long Revision = 0)
 {
+    public int? SampleSeconds { get; init; }
+    public int CsvMaxRows { get; init; } = CsvExportPolicy.DefaultRows;
     public AlternativePowerOptions AlternativePower { get; init; } = new();
     public double DailyCompletenessHours { get; init; } = 20;
     public bool EnableRelaySwitching { get; init; }
@@ -32,6 +34,9 @@ public sealed class AppSettingsStore
     public AppSettings Read() { lock (gate) return current; }
     private static void Validate(AppSettings value)
     {
+        if (!CsvExportPolicy.IsValid(value.CsvMaxRows)) throw new CommandRejected(422, "invalid_csv_max_rows");
+        if (value.SampleSeconds is { } seconds && (seconds is < 5 or > 300 || 86400 % seconds != 0))
+            throw new CommandRejected(422, "invalid_sample_seconds");
         if (value.AlternativePower is null) throw new CommandRejected(422, "invalid_power_settings");
         value.AlternativePower.Validate();
         if (!double.IsFinite(value.DailyCompletenessHours) || value.DailyCompletenessHours is < 1 or > 24)

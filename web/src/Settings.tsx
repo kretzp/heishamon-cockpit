@@ -19,6 +19,8 @@ type Area = 'general' | 'relays' | 'power';
 type Values = {
   plantName: string;
   retentionDays: number;
+  sampleSeconds?: number | null;
+  csvMaxRows?: number;
   dailyCompletenessHours?: number;
   revision: number;
   alternativePower: AlternativePowerOptions;
@@ -41,6 +43,8 @@ type Session = {
 };
 type UserAccount = { username: string; role: string; disabled: boolean; version: number };
 const errors: Record<string, string> = {
+  invalid_csv_max_rows: 'Bitte eine ganze Zahl zwischen 1.000 und 100.000.000 eingeben.',
+  invalid_sample_seconds: 'Bitte ein ganzzahliges Intervall von 5 bis 300 Sekunden wählen, das einen Tag ohne Rest teilt.',
   settings_conflict: 'Einstellungen wurden inzwischen geändert. Bitte neu laden.',
   invalid_settings: 'Name: 1–80 Zeichen. Aufbewahrung: 1–700 ganze Tage.',
   retention_confirmation_required: 'Bitte das spätere Löschen älterer Daten ausdrücklich bestätigen.',
@@ -69,6 +73,8 @@ export function SettingsPanel({
   const [config, setConfig] = useState<Config | null>(null);
   const [draft, setDraft] = useState<Values | null>(null);
   const [days, setDays] = useState('');
+  const [sampleSeconds, setSampleSeconds] = useState('30');
+  const [csvMaxRows, setCsvMaxRows] = useState('100000');
   const [completenessHours, setCompletenessHours] = useState('20');
   const [session, setSession] = useState<Session | null>(null);
   const [username, setUsername] = useState('');
@@ -104,6 +110,8 @@ export function SettingsPanel({
     setDraft(c.values);
     setAreaBases({ general: c.values, relays: c.values, power: c.values });
     setDays(String(c.values.retentionDays));
+    setSampleSeconds(String(c.values.sampleSeconds ?? c.sampleSeconds));
+    setCsvMaxRows(String(c.values.csvMaxRows ?? 100000));
     setCompletenessHours(String(c.values.dailyCompletenessHours ?? 20));
     setConfirmed(false);
     const current: Session = await json('auth/session');
@@ -129,13 +137,13 @@ export function SettingsPanel({
   const reducing = !!config && Number(days) < Math.max(config.values.retentionDays, config.activeRetentionDays);
   const emptyPower: AlternativePowerOptions = { enabled: false, heatpump: null, heater: null };
   const dirty = {
-    general: !!draft && !!config && (draft.plantName !== config.values.plantName || Number(days) !== config.values.retentionDays || Number(completenessHours) !== (config.values.dailyCompletenessHours ?? 20)),
+    general: !!draft && !!config && (Number(csvMaxRows) !== (config.values.csvMaxRows ?? 100000) || Number(sampleSeconds) !== (config.values.sampleSeconds ?? config.sampleSeconds) || draft.plantName !== config.values.plantName || Number(days) !== config.values.retentionDays || Number(completenessHours) !== (config.values.dailyCompletenessHours ?? 20)),
     relays: !!draft && !!config && !!draft.enableRelaySwitching !== !!config.values.enableRelaySwitching,
     power: !!draft && !!config && JSON.stringify(draft.alternativePower ?? emptyPower) !== JSON.stringify(config.values.alternativePower ?? emptyPower)
   };
   const pendingReduction = !!config && config.values.retentionDays < config.activeRetentionDays;
   function fingerprint(area: Area, values: Values) {
-    return JSON.stringify(area === 'general' ? [values.plantName, values.retentionDays, values.dailyCompletenessHours ?? 20] : area === 'relays' ? !!values.enableRelaySwitching : values.alternativePower ?? emptyPower);
+    return JSON.stringify(area === 'general' ? [values.plantName, values.retentionDays, values.sampleSeconds ?? null, values.csvMaxRows ?? 100000, values.dailyCompletenessHours ?? 20] : area === 'relays' ? !!values.enableRelaySwitching : values.alternativePower ?? emptyPower);
   }
   function retentionConfirmation(area: 'relays' | 'power') {
     return pendingReduction && <div className="settings-callout settings-retention"><p>{t('Gespeicherte Aufbewahrung: {0} Tage. Die Verkürzung gilt nach dem Neustart.', [config!.values.retentionDays])}</p><label className="settings-confirm"><Input type="checkbox" required disabled={!operator || busy} checked={pendingConfirmed[area]} onChange={e => setPendingConfirmed(old => ({ ...old, [area]: e.target.checked }))} /><span>{t(' Ich bestätige: Nach dem Neustart werden Messwerte und Ereignisse außerhalb der verkürzten Aufbewahrung gelöscht.')}</span></label></div>;
@@ -143,10 +151,10 @@ export function SettingsPanel({
   function applyArea(area: Area, values: Values) {
     setAreaBases(old => old ? { ...old, [area]: values } : { general: values, relays: values, power: values });
     setPendingConfirmed({ relays: false, power: false });
-    setDraft(old => old ? { ...old, ...(area === 'general' ? { plantName: values.plantName, retentionDays: values.retentionDays, dailyCompletenessHours: values.dailyCompletenessHours ?? 20 }
+    setDraft(old => old ? { ...old, ...(area === 'general' ? { plantName: values.plantName, retentionDays: values.retentionDays, sampleSeconds: values.sampleSeconds, csvMaxRows: values.csvMaxRows, dailyCompletenessHours: values.dailyCompletenessHours ?? 20 }
       : area === 'relays' ? { enableRelaySwitching: values.enableRelaySwitching }
       : { alternativePower: values.alternativePower }), revision: values.revision } : values);
-    if (area === 'general') { setCompletenessHours(String(values.dailyCompletenessHours ?? 20)); setDays(String(values.retentionDays)); setConfirmed(false); }
+    if (area === 'general') { setCsvMaxRows(String(values.csvMaxRows ?? 100000)); setSampleSeconds(String(values.sampleSeconds ?? config?.sampleSeconds ?? 30)); setCompletenessHours(String(values.dailyCompletenessHours ?? 20)); setDays(String(values.retentionDays)); setConfirmed(false); }
   }
   async function discard(area: Area) {
     const next: Config = await json('settings');
@@ -155,14 +163,15 @@ export function SettingsPanel({
   async function save(area: Area) {
     if (!config || !draft || !operator || !areaBases) return;
     if (fingerprint(area, areaBases[area]) !== fingerprint(area, config.values)) throw Error(errors.settings_conflict);
-    const values = { ...config.values, ...(area === 'general' ? { plantName: draft.plantName, retentionDays: Number(days), dailyCompletenessHours: Number(completenessHours) }
+    const values = { ...config.values, ...(area === 'general' ? { plantName: draft.plantName, retentionDays: Number(days), sampleSeconds: Number(sampleSeconds), csvMaxRows: Number(csvMaxRows), dailyCompletenessHours: Number(completenessHours) }
       : area === 'relays' ? { enableRelaySwitching: draft.enableRelaySwitching ?? false }
       : { alternativePower: draft.alternativePower ?? emptyPower }) };
     const saved: Values = await json('settings', { ...values, confirmReduction: area === 'general' ? confirmed : pendingConfirmed[area] });
-    setConfig({ ...config, values: saved, restartRequired: saved.retentionDays !== config.activeRetentionDays });
+    setConfig({ ...config, values: saved, restartRequired: saved.retentionDays !== config.activeRetentionDays || (saved.sampleSeconds ?? config.sampleSeconds) !== config.sampleSeconds });
     applyArea(area, saved); onSaved(saved.plantName);
     window.dispatchEvent(new Event('cockpit-power-changed'));
-    setMessage('Einstellungen gespeichert. Eine geänderte Aufbewahrung gilt nach dem nächsten Cockpit-Neustart.');
+    window.dispatchEvent(new Event('cockpit-csv-limit-changed'));
+    setMessage('Einstellungen gespeichert. Aufbewahrung und Aufzeichnungsintervall gelten nach dem nächsten Cockpit-Neustart.');
   }
   const sections: { id: string; label: string; icon: IconName }[] = [
     { id: 'general', label: 'Anlage & Daten', icon: 'sliders' },
@@ -199,11 +208,12 @@ export function SettingsPanel({
               <hr />
               <div className="settings-field-grid">
                 <label className="settings-field"><span>{t('Aufbewahrung in Tagen')}</span><Input aria-label={t('Aufbewahrung in Tagen')} type="number" min={1} max={700} step={1} required value={days} disabled={!operator || busy} onChange={e => { setDays(e.target.value); setConfirmed(false); }} /><small>{t('Eine Änderung gilt nach dem nächsten Neustart.')}</small></label>
-                <label className="settings-field"><span>{t('Aufzeichnungsintervall in Sekunden')}</span><Input aria-label={t('Aufzeichnungsintervall in Sekunden')} value={config.sampleSeconds} disabled /><small>{t('Für diese Datenbank festgelegt.')}</small></label>
+                <label className="settings-field"><span>{t('Aufzeichnungsintervall in Sekunden')}</span><Input aria-label={t('Aufzeichnungsintervall in Sekunden')} type="number" min={5} max={300} step={1} required value={sampleSeconds} disabled={!operator || busy} onChange={e => setSampleSeconds(e.target.value)} /><small>{t('5–300 Sekunden; muss einen Tag ohne Rest teilen. Gilt nach dem Neustart.')}</small></label>
               </div>
+              <label className="settings-field"><span>{t('Maximale CSV-Zeilen')}</span><Input aria-label={t('Maximale CSV-Zeilen')} type="number" min={1000} max={100000000} step={1} required value={csvMaxRows} disabled={!operator || busy} onChange={e => setCsvMaxRows(e.target.value)} /><small>{t('1.000–100.000.000 Datenzeilen pro Rohdatenexport. Gilt sofort; der Zeitraum bleibt auf 30 Tage begrenzt.')}</small></label>
               <label className="settings-field"><span>{t('Tagesverlauf unvollständig ab')}</span><div className="settings-hours-input"><Input aria-label={t('Tagesverlauf unvollständig ab')} type="number" min={1} max={24} step={0.5} required value={completenessHours} disabled={!operator || busy} onChange={e => setCompletenessHours(e.target.value)} /><span>h</span></div><small>{t('Abgeschlossene Tage mit weniger gültigen Messstunden gelten als unvollständig. Gilt sofort auch für bereits erfasste Tage.')}</small></label>
-              <p className="settings-help">{t('Aktiv: ')}{config.activeRetentionDays}{t(' Tage · Messraster: ')}{config.sampleSeconds}{t(' Sekunden. Ein anderes Messraster benötigt eine neue Datenbank.')}</p>
-              {config.restartRequired && <p role="status" className="settings-callout">{t('Geänderte Aufbewahrung gespeichert – Cockpit-Neustart ausstehend.')}</p>}
+              <p className="settings-help">{t('Aktiv: ')}{config.activeRetentionDays}{t(' Tage · Messraster: ')}{config.sampleSeconds}{t(' Sekunden. Frühere Zeitabschnitte behalten ihr jeweiliges Messraster in derselben Datenbank.')}</p>
+              {config.restartRequired && <p role="status" className="settings-callout">{t('Geänderte Datenspeicherung gespeichert – Cockpit-Neustart ausstehend.')}</p>}
               {reducing && <label className="settings-confirm settings-callout"><Input type="checkbox" checked={confirmed} disabled={!operator || busy} required onChange={e => setConfirmed(e.target.checked)} /><span>{t(' Ich bestätige: Nach dem Neustart werden Messwerte und Ereignisse außerhalb der verkürzten Aufbewahrung gelöscht.')}</span></label>}
             </div>
             <SettingsFooter dirty={dirty.general} busy={busy} disabled={!operator || reducing && !confirmed} onDiscard={() => void act(() => discard('general'))} discardLabel={t('Neu laden / Verwerfen')} saveLabel={t('Einstellungen speichern')} />

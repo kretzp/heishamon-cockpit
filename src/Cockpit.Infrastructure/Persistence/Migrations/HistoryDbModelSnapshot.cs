@@ -67,6 +67,14 @@ namespace Cockpit.Infrastructure.Persistence.Migrations
                     b.ToTable("Events", (string)null);
                 });
 
+            modelBuilder.Entity("Cockpit.Infrastructure.Persistence.SamplingPeriodRow", b =>
+                {
+                    b.Property<long>("From").HasColumnType("INTEGER");
+                    b.Property<int>("SampleSeconds").HasColumnType("INTEGER");
+                    b.HasKey("From");
+                    b.ToTable("SamplingPeriods", (string)null);
+                });
+
             modelBuilder.Entity("Cockpit.Infrastructure.Persistence.SampleRow", b =>
                 {
                     b.Property<string>("Key")

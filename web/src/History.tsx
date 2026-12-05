@@ -230,7 +230,7 @@ function HistorySection({
     setError('');
     if (manual) setLive(false);
   };
-  const exportDisabled = (selected: string) => !data || loading || zoomPending || !!loadError || exporting || !csvAllowed(range, selected.split(',').length, bundle?.sampleSeconds ?? 30);
+  const exportDisabled = (selected: string) => !data || loading || zoomPending || !!loadError || exporting || !csvAllowed(range, selected.split(',').length, bundle?.sampleSeconds ?? 30, bundle?.samplingPeriods, bundle?.csvMaxRows ?? 100000);
   const showBand = band && keys.includes('flowTemperature') && keys.includes('returnTemperature');
   const sterilization = phases?.series.find(s => s.key === 'sterilizationState')?.intervals?.filter(i => i.value === 1) ?? [];
   useEffect(() => {
@@ -339,7 +339,7 @@ function HistorySection({
     <p className="field-note">{t("Auswahl: ")}{localizeText(chartTime(range.from))} – {localizeText(chartTime(range.to))}{t(" · Zoom auch mit Strg + Mausrad oder den Zeitreglern.")}</p>
     {!compact && temperature && <>
       <fieldset className="metric-choices"><legend>{t("Messwerte")}</legend>{localizeText(temperatures.map(key => <label key={key}><input type="checkbox" checked={keys.includes(key)} disabled={keys.length === 1 && keys[0] === key} onChange={() => setKeys(old => old.includes(key) ? old.filter(k => k !== key) : [...old, key])} />{localizeText(labels[key])}</label>))}</fieldset>
-      <Button className="primary" disabled={exportDisabled(keyString)} onClick={() => void download()}>{exporting ? localizeText('Export läuft …') : localizeText('CSV exportieren')}</Button><p className="field-note">{t("Rohdatenexport des angezeigten Zeitraums: maximal 30 Tage und 100.000 Zeilen. Bei größeren Zeiträumen bitte die Auswahl verkleinern. Die Freigabe verwendet vorsichtig die erwarteten Rasterzeilen.")}</p>
+      <Button className="primary" disabled={exportDisabled(keyString)} onClick={() => void download()}>{exporting ? localizeText('Export läuft …') : localizeText('CSV exportieren')}</Button><p className="field-note">{t("Rohdatenexport: maximal 30 Tage und {0} Datenzeilen. Die Freigabe verwendet die erwarteten Rasterzeilen.", [(bundle?.csvMaxRows ?? 100000).toLocaleString(getLocale())])}</p>
     </>}
     {error && <p role="alert" className="warning">{localizeText(error)}</p>}
     {loadError && <p role="alert" className="warning">{localizeText(loadError)}{t(" · Angezeigte Daten stammen gegebenenfalls aus der vorherigen Abfrage.")}</p>}

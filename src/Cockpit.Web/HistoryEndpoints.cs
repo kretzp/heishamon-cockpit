@@ -16,7 +16,7 @@ public static class HistoryEndpoints
                 if (!int.TryParse(window, out var minutes)) throw new HistoryRequestException("invalid_window", "Fenster muss 5, 15 oder 30 Minuten sein.");
                 var policy = new CopPolicy(configuration.GetValue<double?>("Analysis:MinimumElectricalWatts") ?? 200,
                     CopPolicy.PairSeconds);
-                return Results.Ok(await store.CopAsync(Parse(context, store.Policy), minutes, policy, context.RequestAborted));
+                return Results.Ok(await store.CopAsync(Parse(context, store), minutes, policy, context.RequestAborted));
             }));
         app.MapGet("/api/v1/history/energy", async (HttpContext context, IHistoryStore store, HistoryWorker recorder, IConfiguration configuration) =>
             await Handle(context, recorder, async () => {
@@ -27,12 +27,12 @@ public static class HistoryEndpoints
                 return Results.Ok(result.WithCompletenessHours(hours));
             }));
         app.MapGet("/api/v1/history", async (HttpContext context, IHistoryStore store, HistoryWorker recorder) =>
-            await Handle(context, recorder, async () => Results.Ok(await store.QueryAsync(Parse(context, store.Policy), context.RequestAborted))));
+            await Handle(context, recorder, async () => Results.Ok(await store.QueryAsync(Parse(context, store), context.RequestAborted))));
         app.MapGet("/api/v1/history/pairs", async (HttpContext context, IHistoryStore store, HistoryWorker recorder, IConfiguration configuration) =>
-            await Handle(context, recorder, async () => Results.Ok(await store.PairsAsync(Parse(context, store.Policy),
+            await Handle(context, recorder, async () => Results.Ok(await store.PairsAsync(Parse(context, store),
                 configuration.GetValue<int?>("Telemetry:MaxPairSeconds") ?? 10, context.RequestAborted))));
         app.MapGet("/api/v1/history/intervals", async (HttpContext context, IHistoryStore store, HistoryWorker recorder) =>
-            await Handle(context, recorder, async () => Results.Ok(await store.IntervalsAsync(Parse(context, store.Policy), context.RequestAborted))));
+            await Handle(context, recorder, async () => Results.Ok(await store.IntervalsAsync(Parse(context, store), context.RequestAborted))));
         app.MapGet("/api/v1/events", async (HttpContext context, IHistoryStore store, HistoryWorker recorder) =>
             await Handle(context, recorder, async () =>
             {
@@ -43,10 +43,9 @@ public static class HistoryEndpoints
                 return Results.Ok(await store.EventsAsync(cursor, string.IsNullOrEmpty(kind) ? null : kind, context.RequestAborted));
             }));
         app.MapGet("/api/v1/export.csv", async (HttpContext context, IHistoryStore store, HistoryWorker recorder) =>
-            await Handle(context, recorder, async () => Results.File(System.Text.Encoding.UTF8.GetBytes(
-                await store.ExportAsync(Parse(context, store.Policy), context.RequestAborted)), "text/csv; charset=utf-8", "waermepumpe.csv")));
+            await Handle(context, recorder, () => Task.FromResult<IResult>(new CsvExportResult(store, Parse(context, store)))));
     }
-    private static HistoryQuery Parse(HttpContext context, HistoryPolicy policy)
+    private static HistoryQuery Parse(HttpContext context, IHistoryStore store)
     {
         var input = context.Request.Query;
         DateTimeOffset Date(string name)
@@ -58,9 +57,11 @@ public static class HistoryEndpoints
             return time;
         }
         var bucketText = input["bucketSeconds"].ToString();
-        int bucket = string.IsNullOrEmpty(bucketText) ? policy.SampleSeconds : int.TryParse(bucketText, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed
+        var from = Date("from"); var to = Date("to");
+        var grid = new SamplingTimeline(store.SamplingPeriods).GridSeconds(from, to);
+        int bucket = string.IsNullOrEmpty(bucketText) ? grid : int.TryParse(bucketText, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed
             : throw new HistoryRequestException("invalid_bucket", "Ungültiges Zeitraster.");
-        return new(input["keys"].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries), Date("from"), Date("to"), bucket);
+        return new(input["keys"].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries), from, to, bucket);
     }
     private static async Task<IResult> Handle(HttpContext context, HistoryWorker recorder, Func<Task<IResult>> action)
     {

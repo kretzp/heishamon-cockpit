@@ -3,6 +3,7 @@ import type { EChartsOption, LineSeriesOption, CustomSeriesOption } from 'echart
 import { format } from 'echarts/core.js';
 import { twoDecimalMetrics, metricNumber, axisTime, chartNumber, chartTime, metricColor, stateColor, stateLabel } from './chartFormat.ts';
 import { trendSeries, type TrendPoint } from './trendOptions.ts';
+import type { SamplingPeriod } from './historyRange.ts';
 export type Point = {
   time: string;
   value: number | null;
@@ -32,6 +33,7 @@ export type History = {
   series: Series[];
   resolution?: 'sampled' | 'bucketed';
   sampleSeconds?: number;
+  samplingPeriods?: SamplingPeriod[];
 };
 export type PairPoint = {
   time: string;
@@ -295,7 +297,12 @@ export function stateOptions(data: History, series: Series): EChartsOption {
       formatter: params => {
         const p = Array.isArray(params) ? params[0] : params;
         const i = intervals[p.dataIndex];
-        return translate("{0}\n{1} – {2}\nDauer: {3} s\nAktuell · {4} · Raster {5} s", [localizeText(i.label), localizeText(chartTime(i.start)), localizeText(chartTime(i.end)), localizeText(chartNumber((i.end - i.start) / 1000)), localizeText(series.source === 'simulator' ? translate("Simulation") : 'MQTT'), localizeText(data.bucketSeconds)]);
+        const periods = data.samplingPeriods ?? [];
+        const steps = data.resolution === 'sampled' ? [...new Set(periods.filter((period, index) =>
+          period.from * 1000 < i.end && (index + 1 === periods.length || periods[index + 1].from * 1000 > i.start))
+          .map(period => period.sampleSeconds))] : [];
+        const raster = steps.length ? steps.map(step => chartNumber(step)).join(' / ') : chartNumber(data.bucketSeconds);
+        return translate("{0}\n{1} – {2}\nDauer: {3} s\nAktuell · {4} · Raster {5} s", [localizeText(i.label), localizeText(chartTime(i.start)), localizeText(chartTime(i.end)), localizeText(chartNumber((i.end - i.start) / 1000)), localizeText(series.source === 'simulator' ? translate("Simulation") : 'MQTT'), raster]);
       }
     },
     series: [bars]
