@@ -14,6 +14,7 @@ import { Button } from './components/ui/button';
 import { AccessGate, AccountMenu } from './Access';
 import { sessionFetch } from './Access';
 import { SettingsPanel } from './Settings';
+import { DiagnosticsPanel } from './Diagnostics';
 import type { HeatPumpModel } from './HeatPumpModel';
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -120,8 +121,9 @@ const qualities: Record<Quality, string> = {
   invalid: 'Ungültig'
 };
 const modes = ['Heizen', 'Kühlen', 'Auto (Heizen)', 'Warmwasser', 'Heizen + Warmwasser', 'Kühlen + Warmwasser', 'Auto (Heizen) + Warmwasser', 'Auto (Kühlen)', 'Auto (Kühlen) + Warmwasser'];
-const tabs = ['Anlagenmodell', 'Übersicht', 'Verlauf', 'Steuerung', 'Heizkurve', 'Dallas-1-Wire', 'Ereignisse', 'Einstellungen', 'Über…'];
-const tabIcons: IconName[] = ['pump', 'home', 'chart', 'sliders', 'chart', 'chart', 'bell', 'settings', 'info'];
+const tabs = ['Anlagenmodell', 'Übersicht', 'Verlauf', 'Diagnose', 'Steuerung', 'Heizkurve', 'Dallas-1-Wire', 'Ereignisse', 'Einstellungen', 'Über…'];
+const tabIcons: IconName[] = ['pump', 'home', 'chart', 'chart', 'sliders', 'chart', 'chart', 'bell', 'settings', 'info'];
+const diagnosticsVisibilityKey = 'heishamon-cockpit.diagnostics.v1';
 const temperatureKeys = ['flowTemperature', 'returnTemperature', 'temperatureSpread', 'outsideTemperature', 'indoorTemperature', 'dhwTemperature'];
 const optionalPlantKeys = ['outsidePipeTemperature', 'evaporatorOutletTemperature', 'dischargeTemperature'];
 const hiddenByDefault = optionalPlantKeys;
@@ -231,6 +233,13 @@ function App() {
   const [editingOrder, setEditingOrder] = useState(false);
   const [chartKey, setChartKey] = useState<string | null>(null);
   const [tab, setTab] = useState('Anlagenmodell');
+  const [diagnosticsVisible, setDiagnosticsVisible] = useState(() => {
+    try { return localStorage.getItem(diagnosticsVisibilityKey) === 'on'; } catch { return false; }
+  });
+  function showDiagnostics(visible: boolean) {
+    try { localStorage.setItem(diagnosticsVisibilityKey, visible ? 'on' : 'off'); } catch { /* browser storage unavailable */ }
+    setDiagnosticsVisible(visible);
+  }
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [system, setSystem] = useState<System | null>(null);
   const [canSwitchRelays, setCanSwitchRelays] = useState(false);
@@ -428,7 +437,7 @@ function App() {
       <div className="header-connection"><span><i className={deviceOnline ? 'dot online' : 'dot'} />{deviceOnline ? localizeText('HeishaMon online') : localizeText('HeishaMon: ') + (live && snapshot?.deviceAvailability === 'offline' ? localizeText('Offline') : localizeText('unbekannt'))}</span><small>{system?.source === 'simulator' ? localizeText('Verbindungsstatus simuliert') : localizeText('Verfügbarkeit laut LWT')}</small></div>
       <div className="header-age">{snapshot ? localizeText('Stand ') + localizeText(formatTime(snapshot.generatedAtUtc)) + localizeText(' · Berlin') : localizeText('Warte auf Daten')}<small>{liveControl ? localizeText('Anlagensteuerung') : curveControl ? localizeText('Heizkurvensteuerung') : liveTest ? localizeText('Begrenzter Live-Test · reale Anlage') : simulatorControl ? localizeText('Simulatorsteuerung verfügbar') : localizeText('Nur lesen')}</small></div>
     </header>
-    <aside className="navigation" ref={navigationRef}><Brand plantName={system?.plantName} /><nav aria-label={t("Hauptnavigation")}>{localizeText(tabs.map((name, i) => name === 'Dallas-1-Wire' && !hasDallasValues ? null : <Button key={name} onClick={() => {
+    <aside className="navigation" ref={navigationRef}><Brand plantName={system?.plantName} /><nav aria-label={t("Hauptnavigation")}>{localizeText(tabs.map((name, i) => (name === 'Dallas-1-Wire' && !hasDallasValues || name === 'Diagnose' && !diagnosticsVisible) ? null : <Button key={name} onClick={() => {
           setTab(name);
           setEditingOrder(false);
         }} aria-current={tab === name ? 'page' : undefined}><Icon name={tabIcons[i]} />{localizeText(name)}</Button>))}<AccountMenu /></nav><p className="sidebar-note"><Icon name="lock" /> {liveControl ? localizeText('Anlagensteuerung') : curveControl ? localizeText('Heizkurvensteuerung') : liveTest ? localizeText('Begrenzter Live-Test') : simulatorControl ? localizeText('Simulatorbetrieb') : localizeText('Lesender Betrieb')}</p></aside>
@@ -461,6 +470,7 @@ function App() {
         {localizeText(connections)}
       </>}
       {tab === 'Verlauf' && <HistoryPanel />}
+      {tab === 'Diagnose' && diagnosticsVisible && <DiagnosticsPanel />}
       {tab === 'Steuerung' && <div className="control-page">
         <SortableMetrics group="control" label={t("Steuerungsstatus")} className="control-status-grid" editing={editingOrder} keys={controlOrder} labels={controlLabels} save={layout.save} render={(key, attrs, controls) => <section key={key} {...attrs} className={'panel ' + (attrs.className ?? '')} aria-label={key === 'indoor' ? localizeText('Innen – nur lesen') : localizeText(controlLabels[key])}>{localizeText(controls)}{localizeText(controlContents[key])}</section>} />
         {simulatorControl || liveTest || liveControl ? <SimulatorControlPanel liveTest={!!liveTest} liveControl={liveControl} extendedEnabled={system?.capabilities?.includes("extendedCommands") ?? false} sterilizationEnabled={system?.capabilities?.includes("sterilizationCommands") ?? false} /> : <Unavailable>{t("Dieses Release liest ausschließlich Messwerte. Heizungssteuerung benötigt eine separate Freigabe.")}</Unavailable>}
@@ -470,7 +480,7 @@ function App() {
       {tab === 'Einstellungen' && <SettingsPanel model={snapshot?.heatPumpModel} enabled={system?.settingsEnabled ?? false} onSaved={name => setSystem(old => old ? {
         ...old,
         plantName: name
-      } : old)} openHistory={() => setTab('Verlauf')} />}
+      } : old)} openHistory={() => setTab('Verlauf')} diagnosticsVisible={diagnosticsVisible} showDiagnostics={showDiagnostics} />}
       <footer className="footnote">{t("Online meldet die Erreichbarkeit von HeishaMon, nicht die Frische aller Wärmepumpenwerte. Datenalter ist das Empfangsalter; die Messzeit ist unbekannt.")}</footer>
     </main>
   </div>;

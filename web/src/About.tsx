@@ -1,6 +1,7 @@
 import { useLanguage } from './i18n/Language';
 import { getLocale, t } from './i18n/core';
 import releaseNotes from 'virtual:release-notes';
+import { WaermewachtCredits } from './Diagnostics';
 import './about.css';
 
 export function AboutPanel({ version }: { version?: string }) {
@@ -22,5 +23,6 @@ export function AboutPanel({ version }: { version?: string }) {
       <h3>{releaseNotes.version} · {notes.title}</h3><p><time dateTime={releaseNotes.date}>{date}</time></p>
       <ul>{notes.items.map((item, index) => <li key={index}>{item}</li>)}</ul>
     </article>
+    <WaermewachtCredits />
   </section>;
 }

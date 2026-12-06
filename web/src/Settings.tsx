@@ -59,12 +59,16 @@ export function SettingsPanel({
   model,
   enabled,
   onSaved,
-  openHistory
+  openHistory,
+  diagnosticsVisible,
+  showDiagnostics
 }: {
   model?: HeatPumpModel;
   enabled: boolean;
   onSaved: (name: string) => void;
   openHistory: () => void;
+  diagnosticsVisible: boolean;
+  showDiagnostics: (visible: boolean) => void;
 }) {
   const language = useLanguage();
   const [section, setSection] = useState('general');
@@ -179,6 +183,7 @@ export function SettingsPanel({
     { id: 'control', label: 'Steuerung & Relais', icon: 'valve' },
     { id: 'power', label: 'Leistungsdaten', icon: 'flow' },
     { id: 'temperature', label: 'Temperaturdaten', icon: 'thermometer' },
+    { id: 'diagnostics', label: 'Diagnose', icon: 'chart' },
     ...(session?.role === 'admin' ? [{ id: 'mcp', label: 'MCP', icon: 'lock' as IconName }] : []),
     ...(session?.role === 'admin' || enabled && !session?.loginRequired ? [{ id: 'users', label: 'Benutzer & Zugriff', icon: 'lock' as IconName }] : [])
   ];
@@ -232,6 +237,14 @@ export function SettingsPanel({
         {session?.role === 'admin' && <section id="settings-mcp" role="tabpanel" aria-labelledby="settings-tab-mcp" hidden={activeSection !== 'mcp'}><McpSettings csrfToken={session.csrfToken} /></section>}
         <section id="settings-temperature" role="tabpanel" aria-labelledby="settings-tab-temperature" hidden={activeSection !== 'temperature'}>
           <TemperatureSettings enabled={!!operator} csrfToken={session?.csrfToken ?? ''} />
+        </section>
+        <section id="settings-diagnostics" role="tabpanel" aria-labelledby="settings-tab-diagnostics" hidden={activeSection !== 'diagnostics'}>
+          <section className="panel settings-panel">
+            <SettingsHeader title={t('Diagnose')} />
+            <div className="settings-panel-body"><SettingsToggle label={t('Diagnose-Reiter anzeigen')}
+              description={t('Gilt nur für diesen Browser. Die Diagnose liest aufgezeichnete Messwerte.')}
+              checked={diagnosticsVisible} onChange={event => showDiagnostics(event.target.checked)} /></div>
+          </section>
         </section>
         <section id="settings-power" role="tabpanel" aria-labelledby="settings-tab-power" hidden={activeSection !== 'power'}>
           {draft && config && <form className="panel settings-panel" onSubmit={e => { e.preventDefault(); void act(() => save('power')); }}>

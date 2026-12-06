@@ -10,6 +10,9 @@ public static class HistoryEndpoints
     public static void MapHistory(this WebApplication app)
     {
         app.MapGet("/api/v1/storage", (HistoryWorker recorder) => recorder.Status);
+        app.MapGet("/api/v1/diagnostics/cycles", async (HttpContext context, IHistoryStore store, HistoryWorker recorder) =>
+            await Handle(context, recorder, async () => Results.Ok(await store.CyclesAsync(
+                Date(context, "from"), Date(context, "to"), context.RequestAborted))));
         app.MapGet("/api/v1/history/cop", async (HttpContext context, IHistoryStore store, HistoryWorker recorder, IConfiguration configuration) =>
             await Handle(context, recorder, async () => {
                 var window = context.Request.Query["windowMinutes"].ToString();
@@ -48,20 +51,20 @@ public static class HistoryEndpoints
     private static HistoryQuery Parse(HttpContext context, IHistoryStore store)
     {
         var input = context.Request.Query;
-        DateTimeOffset Date(string name)
-        {
-            var text = input[name].ToString();
-            if (!text.Contains('T') || !(text.EndsWith('Z') || System.Text.RegularExpressions.Regex.IsMatch(text, @"[+-]\d{2}:\d{2}$"))
-                || !DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
-                throw new HistoryRequestException("invalid_time", "Zeitpunkte müssen ISO-8601 mit Zeitzone enthalten.");
-            return time;
-        }
         var bucketText = input["bucketSeconds"].ToString();
-        var from = Date("from"); var to = Date("to");
+        var from = Date(context, "from"); var to = Date(context, "to");
         var grid = new SamplingTimeline(store.SamplingPeriods).GridSeconds(from, to);
         int bucket = string.IsNullOrEmpty(bucketText) ? grid : int.TryParse(bucketText, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed
             : throw new HistoryRequestException("invalid_bucket", "Ungültiges Zeitraster.");
         return new(input["keys"].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries), from, to, bucket);
+    }
+    private static DateTimeOffset Date(HttpContext context, string name)
+    {
+        var text = context.Request.Query[name].ToString();
+        if (!text.Contains('T') || !(text.EndsWith('Z') || System.Text.RegularExpressions.Regex.IsMatch(text, @"[+-]\d{2}:\d{2}$"))
+            || !DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+            throw new HistoryRequestException("invalid_time", "Zeitpunkte müssen ISO-8601 mit Zeitzone enthalten.");
+        return time;
     }
     private static async Task<IResult> Handle(HttpContext context, HistoryWorker recorder, Func<Task<IResult>> action)
     {

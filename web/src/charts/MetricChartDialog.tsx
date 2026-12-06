@@ -121,12 +121,14 @@ export default function MetricChartDialog({
   companion,
   label,
   fromPlantModel,
+  initialRange,
   onClose
 }: {
   metricKey: string;
   companion?: { key: string; label: string; actualLabel: string };
   label: string;
   fromPlantModel: boolean;
+  initialRange?: { from: number; to: number };
   onClose: () => void;
 }) {
   const language = useLanguage();
@@ -156,6 +158,7 @@ export default function MetricChartDialog({
   const [csvMaxRows, setCsvMaxRows] = useState(100000);
   const [samplingPeriods, setSamplingPeriods] = useState<SamplingPeriod[]>([]);
   const [range, setRange] = useState(() => {
+    if (initialRange) return initialRange;
     const to = Date.now();
     return {
       from: to - 6 * 3600000,
@@ -196,7 +199,7 @@ export default function MetricChartDialog({
         const storage = await get('/api/v1/storage');
         const grid = samplingGrid(range, storage.sampleSeconds, storage.samplingPeriods);
         const bucket = Math.max(grid, Math.ceil((range.to - range.from) / 1000 / 800 / grid) * grid);
-        const intervals = ['quietModePriority', 'heatingRegulation', 'heatpumpState', 'internalHeaterState', 'threeWayValveState', 'relayOne', 'relayTwo'].includes(metricKey);
+        const intervals = ['quietModePriority', 'heatingRegulation', 'heatpumpState', 'internalHeaterState', 'defrostState', 'threeWayValveState', 'relayOne', 'relayTwo'].includes(metricKey);
         const result = await get('/api/v1/history' + (intervals ? '/intervals' : '') + '?' + new URLSearchParams({
           keys: requestedKeys,
           from: new Date(range.from).toISOString(),
@@ -255,13 +258,13 @@ export default function MetricChartDialog({
   return <dialog ref={dialog} className="metric-dialog" aria-labelledby="metric-dialog-title" onCancel={onClose}>
     <header><div><p className="field-note">{t(fromPlantModel ? 'Anlagenmodell · Messwertdetails' : isDallas ? 'Dallas-1-Wire · Messwertdetails' : 'Übersicht · Messwertdetails')}</p><h2 id="metric-dialog-title">{displayLabel}{t(" – Diagramm")}</h2></div><Button autoFocus onClick={onClose} aria-label={t("Diagramm schließen")}>{t("Schließen ✕")}</Button></header>
     {isModel ? <p>{t('Für die Modellkennung gibt es keinen Messwertverlauf.')}</p> : isError ? <><p>{t("Fehlercodes sind Textwerte und werden als gespeicherte Ereignisse angezeigt, nicht als erfundene Zahlenkurve.")}</p><EventsPanel initialKind="error" /></> : <>
-      <div className="toolbar range-toolbar"><label>{t("Zeitraum")}<select defaultValue="6" onChange={e => {
+      <div className="toolbar range-toolbar"><label>{t("Zeitraum")}<select defaultValue={initialRange ? 'custom' : '6'} onChange={e => {
             const end = Date.now();
             choose({
               from: end - Number(e.target.value) * 3600000,
               to: end
             });
-          }}><option value="1">{t("Letzte Stunde")}</option><option value="6">{t("Letzte 6 Stunden")}</option><option value="24">{t("Letzte 24 Stunden")}</option><option value="168">{t("Letzte 7 Tage")}</option><option value="720">{t("Letzte 30 Tage")}</option></select></label>
+          }}>{initialRange && <option value="custom" disabled>{t("Zeitraum")}</option>}<option value="1">{t("Letzte Stunde")}</option><option value="6">{t("Letzte 6 Stunden")}</option><option value="24">{t("Letzte 24 Stunden")}</option><option value="168">{t("Letzte 7 Tage")}</option><option value="720">{t("Letzte 30 Tage")}</option></select></label>
         <label>{t("Von (UTC)")}<input type="datetime-local" value={from} onChange={e => setFrom(e.target.value)} /></label><label>{t("Bis (UTC)")}<input type="datetime-local" value={to} onChange={e => setTo(e.target.value)} /></label>
         <Button onClick={() => {
           const next = boundedRange(Date.parse(from + 'Z'), Date.parse(to + 'Z'));

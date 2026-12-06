@@ -245,6 +245,19 @@ COP is thermal power divided by electrical power, using HeishaMon Extra readings
 
 These readings describe the HeishaMon measurement boundary and do not establish a certified whole-installation energy measurement or an annual performance factor. An empty history database needs time to accumulate usable intervals.
 
+## Diagnostics — cycling and defrost
+
+In the development version, enable **Settings → Diagnostics → Show Diagnostics
+tab**. This changes only the current browser. The tab reads recorded
+measurements, reports observed compressor starts and defrost events separately,
+and shows their supporting history. Defrost runtime is included in total
+compressor runtime, not added to it. Missing data does not count as a start.
+The existing COP and controls are unchanged.
+
+Thanks to **@n42net and all Wärmewacht contributors** for inspiring this feature.
+[Original Wärmewacht project](https://github.com/waermewacht/integration) ·
+[Interactive demo](https://waermewacht.github.io/integration/?lang=de)
+
 ## History sampling and CSV export
 
 From **1.2.3**, history recording intervals can be changed while keeping the same

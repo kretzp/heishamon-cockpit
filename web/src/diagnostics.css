@@ -1,0 +1,22 @@
+.diagnostics { display: grid; gap: 1rem; min-width: 0; }
+.diagnostics-panel { padding: clamp(.85rem, 3vw, 1.4rem); min-width: 0; }
+.diagnostics-range { display: grid; gap: .6rem; }
+.diagnostics-links { display: flex; align-items: end; flex-wrap: wrap; gap: .6rem 1rem; }
+.diagnostics-links label { display: grid; gap: .25rem; max-width: 100%; }
+.diagnostics-links input { max-width: 100%; }
+.diagnostics-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
+.diagnostics-metrics > div { border: 1px solid currentColor; border-radius: .65rem; padding: .75rem; }
+.diagnostics-metrics dd { margin: .35rem 0 0; }
+.diagnostics-metrics dd:first-of-type { font-size: 1.35rem; font-weight: 650; }
+.diagnostics-timeline { display: flex; block-size: 1.1rem; border: 1px solid currentColor; border-radius: .35rem; overflow: hidden; }
+.diagnostics-timeline span { flex-shrink: 0; background: var(--cycle-color, #778494); }
+.diagnostics-events { padding: 0; list-style: none; display: grid; gap: .5rem; }
+.diagnostics-events li { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem 1rem; }
+.diagnostics-phase { font-weight: 650; border-inline-start: .25rem solid var(--cycle-color, #778494); padding-inline-start: .45rem; }
+.diagnostics [data-phase=heating] { --cycle-color: #c76d20; }
+.diagnostics [data-phase=hotWater] { --cycle-color: #21855b; }
+.diagnostics [data-phase=defrost] { --cycle-color: #4386cb; }
+.diagnostics [data-phase=off] { --cycle-color: #a4a8ae; }
+.diagnostics-timeline [data-phase=gap], .diagnostics-timeline [data-phase=unknown] {
+  background: repeating-linear-gradient(45deg, transparent 0 3px, #778494 3px 5px);
+}
