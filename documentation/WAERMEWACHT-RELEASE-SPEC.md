@@ -1,9 +1,31 @@
 # Cockpit 2.0 — Heat pump diagnostics inspired by Wärmewacht
 
-Status: Proposal with an initial Cycling & defrost implementation.
+Status: Implemented diagnostic slice with a separate future product proposal.
 Baseline: Cockpit 1.2.3. Upstream reference:
 [Wärmewacht v0.23.3](https://github.com/waermewacht/integration/releases/tag/v0.23.3)
 at commit `8f8b38b58ed1c275b9f01aac61f1be0d6cd35b8c`.
+
+## Implemented scope (2026-12-06)
+
+The development build now provides **Takte & Abtauung** and
+**Effizienzanalyse**. The authoritative description of their current behavior,
+quality labels, thresholds and accounting boundary is
+[Diagnostics](DIAGNOSTICS.md). Cycling method `compressor-short-runs` version `4`
+and energy method `waermewacht-energy-v3` use recorded valid, non-retained data.
+They do not reapply the instantaneous-COP age, skew or minimum-power filters.
+
+Implemented: real and defrost-related starts, cooling, completed-run statistics,
+short/critical assessment with defrost-start exclusion, shared short-section mode
+inference, long-outage runtime exclusion, measured/derived/excluded durations,
+separate heating/DHW and combined performance factors, source provenance,
+hh:mm:ss durations, mobile runtime layout, and HeishaMon/Wärmewacht credits.
+The two read-only endpoints retain the existing authentication and history error
+handling. No measurement schema, device settings or control permissions change.
+
+The following sections retain the broader product proposal and future release
+acceptance plan. The DHW charging diary, broader Anlagencheck, weather-normalized
+comparisons and release/package qualification are not completed by this slice.
+No version bump or public release is implied by this consolidation.
 
 ## Product decision
 
@@ -35,7 +57,7 @@ enable other mappings only when their semantics are known. Compare with
 upstream's pure `runs.py`, `energy.py` and selected diagnostic rules, not with
 Home Assistant internals or its cards.
 
-## Navigation
+## Proposed navigation beyond the implemented scope
 
 Add **Diagnose** as one optional main tab, immediately after **Verlauf**. Use
 **Wärmewacht** as a visible source credit in the module heading, not as the name
@@ -63,19 +85,20 @@ chart patterns and language/theme support. Keep the date range in links and use
 separate labels and icons for normal, anomalous and not assessable. A normal
 finding is only possible if the rule has sufficient data.
 
-## Measurement and rules contract
+## Measurement and rules contract for subsequent slices
 
 | Area | Source and calculation | Explicit limits |
 | --- | --- | --- |
-| Operating phase | Use fresh compressor frequency plus operating mode and three-way valve. Use recorded defrost flag and sterilization flag where present. | Disagreeing signals or lost coverage mean unknown. A mode change while the compressor runs is one run. Never infer a start from a retained message, first on-state after startup, or unobserved gap. Bound duration with observed edges and mark uncertain portions. |
-| Thermal/electrical energy | Integrate matching, fresh HeishaMon Extra power pairs over actual covered seconds, split at day/window and source boundaries. Show electricity and heat in kWh. Compute AZ as sum of heat divided by sum of electricity over the same valid intervals. | Never average point or daily COP values to obtain a period AZ. No bridging gaps or sample-period transitions by assumption, no division by zero, no zero-filling unknowns, no retroactive mode allocation for unsegmented imports. The current Cockpit COP tile, COP chart and energy APIs stay unchanged. |
+| Operating phase | Use recorded valid compressor frequency plus operating mode and three-way valve. Use recorded defrost flag and sterilization flag where present. | Disagreeing signals or lost coverage mean unknown. A mode change while the compressor runs is one run. Never infer a start from a retained message, first on-state after startup, or unobserved gap. Bound duration with observed edges and mark uncertain portions. |
+| Thermal/electrical energy | Integrate matching, recorded-valid HeishaMon Extra power pairs over actual covered seconds, split at day/window and source boundaries. Show electricity and heat in kWh. Compute AZ as sum of heat divided by sum of electricity over the same valid intervals. | Never average point or daily COP values to obtain a period AZ. No bridging gaps or sample-period transitions by assumption, no division by zero, no zero-filling unknowns, no retroactive mode allocation for unsegmented imports. The current Cockpit COP tile, COP chart and energy APIs stay unchanged. |
 | Alternative electrical power | Use the configured, historically recorded heat-pump and heater sources with versioned provenance. For example, Shelly channel C for heat pump and A for heater in the reference setup. | Verify physical channels and whether heater electricity is already in the heat-pump meter. Heater state is not measured heater energy. If sources are missing or the thermal boundary excludes heater heat, display heater usage separately and do not claim a system-level AZ. No silent fallback or double counting across sources. |
 | Standby, cooling, defrost | Keep standby and cooling separate from the per-mode heating/DHW ratios. Display defrost occurrence and duration independently from net thermal loss. | Do not pretend a positive-only power stream represents net defrost heat. A view calculated from valid heating/DHW intervals is a scoped AZ and not automatically an annual/system AZ. Mixed or incompatible historical sources appear in separate segments. |
 | Hot water | Detect actual charging intervals through mode and valve state. Attribute heater and sterilization evidence only when observed. | Entering the observation window mid-charge gives an incomplete event. Missing sterilization data is neither “no sterilization” nor grounds for a heater alert in an ambiguous charge. |
 | Outdoor comparison | Rank heating records by outdoor temperature, with source, sample count, heat and coverage per bin. | Do not equate different weather, flow targets, accounting boundaries or heating seasons. A lower raw AZ is not itself a health finding. Prior-season normalized alerts require a separately validated baseline and may follow 2.0. |
 
-Use the Cockpit sampling schedule (5–300 seconds) and existing source freshness
-rules. Coverage means covered valid duration / expected duration for the
+Use the Cockpit sampling schedule (5–300 seconds) and recorded quality. Live
+freshness rules remain specific to live COP; see the implemented contract in
+[Diagnostics](DIAGNOSTICS.md). Coverage means covered valid duration / expected duration for the
 specific metric, not merely successful MQTT receipts. Store times in UTC and
 slice days using the installation's displayed time zone, including 23- and
 25-hour days. For each check expose a stable rule ID, status, evidence period,
@@ -89,8 +112,8 @@ only. There are no device commands, automatic recommendations applied to the
 device, MQTT publications from this module, cloud, or external notifications.
 Defrost counts are descriptive, not a generic fault threshold. Use only fully
 observed runs for short-run counts and fully observed pauses for minimum pause
-statistics. An example first finding is “Kurze Heiztakte: 6 von 14 vollständig
-beobachteten Heizläufen lagen unter der eingestellten Mindestlaufzeit.”
+statistics. The implemented finding covers assessable compressor runs of all
+operating modes, with defrost-related starts excluded; it is not heating-only.
 Threshold and time window appear beside the result. A sample with missing
 compressor data shows the gap, not “Keine Auffälligkeit”.
 
@@ -221,3 +244,22 @@ Use Cockpit visuals by default. Don't reuse upstream logos or suggest
 endorsement. Offer maintainers the opportunity to review terminology or shared
 test cases before public release, and contribute reusable findings or fixtures
 upstream if appropriate, with separate approval for external contact.
+
+## Current diagnostic contract and deliberate upstream differences
+
+See [Diagnostics](DIAGNOSTICS.md) for the consolidated current rules. It replaces
+older intermediate descriptions of heating-only short-run filtering, strict
+historical COP gates, unassigned different-mode transitions and retained runtime
+through long outages.
+
+Compared with pinned Wärmewacht v0.23.3, the Cockpit additionally persists the
+start classification in its replayed run model and excludes defrost-related
+starts from short/critical and rolling-hour assessment. Shared short-mode
+inference uses unique heat-channel evidence before the following-mode fallback;
+long unknown blocks are excluded from runtime totals. These are explicit Cockpit
+rules, not claims that the pinned upstream already implemented them.
+
+Regression coverage includes active defrost with missing compressor values at
+300/330-second boundaries, and a narrow selection deep inside a DHW-origin
+defrost whose prior tank-valve evidence has no operating-mode value. A known
+Tank valve identifies DHW without requiring that optional mode value.

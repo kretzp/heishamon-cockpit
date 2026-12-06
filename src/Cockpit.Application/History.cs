@@ -72,7 +72,8 @@ public interface IHistoryStore
     Task<TemperaturePairResult> PairsAsync(HistoryQuery query, int maxPairSeconds, CancellationToken token);
     Task<StateIntervalResult> IntervalsAsync(HistoryQuery query, CancellationToken token);
     Task<CopResult> CopAsync(HistoryQuery query, int windowMinutes, CopPolicy policy, CancellationToken token);
-    Task<CycleResult> CyclesAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken token);
+    Task<PeriodEfficiencyResult> DiagnosticEfficiencyAsync(DateTimeOffset from, DateTimeOffset to, PeriodEfficiencyPolicy policy, CancellationToken token);
+    Task<CycleResult> CyclesAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken token, int minimumRunMinutes = 10);
     Task<EnergyResult> EnergyAsync(int year, int maxPairSeconds, DateTimeOffset now, CancellationToken token);
     Task<EventPage> EventsAsync(long? cursor, string? kind, CancellationToken token);
     Task<string> ExportAsync(HistoryQuery query, CancellationToken token);

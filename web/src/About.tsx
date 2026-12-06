@@ -1,7 +1,7 @@
 import { useLanguage } from './i18n/Language';
 import { getLocale, t } from './i18n/core';
 import releaseNotes from 'virtual:release-notes';
-import { WaermewachtCredits } from './Diagnostics';
+import { WaermewachtCredits } from './WaermewachtCredits';
 import './about.css';
 
 export function AboutPanel({ version }: { version?: string }) {
@@ -23,6 +23,14 @@ export function AboutPanel({ version }: { version?: string }) {
       <h3>{releaseNotes.version} · {notes.title}</h3><p><time dateTime={releaseNotes.date}>{date}</time></p>
       <ul>{notes.items.map((item, index) => <li key={index}>{item}</li>)}</ul>
     </article>
+    <section className="panel diagnostics-panel">
+      <h3>{t('Danksagung an HeishaMon')}</h3>
+      <p>{t('Danke an alle Entwicklerinnen, Entwickler und Mitwirkenden von HeishaMon. Eure Arbeit ermöglicht die Anbindung der Wärmepumpe und bildet die Grundlage dieses Cockpits.')}</p>
+      <div className="diagnostics-links">
+        <a href="https://github.com/heishamon/HeishaMon" target="_blank" rel="noopener noreferrer">{t('HeishaMon auf GitHub')}</a>
+        <a href="https://github.com/heishamon/HeishaMon/blob/main/README_DE.md" target="_blank" rel="noopener noreferrer">{t('HeishaMon-Dokumentation')}</a>
+      </div>
+    </section>
     <WaermewachtCredits />
   </section>;
 }

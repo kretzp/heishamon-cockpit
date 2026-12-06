@@ -122,7 +122,7 @@ const qualities: Record<Quality, string> = {
 };
 const modes = ['Heizen', 'Kühlen', 'Auto (Heizen)', 'Warmwasser', 'Heizen + Warmwasser', 'Kühlen + Warmwasser', 'Auto (Heizen) + Warmwasser', 'Auto (Kühlen)', 'Auto (Kühlen) + Warmwasser'];
 const tabs = ['Anlagenmodell', 'Übersicht', 'Verlauf', 'Diagnose', 'Steuerung', 'Heizkurve', 'Dallas-1-Wire', 'Ereignisse', 'Einstellungen', 'Über…'];
-const tabIcons: IconName[] = ['pump', 'home', 'chart', 'chart', 'sliders', 'chart', 'chart', 'bell', 'settings', 'info'];
+const tabIcons: IconName[] = ['pump', 'home', 'chart', 'diagnostics', 'sliders', 'heatingCurve', 'thermometer', 'bell', 'settings', 'info'];
 const diagnosticsVisibilityKey = 'heishamon-cockpit.diagnostics.v1';
 const temperatureKeys = ['flowTemperature', 'returnTemperature', 'temperatureSpread', 'outsideTemperature', 'indoorTemperature', 'dhwTemperature'];
 const optionalPlantKeys = ['outsidePipeTemperature', 'evaporatorOutletTemperature', 'dischargeTemperature'];

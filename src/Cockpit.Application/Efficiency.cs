@@ -2,6 +2,15 @@ using Cockpit.Domain;
 
 namespace Cockpit.Application;
 
+public sealed record PeriodEfficiencyPolicy(double MinimumElectricalKwh = 0.5)
+{
+    public void Validate()
+    {
+        if (!double.IsFinite(MinimumElectricalKwh) || MinimumElectricalKwh is < 0 or > 1000)
+            throw new HistoryRequestException("invalid_analysis_policy", "Ungültige Mindestenergie für die Arbeitszahl.");
+    }
+}
+
 public sealed record CopPolicy(double MinimumElectricalWatts = 200, int MaxPairSeconds = 60)
 {
     public const int MaxAgeSeconds = 120;

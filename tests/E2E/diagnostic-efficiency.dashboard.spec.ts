@@ -1,0 +1,75 @@
+import { test, expect } from './coverage-fixture';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('heishamon-cockpit.diagnostics.v1', 'on'));
+});
+
+test('diagnostic efficiency uses the real read-only simulator API and validates the period', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  const response = page.waitForResponse(r => r.url().includes('/api/v1/diagnostics/efficiency?'));
+  await page.getByRole('button', { name: 'Effizienzanalyse', exact: true }).click();
+  const result = await response;
+  expect(result.ok()).toBeTruthy();
+  const data = await result.json();
+  expect(data.modes.map((mode: { mode: string }) => mode.mode)).toEqual(['heat', 'dhw']);
+  await expect(page.getByRole('region', { name: 'Heizen', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Warmwasser', exact: true })).toBeVisible();
+  await expect(page.getByText(/Wie Wärmewacht: AZ je Betriebsart/)).toBeVisible();
+  const bad = await page.request.get('/api/v1/diagnostics/efficiency?from=2026-01-01T00:00:00Z&to=2026-02-02T00:00:00Z');
+  expect(bad.status()).toBe(400);
+  expect((await bad.json()).errorCode).toBe('invalid_efficiency_range');
+  const request = page.waitForResponse(r => r.url().includes('/api/v1/diagnostics/efficiency?'));
+  await page.getByRole('button', { name: 'Letzte 30 Tage', exact: true }).click();
+  expect((await request).ok()).toBeTruthy();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});
+
+for (const state of ['available', 'mixedSources', 'noData'] as const) {
+  test(`efficiency explains separate energy sums and ${state} evidence`, async ({ page }) => {
+    await page.route('**/api/v1/diagnostics/efficiency?*', route => {
+      const url = new URL(route.request().url());
+      const from = Date.parse(url.searchParams.get('from')!) / 1000;
+      const to = Date.parse(url.searchParams.get('to')!) / 1000;
+      const heat = { mode: 'heat', electricalKwh: 7, thermalKwh: 15, performanceFactor: 15 / 7,
+        runningElectricalKwh: 6, standbyElectricalKwh: 0.2, auxiliaryElectricalKwh: 1, defrostElectricalKwh: 0.1, unmeasuredAuxiliarySeconds: 0, multipleSources: false, validSeconds: 3600, observedSeconds: 3600, status: 'available' };
+      const dhw = { mode: 'dhw', electricalKwh: 1, thermalKwh: 3, performanceFactor: 3,
+        runningElectricalKwh: 1, standbyElectricalKwh: 0, auxiliaryElectricalKwh: 0, defrostElectricalKwh: 0, unmeasuredAuxiliarySeconds: 0, multipleSources: false, validSeconds: 1200, observedSeconds: 1200, status: 'available' };
+      const modes = [heat, dhw].map(mode => state !== 'noData' ? { ...mode, multipleSources: state === 'mixedSources' } : { ...mode, status: state,
+        electricalKwh: null, thermalKwh: null, performanceFactor: null, runningElectricalKwh: null, standbyElectricalKwh: null, auxiliaryElectricalKwh: null, defrostElectricalKwh: null, validSeconds: 0 });
+      return route.fulfill({ json: {
+        from, to, expectedSeconds: to - from, validSeconds: state === 'noData' ? 0 : 4800,
+        methodVersion: 'waermewacht-energy-v2', minimumElectricalKwh: 0.5, modes, combined: state === 'noData' ? { ...modes[0], mode: 'combined' } : { ...heat, mode: 'combined', electricalKwh: 8.2, thermalKwh: 18, performanceFactor: 18 / 8.2 },
+        sources: state === 'noData' ? [] : [
+          { electricalSource: 'heishamon-extra', generation: 'legacy', from, to: from + 4800, modes: [heat, dhw] },
+          ...(state === 'mixedSources' ? [{ electricalSource: 'alternative-mqtt', generation: '2', from: from + 4800, to, modes: [heat, dhw] }] : []),
+        ],
+        exclusions: [{ reason: state === 'mixedSources' ? 'sourceChange' : 'dataGap', seconds: to - from - (state === 'noData' ? 0 : 4800) }],
+      } });
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+    await page.getByRole('button', { name: 'Effizienzanalyse', exact: true }).click();
+    const heat = page.getByRole('region', { name: 'Heizen', exact: true });
+    const dhw = page.getByRole('region', { name: 'Warmwasser', exact: true });
+    if (state !== 'noData') {
+      await expect(heat.locator('.diagnostics-az')).toHaveText('2,14');
+      await expect(dhw.locator('.diagnostics-az')).toHaveText('3');
+      await expect(heat.getByText('15 kWh', { exact: true })).toBeVisible();
+      await expect(heat.getByText('7 kWh', { exact: true })).toBeVisible();
+    } else {
+      await expect(heat.locator('.diagnostics-az')).toHaveText('—');
+      await expect(dhw.locator('.diagnostics-az')).toHaveText('—');
+      await expect(heat.getByText(state === 'noData' ? 'Nicht beurteilbar' : 'Getrennte Quellen: siehe Einzelwerte', { exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole('region', { name: 'Gesamtbilanz mit Bereitschaft' }).locator('.diagnostics-az')).toHaveText(state === 'noData' ? '—' : '2,2');
+    await page.getByText('Datenbasis & Methode', { exact: true }).click();
+    await expect(page.getByText('Methode: waermewacht-energy-v2.', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Keine zusätzliche 200-W-, 120-s- oder 60-s-COP-Grenze/)).toBeVisible();
+    if (state === 'mixedSources') {
+      await page.getByText('Energie nach Stromquelle und Konfiguration', { exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Externer Wärmepumpen-Stromzähler' })).toBeVisible();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  });
+}

@@ -1,5 +1,29 @@
 # Third-party notices
 
+## Wärmewacht cycling and energy accounting
+
+The diagnostic period-energy accounting adapts the method and formulas of
+[Wärmewacht v0.23.3](https://github.com/waermewacht/integration/tree/v0.23.3),
+commit `8f8b38b58ed1c275b9f01aac61f1be0d6cd35b8c`:
+`custom_components/waermewacht/energy.py` (`mode_ratio`, `combined_ratio`,
+`ratio`), `runtime.py` (`_book`, `_running`), `runs.py` (`RunTracker.mode`),
+`profiles_heishamon.py`, `runs.py` (`RunTracker`), `cycling.py` (`cycle_stats`,
+`max_starts_per_hour`) and the 0.5-kWh minimum in `const.py`.
+The independent C# implementation is in `PeriodEfficiency.cs`,
+`HistoryDiagnosticEfficiency.cs`, `CycleAnalysis.cs`, `CompressorRunTracker.cs`
+and `HistoryCycles.cs`;
+the cycling activity classification follows `profiles_heishamon.py`.
+Comparison cases are in `CycleAnalysisTests.cs`, `CycleHistoryTests.cs`,
+`WaermewachtCyclingTests.cs`, `DefrostCyclingTests.cs`,
+`PeriodEfficiencyTests.cs` and `DiagnosticEfficiencyTests.cs`.
+Cockpit-specific phase inference, long-outage exclusion and defrost-start warning
+exclusion extend the pinned upstream method; see [diagnostics](documentation/DIAGNOSTICS.md).
+It integrates recorded power samples rather than Home Assistant counters,
+keeps gaps explicit and never invents missing auxiliary or defrost heat.
+Copyright (c) 2026 Wärmewacht contributors. The full MIT notice is preserved in
+[`third-party/Waermewacht-LICENSE.txt`](third-party/Waermewacht-LICENSE.txt)
+and included by the existing package and Docker notice collection.
+
 HeishaMon Cockpit includes third-party software. Those components retain their respective copyrights, license terms and notices; the project's MPL-2.0 notice does not replace them.
 
 Optional Windows service installation downloads [WinSW v2.12.0](https://github.com/winsw/winsw/releases/tag/v2.12.0) (MIT). Its original license is supplied as `WinSW-LICENSE.txt` with the Windows package and copied into the installation. The x64 executable is downloaded only after service opt-in and verified against the SHA256 pinned in `installation/install-service.ps1`.

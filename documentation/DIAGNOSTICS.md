@@ -1,0 +1,161 @@
+# Historical diagnostics
+
+This describes the implemented development build. Enable **Settings → Diagnostics
+→ Show Diagnostics tab** to display **Diagnose** in the current browser. The
+views **Takte & Abtauung** and **Effizienzanalyse** read recorded measurements;
+they do not change heat-pump settings, recording or live COP calculations.
+
+## Starts, runs and defrost
+
+Every observed compressor off-to-on transition remains a real start. A run
+already running when first observed is not a new start. Changing between heating,
+hot water, cooling and defrost without a compressor stop remains one run.
+Defrost events are counted separately from compressor starts. Do not assume a
+fixed number of starts per defrost.
+
+A start with recorded defrost active is marked as **abtaubedingter Start** and
+remains in total starts and runtime. Its whole run is excluded from short/critical
+assessment, even when it subsequently heats. Conversely, an ordinary heating
+start remains assessable if its run enters defrost later. Missing raw defrost
+evidence holds the last true state for at most 300 seconds from the first unknown
+reading; a known false value cancels it immediately. Derived activity does not
+override this start classification.
+
+The selectable **minimum runtime** is a comparison threshold for completed
+compressor runs of every operating mode, excluding defrost-related starts. The
+default is 10 minutes; the API accepts whole minutes from 1 to 60. A run exactly
+at the threshold is not short. The selection affects this analysis only.
+
+The independent Wärmewacht-style warning examines the last 24 hours: more than
+3 assessable starts within any hour, or at least 3 critically short runs under
+6 minutes. Changing the selectable threshold does not change those warning
+limits. Defrost-related starts are excluded from both warning criteria.
+
+Only completed runs with an observed start and without a compressor observation
+gap over 300 seconds enter short/critical or completed-run duration statistics.
+Duration statistics retain certain completed defrost-started runs, whereas the
+short-run denominator excludes them. The detail list contains at most 50 recent
+ended runs, including their uncertainty and start markers; counts cover the full
+window. Open and clipped runs must not be interpreted as additional completed
+runs. Starts use the selected window; completed-run assessment uses the run's
+end, while the warning retains its separate rolling-24-hour window.
+
+## Operating modes, short unknown sections and system outages
+
+Recorded valid, non-retained values determine historical state. A positive
+defrost flag identifies defrost when the compressor observation is known. Tank
+valve means hot water; Room means cooling in operating modes 1/5/7 and heating
+otherwise. A missing operating-mode value does not erase a known Tank valve or
+replace a Room valve's default heating classification. Missing compressor data
+remains a gap even if the defrost flag is still true.
+A short recorded defrost event can still be displayed independently of compressor
+coverage; it does not establish compressor runtime. A long outage takes precedence.
+
+The two views share the following assignment for a contiguous unknown-mode or
+missing-data block of **at most 300 seconds**, bounded by active modes:
+
+- A valid recorded defrost flag retains defrost for its section even if the
+  compressor value is missing; inferred compressor time is labelled accordingly.
+- Equal neighbouring modes assign that mode.
+- Between defrost and another mode, assign the other mode; between defrost on
+  both sides, assign defrost.
+- Otherwise prefer a unique valid measured heating/hot-water heat channel that
+  matches a neighbouring mode: one positive value up to 50 kW and the other zero.
+  Missing, retained, invalid, both-positive or both-zero values provide no hint.
+- Without such evidence, assign the following mode. Off or missing neighbours
+  leave the block unassigned. Known sections are never overwritten.
+
+The entire contiguous block, not each sample separately, determines the limit.
+Longer blocks become **Systemausfall – Laufzeit unbekannt**. Their whole duration
+is excluded from compressor and mode runtimes and held defrost duration; actual
+runtime inside them cannot be reconstructed. Full context is classified before
+clipping a historical window. This does not invent observed starts or stops.
+
+Compressor gaps over the tracker tolerance also make the affected run uncertain.
+Raw quality gaps remain visible even when mode is derived.
+The maximum displayed timeline is 2,000 sections; totals use all sections before
+that limit. Derived labels state the reason: heat channel, matching neighbours,
+following mode or the defrost transition rule.
+
+## Runtime totals and presentation
+
+Measured and derived runtimes are disjoint: their sum equals total compressor
+runtime. Derived per-mode durations are already included once in heating, hot
+water, cooling and compressor-during-defrost totals. Never add them a second
+time. Excluded system-outage duration is shown separately. General quality-gap
+counters overlap other quality categories and must not be added as independent
+runtime categories.
+
+Defrost-event duration may include compressor pauses. It is distinct from
+**compressor runtime during defrost**, which is already part of total compressor
+runtime. A partly observed run's full wall-clock duration must not be used to
+fill the outage-excluded runtime totals.
+
+Diagnostic durations use **hh:mm:ss** throughout totals, tables, run details,
+coverage and exclusions. Hours do not wrap at 24. Mean durations round to the
+nearest whole second; missing values remain unknown. Threshold controls remain
+in minutes. Below 40rem, the runtime table uses one vertical group per mode with
+labels for measured, derived and total values.
+
+## Energy accounting and performance factors
+
+Method **waermewacht-energy-v3** integrates recorded watts using a left-hand sum
+over consecutive compatible sampling slots. Period AZ is total measured heat
+divided by total associated electricity, never an average of point or daily COP.
+It uses recorded quality without adding live COP's 200 W, 120-second receipt-age
+or 60-second pair-skew gates. Each power stream is limited to 50 kW.
+
+Heating and hot-water AZ use running plus measured auxiliary-heater electricity,
+excluding standby. The combined heating/hot-water balance additionally includes
+standby electricity from all modes. Cooling running electricity and cooling heat
+remain outside that combined heating/hot-water balance.
+
+Defrost electricity belongs to the preceding known energy mode, falling back to
+heating when no prior mode is known. Historical selection inside a long defrost
+retains the preceding Tank-valve hot-water context even when its optional
+operating-mode reading is absent. Defrost and auxiliary electrical subtotals are
+already included, not extra amounts to add. No auxiliary heat or negative defrost
+heat is fabricated from positive-only channels.
+
+Short derived activity selects the original mode-specific heat/electric channels
+using the shared rules above. **No missing watts, missing energy or absent slots
+are interpolated.** Inferred mode can therefore add runtime without adding usable
+energy. Gaps, invalid source/power and unresolved activity remain exclusions.
+
+Historically selected electrical source and configuration generation are shown
+with their own periods and subtotals. Valid source periods are summed, with no
+silent fallback from an external meter to HeishaMon Extra. External heat-pump and
+heater meters require separate compatible physical measurement boundaries.
+Unknown heater electricity is reported as an incomplete balance rather than
+estimated from an on/off flag or rated power.
+
+A ratio is displayed only with positive heat and electricity and at least the
+configured electrical minimum (default 0.5 kWh). Measured energy remains visible
+below that threshold. Valid energy time over the full selected window and valid
+pairs over assigned operating time are separate coverage measures. Coverage is
+floored to one decimal so partial data cannot appear as 100%. Partial coverage or
+unknown auxiliary energy keeps a visible partial-balance notice. These values
+describe the observed scope, not a complete annual/system balance.
+
+## API, attribution and remaining work
+
+`GET /api/v1/diagnostics/cycles` accepts `from`, `to` and optional
+`minimumRunMinutes`, with a maximum window of 7 days. Its rule is
+**compressor-short-runs**, method **4**. `GET /api/v1/diagnostics/efficiency`
+accepts `from` and `to`, with a maximum window of 31 days and whole-second
+boundaries. Both require ISO-8601 timestamps with a timezone and use existing history authentication, readiness,
+validation and cancellation handling. They do not send device commands.
+
+Under **Über**, HeishaMon acknowledgements precede Wärmewacht acknowledgements.
+The diagnostic methods adapt selected parts of
+[Wärmewacht v0.23.3](https://github.com/waermewacht/integration/tree/v0.23.3), with
+explicit Cockpit extensions for derived modes, outage exclusion and defrost-start
+assessment. See [third-party notices](../THIRD-PARTY-NOTICES.md) and the bundled
+[MIT notice](../third-party/Waermewacht-LICENSE.txt).
+[Original project](https://github.com/waermewacht/integration) ·
+[Interactive demo](https://waermewacht.github.io/integration/?lang=de).
+
+The DHW charging diary, broader Anlagencheck, weather/season comparisons and
+release qualification remain future work in the
+[product proposal](WAERMEWACHT-RELEASE-SPEC.md). This document does not announce a
+new release or change the current installed version.

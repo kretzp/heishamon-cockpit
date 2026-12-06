@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 
-export type IconName = 'home' | 'chart' | 'sliders' | 'bell' | 'settings' | 'lock' | 'thermometer' | 'delta' | 'cloud' | 'pump' | 'flow' | 'tank' | 'info' | 'download' | 'clock' | 'counter' | 'valve' | 'gauge';
+export type IconName = 'home' | 'chart' | 'heatingCurve' | 'diagnostics' | 'sliders' | 'bell' | 'settings' | 'lock' | 'thermometer' | 'delta' | 'cloud' | 'pump' | 'flow' | 'tank' | 'info' | 'download' | 'clock' | 'counter' | 'valve' | 'gauge';
 
 const paths: Record<IconName, ReactNode> = {
   home: <><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10" /></>,
   chart: <><path d="M4 3v17h17M7 15l4-5 4 3 5-8M17 5h3v3" /></>,
+  heatingCurve: <><path d="M3 3v18h18M7 7c3 0 5 9 11 9" /><circle cx="7" cy="7" r="2" /><circle cx="18" cy="16" r="2" /></>,
+  diagnostics: <><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6M5 10h3l1.5-3 2 6 1.5-3h2" /></>,
   sliders: <><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11" /><circle cx="10" cy="6" r="2" /><circle cx="16" cy="12" r="2" /><circle cx="8" cy="18" r="2" /></>,
   bell: <><path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9ZM10 21h4M12 1v2" /></>,
   settings: <><path d="m9 3 1-2h4l1 2 3 2 2 1-1 3v5l1 3-3 2-2 1-1 3h-4l-1-3-3-2-2-1 1-3V9L4 6l3-2Z" /><circle cx="12" cy="12" r="4" /></>,

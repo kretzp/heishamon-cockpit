@@ -10,9 +10,20 @@ public static class HistoryEndpoints
     public static void MapHistory(this WebApplication app)
     {
         app.MapGet("/api/v1/storage", (HistoryWorker recorder) => recorder.Status);
+        app.MapGet("/api/v1/diagnostics/efficiency", async (HttpContext context, IHistoryStore store, HistoryWorker recorder, IConfiguration configuration) =>
+            await Handle(context, recorder, async () => Results.Ok(await store.DiagnosticEfficiencyAsync(
+                Date(context, "from"), Date(context, "to"),
+                new PeriodEfficiencyPolicy(configuration.GetValue<double?>("Analysis:MinimumElectricalKwh") ?? 0.5),
+                context.RequestAborted))));
         app.MapGet("/api/v1/diagnostics/cycles", async (HttpContext context, IHistoryStore store, HistoryWorker recorder) =>
-            await Handle(context, recorder, async () => Results.Ok(await store.CyclesAsync(
-                Date(context, "from"), Date(context, "to"), context.RequestAborted))));
+            await Handle(context, recorder, async () => {
+                var minimum = 10;
+                if (context.Request.Query.TryGetValue("minimumRunMinutes", out var value)
+                    && !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out minimum))
+                    throw new HistoryRequestException("invalid_minimum_run", "Die Mindestlaufzeit muss zwischen 1 und 60 Minuten liegen.");
+                return Results.Ok(await store.CyclesAsync(Date(context, "from"), Date(context, "to"),
+                    context.RequestAborted, minimum));
+            }));
         app.MapGet("/api/v1/history/cop", async (HttpContext context, IHistoryStore store, HistoryWorker recorder, IConfiguration configuration) =>
             await Handle(context, recorder, async () => {
                 var window = context.Request.Query["windowMinutes"].ToString();

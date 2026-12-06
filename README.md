@@ -245,16 +245,27 @@ COP is thermal power divided by electrical power, using HeishaMon Extra readings
 
 These readings describe the HeishaMon measurement boundary and do not establish a certified whole-installation energy measurement or an annual performance factor. An empty history database needs time to accumulate usable intervals.
 
-## Diagnostics — cycling and defrost
+## Diagnostics — cycling, defrost and efficiency
 
 In the development version, enable **Settings → Diagnostics → Show Diagnostics
-tab**. This changes only the current browser. The tab reads recorded
-measurements, reports observed compressor starts and defrost events separately,
-and shows their supporting history. Defrost runtime is included in total
-compressor runtime, not added to it. Missing data does not count as a start.
-The existing COP and controls are unchanged.
+tab**. This changes only the current browser. **Takte & Abtauung** shows observed
+compressor starts, separate defrost-related starts, runtime and short/critical
+runs. Defrost starts remain real starts but do not trigger the short-cycle
+assessment. **Effizienzanalyse** shows separate heating and hot-water performance
+factors, a combined balance including standby electricity, and measured energy
+and coverage. Both views use the same short-section operating-mode assignment;
+missing energy is never filled in.
 
-Thanks to **@n42net and all Wärmewacht contributors** for inspiring this feature.
+Measured and derived runtimes are shown separately and included once. Unknown
+blocks over five minutes are excluded as system outages with unknown runtime.
+Durations use hh:mm:ss, with a mobile layout that fits without horizontal
+scrolling. See [Diagnostics](documentation/DIAGNOSTICS.md) for thresholds,
+assignment reasons, energy boundaries and limits. Existing live COP and device
+controls are unchanged.
+
+Under **About**, the acknowledgements list HeishaMon first, followed by
+Wärmewacht. Thanks to **@n42net and all Wärmewacht contributors** for their open
+methods and documentation.
 [Original Wärmewacht project](https://github.com/waermewacht/integration) ·
 [Interactive demo](https://waermewacht.github.io/integration/?lang=de)
 
