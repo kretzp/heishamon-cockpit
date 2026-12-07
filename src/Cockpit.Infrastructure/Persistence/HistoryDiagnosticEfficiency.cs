@@ -28,7 +28,7 @@ public sealed partial class SqliteHistoryStore
     }
 
     private async IAsyncEnumerable<DiagnosticFrame> DiagnosticFrames(long start, long end, bool details,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token)
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token, bool heaterChecks = false)
     {
         var schedule = Volatile.Read(ref timeline);
         var first = Math.Max(0, start - CompressorRunTracker.GapToleranceSeconds - schedule.MaximumSeconds);
@@ -70,14 +70,19 @@ public sealed partial class SqliteHistoryStore
                 bool? Flag(int index) => frame.Values[index] is 0 or 1 ? frame.Values[index] == 1 : null;
                 var temperature = details && frame.Values[15] is { } temp && double.IsFinite(temp) ? temp : (double?)null;
                 yield return new(observation, phase.Phase, temperature, details ? Flag(16) : null,
-                    Flag(8), frame.Values[6] is { } frequency ? frequency > 0 : null) { ReportedDefrost = Flag(7) };
+                    Flag(8), frame.Values[6] is { } frequency ? frequency > 0 : null) {
+                        ReportedDefrost = Flag(7), AuxiliaryMeasured = observation.ElectricalSource == "alternative-mqtt",
+                        OutsideTemperatureC = heaterChecks ? frame.Values[17] : null
+                    };
             }
             frames.Clear();
             var last = phases.LastOrDefault();
             phases.Clear();
             if (last is not null) phases.Add(last);
         }
-        await foreach (var frame in PowerFrames(details ? [.. CopKeys, "dhwTemperature", "sterilizationState"] : CopKeys, first, end + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds, token))
+        var keys = heaterChecks ? [.. CopKeys, "dhwTemperature", "sterilizationState", "outsideTemperature"]
+            : details ? [.. CopKeys, "dhwTemperature", "sterilizationState"] : CopKeys;
+        await foreach (var frame in PowerFrames(keys, first, end + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds, token))
         {
             if (previousFrame is { } previous && previous.End < frame.Time)
                 phases.Add(new(previous.End, frame.Time, "gap"));

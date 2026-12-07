@@ -29,8 +29,14 @@ exclusion extend the pinned upstream method; see [diagnostics](documentation/DIA
 It integrates recorded power samples rather than Home Assistant counters,
 keeps gaps explicit and never invents missing auxiliary or defrost heat.
 The Cockpit-specific Anlagencheck groups these existing methods with recorded
-data-quality and auxiliary-heater signal observations. It does not port the
-weather-based or normal-DHW-charge alarm thresholds from upstream `health.py`.
+data-quality and auxiliary-heater signal observations. Its additional heater
+checks adapt mild-weather (5 °C, 2 kWh, three heating days) and normal-DHW
+(ten charges, >10% share) thresholds from upstream `health.py`, hourly weather
+aggregation from `curve.py`, and charge-share accounting from `charges.py`.
+`HeaterEnergy.cs`, `MildHeaterCheck.cs` and `DhwHeaterCheck.cs` implement these
+with Cockpit-specific original power pairs, measured weather duration, internal
+heater signal partitions and stricter complete-charge evidence. Their focused
+comparison tests are in `HeaterCheckTests.cs` and `HeaterChecksHistoryTests.cs`.
 Copyright (c) 2026 Wärmewacht contributors. The full MIT notice is preserved in
 [`third-party/Waermewacht-LICENSE.txt`](third-party/Waermewacht-LICENSE.txt)
 and included by the existing package and Docker notice collection.

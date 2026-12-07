@@ -23,15 +23,18 @@ The read-only endpoints retain the existing authentication and history error
 handling. No measurement schema, device settings or control permissions change.
 
 The following sections retain the broader product proposal and future release
-acceptance plan. Weather-qualified heater alerts, weather-normalized
-comparisons and release/package qualification are not completed by this slice.
+acceptance plan. Weather-normalized comparisons and release/package
+qualification are not completed by this slice.
 No version bump or public release is implied by this consolidation.
 
 The initial Anlagencheck combines existing cycling evidence, operating-data and
 energy completeness, and separately observed heater-signal activity. It adds no
 generic low-AZ fault threshold or blanket system score. Heater meter energy and
 reported on-time are separate; an external baseline does not prove heater use.
-The broader weather/normal-charge heater rules remain future work.
+Two additional heater checks now assess mild-weather heating and qualified
+normal DHW charges, with the pinned upstream thresholds and explicit Cockpit
+meter/signal, weather-duration and cohort qualifications. See Diagnostics for
+the independent seven-calendar-day and 30-day windows, exclusions and ratios.
 
 ## Product decision
 

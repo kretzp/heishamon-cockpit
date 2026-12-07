@@ -4,6 +4,8 @@ public sealed record DiagnosticFrame(EfficiencyObservation Energy, string Phase,
     double? TemperatureC, bool? Sterilization, bool? HeaterOn, bool? CompressorRunning)
 {
     public bool? ReportedDefrost { get; init; }
+    public double? OutsideTemperatureC { get; init; }
+    public bool AuxiliaryMeasured { get; init; }
 }
 
 public sealed record DhwCharge(long From, long To, long DurationSeconds, long KnownSeconds,
@@ -22,7 +24,7 @@ public sealed record DhwDiaryResult(long From, long To, int TotalCharges, int Co
 
 // Shares normalized operating modes and the period-energy integrator. A charge
 // follows active DHW delivery, not compressor starts. Defrost does not split it.
-public sealed class DhwChargeAnalysis(long from, long to)
+public sealed class DhwChargeAnalysis(long from, long to, Action<DhwCharge, HeaterEnergyEvidence>? onCharge = null)
 {
     public const double MinimumElectricalKwh = 0.2; // Wärmewacht charge_ratio.
     private const int DetailLimit = 100;
@@ -38,6 +40,7 @@ public sealed class DhwChargeAnalysis(long from, long to)
         public readonly long Start = start;
         public readonly bool StartObserved = observed;
         public readonly PeriodEfficiencyAnalysis Analysis = new(Math.Max(start, windowFrom), windowTo, MinimumElectricalKwh);
+        public readonly HeaterEnergyAnalysis HeaterEnergy = new(Math.Max(start, windowFrom), windowTo);
         public long Known;
         public bool Gap, Sterilization, MissingSterilization, Heater;
         public double? StartTemperature, Maximum;
@@ -67,6 +70,7 @@ public sealed class DhwChargeAnalysis(long from, long to)
             if (current is not null)
             {
                 current.Analysis.Observe(row.Energy);
+                current.HeaterEnergy.Observe(row);
                 var observedEnd = at == to && EndsCharge(row) && !row.Energy.DerivedMode;
                 Close(to, observedEnd, !observedEnd, observedEnd ? row.TemperatureC : null);
             }
@@ -76,12 +80,14 @@ public sealed class DhwChargeAnalysis(long from, long to)
         if (current is not null && row.Phase == "outage")
         {
             current.Analysis.Observe(row.Energy);
+            current.HeaterEnergy.Observe(row);
             current.Gap = true;
             Close(at, false, false, null);
         }
         if (current is not null && EndsCharge(row))
         {
             current.Analysis.Observe(row.Energy);
+            current.HeaterEnergy.Observe(row);
             Close(at, !row.Energy.DerivedMode, false, row.Energy.DerivedMode ? null : row.TemperatureC);
         }
         if (current is null && ActiveDhw(row))
@@ -94,6 +100,7 @@ public sealed class DhwChargeAnalysis(long from, long to)
         if (current is not null)
         {
             current.Analysis.Observe(row.Energy);
+            current.HeaterEnergy.Observe(row);
             if (at >= from)
             {
                 if (current.Start == at && current.StartObserved) current.StartTemperature = row.TemperatureC;
@@ -156,6 +163,7 @@ public sealed class DhwChargeAnalysis(long from, long to)
                 ? top - initial : null, energy,
             result.Sources.Select(s => s.ElectricalSource + ":" + s.Generation).ToArray());
         count++;
+        onCharge?.Invoke(item, charge.HeaterEnergy.Finish());
         if (status == "complete") complete++;
         if (energy.ThermalKwh is { } h && energy.ElectricalKwh is { } e)
         { heat += h; electricity += e; withEnergy++; }

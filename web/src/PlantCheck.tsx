@@ -9,6 +9,7 @@ import { useLanguage } from './i18n/Language';
 import { WaermewachtCredits } from './WaermewachtCredits';
 import type { CycleDetails } from './CycleFindings';
 import { diagnosticEnergyReasons } from './DiagnosticEfficiency';
+import { HeaterChecks } from './HeaterChecks';
 import { plantCheckVerdict } from './plantCheckVerdict';
 
 const MetricChartDialog = lazy(() => import('./charts/MetricChartDialog'));
@@ -147,7 +148,7 @@ export function PlantCheck() {
                 ? [['heatPowerConsumption', 'Heizstrom'], ['dhwPowerConsumption', 'Warmwasserstrom']] : []),
             ].map(([metricKey, label]) => <Button key={metricKey} onClick={() => setDetail({ ...finding, metricKey, label })}>{t('Messwertverlauf öffnen')} · {t(label)}</Button>)}
           </div> : <Button onClick={() => setDetail(finding)}>{t('Messwertverlauf öffnen')}</Button>}
-        </article>; })}</div>
+        </article>; })}</div><HeaterChecks until={result.to} onOpen={(from, to, metricKey, label) => setDetail({ ...result.findings[3], from, to, metricKey, label })} />
       </>}
     </section>
     <WaermewachtCredits />

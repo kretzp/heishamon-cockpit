@@ -7,7 +7,7 @@ they do not change heat-pump settings, recording or live COP calculations.
 
 ## System check
 
-**Anlagencheck** groups four checks, ordered by evidence significance: warnings,
+**Anlagencheck** groups four selected-period checks, ordered by evidence significance: warnings,
 limited coverage, not assessable, observations, then checks with no observed
 anomaly. Each card has its own status, time basis, coverage, reason code,
 versioned rule and matching history links. There is no overall system score.
@@ -83,11 +83,10 @@ and bold; the scoped verdict and its parenthesized limitations follow beneath.
   auxiliary-channel energy over valid energy pairs is shown separately from
   reported on-time. Active use is an observation, not an excessive-use alarm.
 
-The system check advises inspecting the matching historical measurements or
-recorder connection. It does not diagnose hardware faults, recommend device
-settings or issue commands. It does not implement Wärmewacht's weather-based or
-normal-charge auxiliary-heater alarm thresholds: those require independently
-qualified weather/charge cohorts and measurement boundaries. Open or
+The system check offers inspection hints for matching measurements, recorder
+connections and heater settings. It does not diagnose hardware faults, change
+settings or issue commands. Two additional independently loaded heater cards
+use their own qualified windows and cohorts, as described below. Open or
 unclassified hot-water charges do not create heater fault alerts.
 
 `GET /api/v1/diagnostics/findings` accepts timezone-qualified ISO-8601 `from` and
@@ -280,6 +279,76 @@ history is not evidence that no charging occurred. Each entry links to the
 existing tank-temperature history chart. The layout fits mobile screens and the
 texts are available in all six application languages.
 
+## Energy-based heater checks
+
+Two additional Anlagencheck cards adapt the thresholds in Wärmewacht v0.23.3
+`health.py`, `charges.py` and `curve.py`. The configured auxiliary electricity
+meter in this installation was confirmed to measure the internal heater reported
+by `internalHeaterState`. These checks require that physical match; they do not
+cover an additional external tank heater. Both require original valid measured
+auxiliary and compressor power pairs from the alternative MQTT source, with the
+same recorded configuration generation. A flag, or HeishaMon Extra's inferred
+zero when the flag is off, cannot supply a missing meter reading.
+
+Only auxiliary electricity with a known active internal-heater flag and known
+inactive raw defrost flag contributes to warning energy. Pure auxiliary
+defrost electricity and auxiliary-channel consumption with the flag off are
+shown separately. Unknown flags leave energy unclassified. No nominal heater
+power, baseline subtraction or delayed-counter allowance is applied. Existing
+energy/AZ calculations remain unchanged, including defrost and off-signal
+auxiliary consumption. Source/generation changes prevent a combined verdict;
+technical identifiers remain collapsed. Missing or excluded evidence produces
+scoped titles with concrete parenthesized limitations. Data loading is separate
+from the original four cards and failures can be retried.
+
+**Heater in mild weather:** seven complete Europe/Berlin calendar days before
+the local date of the selected end, excluding that date, irrespective of the
+selected start. Real 23/25-hour days are retained. The outdoor daily mean is the
+mean of recorded hourly means. A day needs at least 20 hours of actual valid
+recorded temperature duration and a mean of at least **5 °C**; sparse samples
+across 20 hours do not qualify. Energy uses only jointly covered original
+weather, meter, mode, heater and defrost intervals. Heating-only heater use is
+counted even when the compressor is stopped. DHW and cooling are excluded.
+At least **2 kWh** proven non-defrost heating-heater electricity is red, even on
+one qualified mild day. Below 2 kWh, green requires at least **three** qualified
+mild days with measured heating heat and complete joint context for their
+weather-covered time. Otherwise the card is blue. Unknown time outside those
+covered intervals and excluded days stay visible even for a green result.
+The day details show mean, temperature duration and separate electricity
+partitions; charts link to outdoor temperature, auxiliary power and heater flag.
+This measured-duration qualification is deliberately stricter than upstream.
+
+**Heater during normal DHW charges:** all charges ending in the **30 elapsed
+days** before the selected end are assessed, with one additional day of start
+context. The diary's 100-detail limit does not truncate this cohort. Observed
+start/end, complete electricity pairs, known heater/defrost flags and known
+non-sterilization status are required. The recorded TOP69 sterilization flag,
+not a 60 °C temperature fallback, separates reported sterilization. Unknown
+sterilization is excluded. Derived modes with intact original power pairs may
+qualify; missing temperature alone does not exclude electricity evidence.
+The diary's stricter display status is therefore not the cohort filter.
+
+The ratio is **100 × summed proven non-defrost heater kWh / summed total charge
+electricity kWh**. The denominator retains compressor running electricity and
+all measured auxiliary electricity, including defrost and off-signal baseline,
+without standby. This is a ratio of sums, not the average of charge ratios.
+At least **10** qualified ended normal charges and **0.2 kWh** total input are
+required. The minimum applies to the whole cohort, not each charge. Strictly
+**more than 10%** is red; exactly 10% or less is green. Otherwise the card is
+blue. Incomplete charges are excluded in full from both sums, with reasons.
+Reported sterilization counts and fully evidenced electricity are separate;
+unmeasured sterilization charges are counted as incomplete, never zero-filled.
+No missing energy is reconstructed. Compared with upstream this intentionally
+uses stricter complete-charge evidence and the recorded sterilization signal.
+
+`GET /api/v1/diagnostics/heaters?to=<ISO-8601 with timezone>` uses whole seconds,
+existing authentication/readiness/error handling, a 30-second cancellation
+deadline and the existing bounded-reader semaphore. Historical ends are
+supported; future ends are clipped to now. It streams at most 31 days without
+writing samples or caches and returns seven weather rows plus bounded aggregate
+charge evidence (`heater-checks-v1`, `heater-mild-weather-v1`,
+`heater-normal-dhw-v1`). It sends no device commands.
+
 ## API, attribution and remaining work
 
 `GET /api/v1/diagnostics/cycles` accepts `from`, `to` and optional
@@ -301,7 +370,6 @@ assessment. See [third-party notices](../THIRD-PARTY-NOTICES.md) and the bundled
 [Original project](https://github.com/waermewacht/integration) ·
 [Interactive demo](https://waermewacht.github.io/integration/?lang=de).
 
-Weather-qualified heater checks, weather/season comparisons and
-release qualification remain future work in the
+Weather/season comparisons and release qualification remain future work in the
 [product proposal](WAERMEWACHT-RELEASE-SPEC.md). This document does not announce a
 new release or change the current installed version.

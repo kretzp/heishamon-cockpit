@@ -1,3 +1,4 @@
+import { heaterCheckEntries } from './heaterCheckEntries.ts';
 import { dhwEntries } from './dhwEntries.ts';
 import { plantCheckEntries } from './plantCheckEntries.ts';
 import { aboutEntries } from './aboutEntries.ts';
@@ -8,6 +9,7 @@ import { diagnosticEntries } from './diagnosticEntries.ts';
 // Technical identifiers, user-entered text and persisted audit messages are not translated.
 export const catalog: Record<string, readonly [string, string, string, string, string]> = {
   ...plantCheckEntries,
+  ...heaterCheckEntries,
   "Maximale CSV-Zeilen": ["Maximum CSV rows", "Nombre maximal de lignes CSV", "Máximo de filas CSV", "Numero massimo di righe CSV", "Máximo de linhas CSV"],
   "Bitte eine ganze Zahl zwischen 1.000 und 100.000.000 eingeben.": ["Enter a whole number between 1,000 and 100,000,000.", "Saisissez un entier entre 1 000 et 100 000 000.", "Introduzca un número entero entre 1.000 y 100.000.000.", "Inserisci un numero intero tra 1.000 e 100.000.000.", "Introduza um número inteiro entre 1.000 e 100.000.000."],
   "1.000–100.000.000 Datenzeilen pro Rohdatenexport. Gilt sofort; der Zeitraum bleibt auf 30 Tage begrenzt.": ["1,000–100,000,000 data rows per raw export. Applies immediately; the period remains limited to 30 days.", "1 000–100 000 000 lignes par export brut. Effet immédiat ; la période reste limitée à 30 jours.", "1.000–100.000.000 filas por exportación de datos originales. Se aplica inmediatamente; el período sigue limitado a 30 días.", "1.000–100.000.000 righe per esportazione dei dati grezzi. Effetto immediato; il periodo resta limitato a 30 giorni.", "1.000–100.000.000 linhas por exportação de dados brutos. Aplica-se imediatamente; o período continua limitado a 30 dias."],
