@@ -1,7 +1,10 @@
 namespace Cockpit.Domain;
 
 public sealed record DiagnosticFrame(EfficiencyObservation Energy, string Phase,
-    double? TemperatureC, bool? Sterilization, bool? HeaterOn, bool? CompressorRunning);
+    double? TemperatureC, bool? Sterilization, bool? HeaterOn, bool? CompressorRunning)
+{
+    public bool? ReportedDefrost { get; init; }
+}
 
 public sealed record DhwCharge(long From, long To, long DurationSeconds, long KnownSeconds,
     bool StartObserved, bool EndObserved, bool LeftClipped, bool RightClipped, bool HasGap,

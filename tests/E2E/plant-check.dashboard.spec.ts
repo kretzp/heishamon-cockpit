@@ -33,7 +33,7 @@ test('plant check uses the read-only simulator API and validates bounded periods
   const response = await pending;
   expect(response.ok()).toBeTruthy();
   const result = await response.json();
-  expect(result.methodVersion).toBe('plant-check-v1');
+  expect(result.methodVersion).toBe('plant-check-v2');
   expect(result.findings).toHaveLength(4);
   await expect(page.getByRole('article')).toHaveCount(4);
   for (const query of ['from=2026-01-01T00:00:00Z&to=2026-01-09T00:00:00Z',
@@ -121,10 +121,10 @@ test('scoped verdicts precede concrete limitations and use green red blue in eve
   const runtime = page.getByRole('article', { name: 'Betriebsdaten & Systemausfälle', exact: true });
   const energy = page.getByRole('article', { name: 'Vollständigkeit der Energiebilanz', exact: true });
   const heater = page.getByRole('article', { name: 'Gemeldeter Heizstabeinsatz', exact: true });
-  await expect(cycles.getByRole('heading')).toHaveText(/Keine kurzen Läufe.*\(eingeschränkt beurteilbar:.*Messabdeckung.*nicht vollständig beobachtete/);
-  await expect(runtime.getByRole('heading')).toHaveText(/Systemausfall von 00:10:00 erkannt \(eingeschränkt beurteilbar:.*00:02:00 abgeleitete Laufzeit/);
-  await expect(energy.getByRole('heading')).toHaveText(/Bilanz für erfasste Energiepaare nachvollziehbar \(eingeschränkt beurteilbar: 00:15:00 nicht bilanziert; 00:01:00 mit abgeleiteter Betriebsart; 00:00:30 Heizstabenergie unbekannt\)/);
-  await expect(heater.getByRole('heading')).toHaveText('Kein aktives Heizstabsignal beobachtet (eingeschränkt beurteilbar: Heizstabsignal während 00:00:30 unbekannt)');
+  await expect(cycles.getByRole('heading', { level: 4 })).toHaveText(/Keine kurzen Läufe.*\(eingeschränkt beurteilbar:.*Messabdeckung.*nicht vollständig beobachtete/);
+  await expect(runtime.getByRole('heading', { level: 4 })).toHaveText(/Systemausfall von 00:10:00 erkannt \(eingeschränkt beurteilbar:.*00:02:00 abgeleitete Laufzeit/);
+  await expect(energy.getByRole('heading', { level: 4 })).toHaveText(/Bilanz für erfasste Energiepaare nachvollziehbar \(eingeschränkt beurteilbar: 00:15:00 nicht bilanziert; 00:01:00 mit abgeleiteter Betriebsart; 00:00:30 Heizstabenergie unbekannt\)/);
+  await expect(heater.getByRole('heading', { level: 4 })).toHaveText('Kein aktives Heizstabsignal beobachtet (eingeschränkt beurteilbar: Heizstabsignal während 00:00:30 unbekannt)');
   for (const [theme, red, green] of [['Hell','rgb(180, 35, 50)','rgb(23, 100, 53)'],['Dunkel','rgb(255, 154, 164)','rgb(140, 219, 171)'],['Nordisch','rgb(172, 51, 73)','rgb(50, 99, 71)']]) {
     await page.getByRole('button', { name: theme, exact: true }).click();
     await expect(runtime).toHaveCSS('border-left-color', red);
@@ -145,4 +145,29 @@ test('plant check reports errors and retries without blocking the diagnosis navi
   await retry;
   await page.getByRole('button', { name: 'Takte & Abtauung', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Takte & Abtauung', exact: true })).toBeVisible();
+});
+
+test('continuous operation is positive with defrost exemptions and prominent category headings', async ({ page }, info) => {
+  await page.route('**/api/v1/diagnostics/findings?*', route => {
+    const result = fixture(1796598000, 1796601600);
+    result.findings[0].status = 'partial'; result.findings[0].reasonCode = 'observedContinuousOperation';
+    result.findings[0].from = result.from; result.findings[0].coveredSeconds = 3540;
+    result.cycling.eligibleRuns = 0; result.cycling.shortRuns = 0;
+    return route.fulfill({ json: { ...result,
+      operation: { sustainedOperation: true, longestRunningSeconds: 1800, regularStops: 0, unknownSeconds: 60, minimumSeconds: 600, methodVersion: 'observed-operation-v1' },
+      cycling: { ...result.cycling, hasIncompleteRuns: true, assessmentFrom: result.to - 86400, assessmentTo: result.to, evaluatedStarts: 0 },
+    } });
+  });
+  await open(page);
+  const cycles = page.getByRole('article', { name: 'Kurze Verdichterläufe', exact: true });
+  await expect(cycles).toHaveAttribute('data-tone', 'positive');
+  await expect(cycles.getByRole('heading', { level: 4 })).toHaveText(/Keine kurzen Takte im beobachteten Betrieb \(eingeschränkt beurteilbar:.*00:01:00 ohne sichere Verdichter- oder Abtauzustände; Abtauunterbrechungen ausgenommen\)/);
+  await expect(cycles.getByText(/Durchgehender Betrieb nachgewiesen: 00:30:00/)).toBeVisible();
+  await expect(cycles.getByText(/Es gibt keine sicher bewertbaren abgeschlossenen/)).toHaveCount(0);
+  const category = page.getByRole('article', { name: 'Betriebsdaten & Systemausfälle', exact: true }).getByRole('heading', { level: 3 });
+  await expect(category).toHaveText('Betriebsdaten & Systemausfälle');
+  expect(await category.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(20);
+  expect(await category.evaluate(el => Number(getComputedStyle(el).fontWeight))).toBeGreaterThanOrEqual(700);
+  if (info.project.name === 'mobile') await page.setViewportSize({ width: 320, height: 760 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });

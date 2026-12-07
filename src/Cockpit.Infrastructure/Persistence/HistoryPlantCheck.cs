@@ -18,6 +18,8 @@ public sealed partial class SqliteHistoryStore
         var first = from.ToUnixTimeSeconds(); var end = to.ToUnixTimeSeconds();
         var energy = new PeriodEfficiencyAnalysis(first, end, policy.MinimumElectricalKwh);
         var heater = new HeaterSignalAnalysis(first, end);
+        var observedEnd = Math.Max(first, Math.Min(end, DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        var operation = new ObservedOperationAnalysis(first, observedEnd, cycles.ShortCycling.MinimumRunSeconds);
         await readers.WaitAsync(deadline.Token);
         try
         {
@@ -25,8 +27,9 @@ public sealed partial class SqliteHistoryStore
             {
                 energy.Observe(row.Energy);
                 heater.Observe(row);
+                operation.Observe(row);
             }
-            return PlantCheckAnalysis.Evaluate(first, end, cycles, energy.Finish(), heater.Finish());
+            return PlantCheckAnalysis.Evaluate(first, end, cycles, energy.Finish(), heater.Finish(), operation.Finish());
         }
         finally { readers.Release(); }
     }

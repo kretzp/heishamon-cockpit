@@ -83,6 +83,28 @@ public sealed class PlantCheckTests
         Assert.Equal("notAssessable", r.Findings.Single(f => f.RuleId == "recorded-heater-use").Status);
     }
 
+    [Fact]
+    public void ObservedContinuousOperationCanBePositiveWithoutCompletedRuns()
+    {
+        var (c, e) = Inputs();
+        var r = PlantCheckAnalysis.Evaluate(0, 60, c, e, new(60, 0, 0, 0, 0, 0, null, null), new(600, 0, 0, 600));
+        var finding = r.Findings.Single(f => f.RuleId == "compressor-short-runs");
+        Assert.Equal("normal", finding.Status); Assert.Equal("observedContinuousOperation", finding.ReasonCode);
+        Assert.Equal(0, r.Cycling.EligibleRuns); Assert.True(r.Operation.SustainedOperation);
+        Assert.Equal(0, finding.From); Assert.Equal(60, finding.To);
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    public void ExistingWarningsAndShortRunsOverrideTheAdditionalPositiveEvidence(bool warning, int shortRuns)
+    {
+        var (c, e) = Inputs();
+        c = c with { ShortCycling = c.ShortCycling with { Status = warning ? "attention" : "observedShortRuns", ShortRuns = shortRuns } };
+        var r = PlantCheckAnalysis.Evaluate(0, 60, c, e, new(60, 0, 0, 0, 0, 0, null, null), new(600, 0, 0, 600));
+        Assert.NotEqual("observedContinuousOperation", r.Findings.Single(f => f.RuleId == "compressor-short-runs").ReasonCode);
+    }
+
     [Theory]
     [InlineData(0, 0, "notAssessable")]
     [InlineData(30, 0, "partial")]

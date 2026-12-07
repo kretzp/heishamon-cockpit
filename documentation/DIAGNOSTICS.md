@@ -11,7 +11,9 @@ they do not change heat-pump settings, recording or live COP calculations.
 limited coverage, not assessable, observations, then checks with no observed
 anomaly. Each card has its own status, time basis, coverage, reason code,
 versioned rule and matching history links. There is no overall system score.
-Empty history or no eligible completed runs never produces an all-clear.
+Empty history never produces an all-clear. A completed regular run is not
+required for a positive finding when sustained operation is independently
+proved from recorded states, as described below.
 Default selection is the last 24 hours; at most 7 days can be selected.
 
 Cards distinguish the verdict from data quality. The heading first states the
@@ -26,10 +28,11 @@ are supported in all themes and are accompanied by text and symbols.
 Thus a partially recorded off heater signal can read "Kein aktives Heizstabsignal
 beobachtet (eingeschränkt beurteilbar: Heizstabsignal während 00:19:30 unbekannt)"
 in green, without claiming that the heater was off during missing time. Active
-heater use stays blue, not a fault. A defrost-only set with no eligible regular
-runs remains blue. Energy judged traceable for recorded valid pairs does not
+heater use stays blue, not a fault. Defrost-only time without a sustained
+non-defrost running segment remains blue. Energy judged traceable for recorded valid pairs does not
 certify meter calibration or a complete system balance. The API's existing
-coverage status and all underlying calculation rules remain unchanged.
+coverage and energy accounting remain unchanged. Category headings are larger
+and bold; the scoped verdict and its parenthesized limitations follow beneath.
 
 - **Cycling** reuses `compressor-short-runs` method 4 without new thresholds.
   Counts describe the selected period, while the independent warning assessment
@@ -37,6 +40,21 @@ coverage status and all underlying calculation rules remain unchanged.
   windows are stated. More than 3 starts/hour or at least 3 critical runs under
   6 minutes trigger attention; defrost-related starts and runs are excluded.
   The selected-period short-run display threshold remains 10 minutes here.
+  The system check additionally uses `observed-operation-v1`: at least 10 minutes
+  of original valid non-defrost compressor running states in one observed chain,
+  clipped to the selected window and current time. Recorded defrost interruptions
+  pause this counter but add no qualifying time. Unknown compressor/defrost
+  states and physical gaps reset it; regular off states reset it and prevent
+  this additional continuous-operation finding in that selection. Total daily
+  runtime and inferred runtime cannot provide this evidence.
+  With this evidence, no regular short runs and no existing warning, the card
+  is green **Keine kurzen Takte im beobachteten Betrieb**, even when there are
+  no completed assessable regular runs. All-off, defrost-only and sub-threshold
+  open portions do not qualify. Gaps and incomplete bounds stay explicit in
+  the title. Existing warning triggers and observed regular short runs retain
+  priority. The cycle statistics themselves, including defrost-start exclusion,
+  are unchanged. The additional finding/history link covers the selected
+  evidence window; the separately labelled warning window remains rolling 24h.
 - **Operating data** separates system outages, derived compressor runtime,
   unknown compressor state and unknown operating mode. Unknown durations may
   overlap and are not added as independent exclusions. Long outages remain
@@ -68,7 +86,8 @@ unclassified hot-water charges do not create heater fault alerts.
 `GET /api/v1/diagnostics/findings` accepts timezone-qualified ISO-8601 `from` and
 `to`, whole-second boundaries and at most 7 days. It uses existing history
 authentication, readiness and cancellation handling. The result method is
-`plant-check-v1`, with four bounded findings; no history-table migration is
+`plant-check-v2`, with four bounded findings and separate original-state
+operation evidence; no history-table migration is
 required. Existing cycling and normalized power streams are reused, with a
 30-second overall deadline and the existing 15-second cycling-query deadline.
 

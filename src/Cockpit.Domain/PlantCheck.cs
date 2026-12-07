@@ -54,13 +54,14 @@ public sealed record PlantRuntimeEvidence(long SystemOutageSeconds, long Derived
 public sealed record PlantCheckResult(long From, long To, IReadOnlyList<PlantFinding> Findings,
     ShortCycleFinding Cycling, PlantRuntimeEvidence Runtime, PeriodEfficiencyResult Energy, HeaterSignalEvidence Heater)
 {
-    public string MethodVersion => "plant-check-v1";
+    public string MethodVersion => "plant-check-v2";
+    public ObservedOperationEvidence Operation { get; init; } = new(0, 0, 0, 600);
 }
 
 public static class PlantCheckAnalysis
 {
     public static PlantCheckResult Evaluate(long from, long to, CycleResult cycles,
-        PeriodEfficiencyResult energy, HeaterSignalEvidence heater)
+        PeriodEfficiencyResult energy, HeaterSignalEvidence heater, ObservedOperationEvidence? operation = null)
     {
         var cycling = cycles.ShortCycling;
         var expected = to - from;
@@ -73,9 +74,13 @@ public static class PlantCheckAnalysis
             : heater.CoveredSeconds < expected ? "partial" : "normal";
         var cycleStatus = cycling.Status switch { "attention" => "attention", "noShortRuns" => "normal",
             "observedShortRuns" => "observed", "partialData" => "partial", _ => "notAssessable" };
+        var sustained = operation?.SustainedOperation == true && cycling.ShortRuns == 0 && cycling.Status != "attention"
+            && cycling.CoveredSeconds > 0;
+        if (sustained) cycleStatus = cycling.CoveredSeconds < expected || operation!.UnknownSeconds > 0 ? "partial" : "normal";
         PlantFinding[] findings = [
-            new(cycling.RuleId, cycling.MethodVersion, cycleStatus, cycling.ReasonCode,
-                cycling.AssessmentFrom, cycling.AssessmentTo, cycling.CoveredSeconds, cycling.ExpectedSeconds, "compressorFrequency"),
+            new(cycling.RuleId, cycling.MethodVersion, cycleStatus, sustained ? "observedContinuousOperation" : cycling.ReasonCode,
+                sustained ? from : cycling.AssessmentFrom, sustained ? to : cycling.AssessmentTo,
+                cycling.CoveredSeconds, cycling.ExpectedSeconds, "compressorFrequency"),
             new("recorded-runtime-coverage", "1", runtimeStatus, runtimeStatus == "normal" ? "complete" : "missingOrDerived",
                 from, to, cycling.CoveredSeconds, expected, "compressorFrequency"),
             new("recorded-energy-coverage", energy.MethodVersion, energyStatus, energyStatus == "normal" ? "complete" : "incompleteBalance",
@@ -85,7 +90,7 @@ public static class PlantCheckAnalysis
         ];
         return new(from, to, findings.OrderBy(f => Rank(f.Status)).ToArray(), cycling,
             new(cycles.SystemOutageSeconds, cycles.DerivedRuntimeSeconds, cycles.UnknownOperatingSeconds, cycles.UnknownCompressorSeconds),
-            energy, heater);
+            energy, heater) { Operation = operation ?? new(0, 0, 0, cycling.MinimumRunSeconds) };
     }
 
     private static int Rank(string status) => status switch { "attention" => 0, "partial" => 1, "notAssessable" => 2, "observed" => 3, _ => 4 };

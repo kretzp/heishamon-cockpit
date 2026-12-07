@@ -70,7 +70,7 @@ public sealed partial class SqliteHistoryStore
                 bool? Flag(int index) => frame.Values[index] is 0 or 1 ? frame.Values[index] == 1 : null;
                 var temperature = details && frame.Values[15] is { } temp && double.IsFinite(temp) ? temp : (double?)null;
                 yield return new(observation, phase.Phase, temperature, details ? Flag(16) : null,
-                    Flag(8), frame.Values[6] is { } frequency ? frequency > 0 : null);
+                    Flag(8), frame.Values[6] is { } frequency ? frequency > 0 : null) { ReportedDefrost = Flag(7) };
             }
             frames.Clear();
             var last = phases.LastOrDefault();

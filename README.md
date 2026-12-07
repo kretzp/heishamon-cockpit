@@ -252,6 +252,9 @@ tab**. This changes only the current browser. **Anlagencheck** groups cycling,
 operating-data coverage, energy completeness and reported heater use, with
 evidence, per-check status and matching history links. Missing evidence is not an
 all-clear, and an active heater signal is not automatically a fault.
+Sustained recorded operation without regular short runs can receive a positive
+scoped verdict even without a completed regular run; recorded defrost pauses
+are exempt, while gaps and inferred durations remain explicit.
 **Takte & Abtauung** shows observed
 compressor starts, separate defrost-related starts, runtime and short/critical
 runs. Defrost starts remain real starts but do not trigger the short-cycle

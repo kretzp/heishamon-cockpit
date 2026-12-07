@@ -44,6 +44,19 @@ test('active heater and cooling-only balance remain observations without fault j
   const e=fixture('recorded-energy-coverage');e.finding.coveredSeconds=0;e.data.energy.exclusions=[{reason:'cooling',seconds:3600}];
   const v=plantCheckVerdict(e.finding,e.data);assert.equal(v.tone,'neutral');assert.ok(v.limitation.includes('Kühlbetrieb'));
 });
+test('recorded sustained operation is positive without completed regular runs and still exposes gaps', () => {
+  const {finding,data}=fixture('compressor-short-runs');
+  data.cycling.eligibleRuns=0;data.cycling.excludedDefrostRuns=8;data.cycling.evaluatedStarts=0;
+  data.operation={sustainedOperation:true,longestRunningSeconds:1800,unknownSeconds:60,minimumSeconds:600,regularStops:0};
+  finding.reasonCode='observedContinuousOperation';
+  const v=plantCheckVerdict(finding,data);
+  assert.equal(v.tone,'positive');assert.equal(v.title,'Keine kurzen Takte im beobachteten Betrieb');
+  assert.ok(v.limitation.includes('Messabdeckung'));assert.ok(v.limitation.includes('00:01:00 ohne sichere Verdichter- oder Abtauzustände'));
+  assert.ok(v.limitation.includes('Abtauunterbrechungen ausgenommen'));
+  finding.status='attention';assert.equal(plantCheckVerdict(finding,data).tone,'negative');
+  finding.status='partial';finding.coveredSeconds=0;assert.equal(plantCheckVerdict(finding,data).tone,'neutral');
+  finding.coveredSeconds=3540;data.operation.sustainedOperation=false;assert.equal(plantCheckVerdict(finding,data).tone,'neutral');
+});
 test('complete evidence needs no limitation and unknown heater energy remains explicit', () => {
   const h=fixture('recorded-heater-use');h.finding.coveredSeconds=3600;h.data.heater.unknownSeconds=0;
   assert.equal(plantCheckVerdict(h.finding,h.data).limitation,'');
