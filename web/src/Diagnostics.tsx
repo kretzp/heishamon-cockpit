@@ -39,7 +39,7 @@ const utcInput = (ms: number) => new Date(ms).toISOString().slice(0, 19);
 
 export function DiagnosticsPanel() {
   useLanguage();
-  const [view, setView] = useState<'cycles' | 'efficiency' | 'dhw' | 'check'>('cycles');
+  const [view, setView] = useState<'cycles' | 'efficiency' | 'dhw' | 'check'>('check');
   return <div className="diagnostics">
     <div className="diagnostics-links" role="group" aria-label={t('Diagnoseansicht')}>
       <Button aria-pressed={view === 'check'} onClick={() => setView('check')}>{t('Anlagencheck')}</Button>

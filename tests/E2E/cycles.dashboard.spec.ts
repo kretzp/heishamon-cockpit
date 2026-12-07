@@ -12,6 +12,8 @@ test('diagnostics is opt-in and separates starts from defrost in the simulator',
   await page.reload();
   const request = page.waitForResponse(response => response.url().includes('/api/v1/diagnostics/cycles?'));
   await diagnose.click();
+  await expect(page.getByRole('button', { name: 'Anlagencheck', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Takte & Abtauung', exact: true }).click();
   expect((await request).ok()).toBeTruthy();
   const minimum = page.getByRole('combobox', { name: 'Grenze für kurze Verdichterläufe' });
   await expect(minimum).toHaveValue('10');
@@ -53,6 +55,7 @@ test('defrost phase opens the matching historical chart and reports partial cove
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await page.getByRole('button', { name: 'Takte & Abtauung', exact: true }).click();
   await expect(page.getByText('Unbekannte Dauer: Verdichter 00:00:30, Abtausignal 00:00:30.')).toBeVisible();
   await expect(page.getByText('Heizen 00:32:00 · Warmwasser 00:00:00 · Kühlen 00:00:00 · Abtauen 00:08:00 · Sonstige 00:00:00')).toBeVisible();
   await expect(page.getByText('Nur eingeschränkt beurteilbar', { exact: true })).toBeVisible();
@@ -90,6 +93,7 @@ test('cooling and partially known runs retain their own operating intervals', as
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await page.getByRole('button', { name: 'Takte & Abtauung', exact: true }).click();
   await expect(page.getByText('Nicht zugeordnete Betriebsabschnitte: 00:00:30.')).toBeVisible();
   await expect(page.locator('.diagnostics-events li').filter({ hasText: 'Betriebsart unbekannt' })).toHaveCount(1);
   await page.getByText('Abgeschlossene Läufe im Detail', { exact: true }).click();
@@ -125,10 +129,11 @@ test('short heating finding explains evidence and threshold and links a complete
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await page.getByRole('button', { name: 'Takte & Abtauung', exact: true }).click();
   const finding = page.getByRole('region', { name: 'Taktbewertung' });
   await expect(finding.getByText('1 von 2 bewertbaren abgeschlossenen Verdichterläufen waren kürzer als 10 Minuten.')).toBeVisible();
   await expect(finding.getByText(/Wiederkehrende kurze Läufe sind ein Anlass zur Prüfung/)).toBeVisible();
-  await finding.getByText('Datenbasis & Methode', { exact: true }).click();
+  await finding.getByText('Technische Details', { exact: true }).click();
   await expect(finding.getByText(/Voreinstellung: 10 Minuten/)).toBeVisible();
   await expect(finding.getByText('Auswertbare Betriebsdaten: 24:00:00 von 24:00:00 (100 %).')).toBeVisible();
   const changed = page.waitForResponse(response => response.url().includes('minimumRunMinutes=5'));
@@ -147,6 +152,7 @@ test('missing history never displays an all-clear finding', async ({ page }) => 
   await page.addInitScript(() => localStorage.setItem('heishamon-cockpit.diagnostics.v1', 'on'));
   await page.goto('/');
   await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await page.getByRole('button', { name: 'Takte & Abtauung', exact: true }).click();
   await expect(page.getByText('Nicht beurteilbar', { exact: true })).toBeVisible();
   await expect(page.getByText('Keine kurzen Verdichterläufe beobachtet', { exact: true })).toHaveCount(0);
 });
@@ -170,6 +176,7 @@ test('positive short-run evidence still warns about an open run with full covera
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await page.getByRole('button', { name: 'Takte & Abtauung', exact: true }).click();
   const finding = page.getByRole('region', { name: 'Taktbewertung' });
   await expect(finding.getByText('Nur eingeschränkt beurteilbar', { exact: true })).toBeVisible();
   await expect(finding.getByText(/Die Datenbasis ist unvollständig/)).toBeVisible();

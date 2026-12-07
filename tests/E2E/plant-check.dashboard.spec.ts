@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 async function open(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
-  await page.getByRole('button', { name: 'Anlagencheck', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Anlagencheck', exact: true })).toHaveAttribute('aria-pressed', 'true');
 }
 
 function fixture(from: number, to: number) {
@@ -117,7 +117,7 @@ test('scoped verdicts precede concrete limitations and use green red blue in eve
     return route.fulfill({ json: result });
   });
   await open(page);
-  const cycles = page.getByRole('article', { name: 'Kurze Verdichterläufe', exact: true });
+  const cycles = page.getByRole('article', { name: 'Taktverhalten', exact: true });
   const runtime = page.getByRole('article', { name: 'Betriebsdaten & Systemausfälle', exact: true });
   const energy = page.getByRole('article', { name: 'Vollständigkeit der Energiebilanz', exact: true });
   const heater = page.getByRole('article', { name: 'Gemeldeter Heizstabeinsatz', exact: true });
@@ -159,15 +159,34 @@ test('continuous operation is positive with defrost exemptions and prominent cat
     } });
   });
   await open(page);
-  const cycles = page.getByRole('article', { name: 'Kurze Verdichterläufe', exact: true });
+  const cycles = page.getByRole('article', { name: 'Taktverhalten', exact: true });
   await expect(cycles).toHaveAttribute('data-tone', 'positive');
   await expect(cycles.getByRole('heading', { level: 4 })).toHaveText(/Keine kurzen Takte im beobachteten Betrieb \(eingeschränkt beurteilbar:.*00:01:00 ohne sichere Verdichter- oder Abtauzustände; Abtauunterbrechungen ausgenommen\)/);
   await expect(cycles.getByText(/Durchgehender Betrieb nachgewiesen: 00:30:00/)).toBeVisible();
   await expect(cycles.getByText(/Es gibt keine sicher bewertbaren abgeschlossenen/)).toHaveCount(0);
+  await expect(cycles.getByText('observed-operation-v1', { exact: true })).not.toBeVisible();
+  await expect(cycles.getByText(/Regel: compressor-short-runs/)).not.toBeVisible();
+  await cycles.getByText('Technische Details', { exact: true }).click();
+  await expect(cycles.getByText('observed-operation-v1', { exact: true })).toBeVisible();
+  await expect(cycles.getByText(/Regel: compressor-short-runs/)).toBeVisible();
+  await cycles.getByText('Technische Details', { exact: true }).click();
   const category = page.getByRole('article', { name: 'Betriebsdaten & Systemausfälle', exact: true }).getByRole('heading', { level: 3 });
   await expect(category).toHaveText('Betriebsdaten & Systemausfälle');
   expect(await category.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(20);
   expect(await category.evaluate(el => Number(getComputedStyle(el).fontWeight))).toBeGreaterThanOrEqual(700);
   if (info.project.name === 'mobile') await page.setViewportSize({ width: 320, height: 760 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});
+
+test('every click on Diagnose starts on Anlagencheck', async ({ page }) => {
+  await open(page);
+  const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });
+  await page.getByRole('button', { name: 'Takte & Abtauung', exact: true }).click();
+  await nav.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Anlagencheck', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Anlagencheck', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Effizienzanalyse', exact: true }).click();
+  await nav.getByRole('button', { name: 'Anlagenmodell', exact: true }).click();
+  await nav.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Anlagencheck', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });

@@ -145,7 +145,7 @@ export function DiagnosticEfficiency() {
           </section>)}
         </details>}
         <details>
-          <summary>{t('Datenbasis & Methode')}</summary>
+          <summary>{t('Technische Details')}</summary>
           <p>{t('Es zählt die aufgezeichnete Messqualität. Keine zusätzliche 200-W-, 120-s- oder 60-s-COP-Grenze. Datenlücken und unbekannte Energie werden nicht aufgefüllt.')}</p>
           <p>{t('Eine AZ erscheint ab {0} kWh zugehörigem Strom und positiver Wärmeenergie. Gemessene Energien bleiben darunter sichtbar.', [chartNumber(result.minimumElectricalKwh)])}</p>
           <p>{t('Wärme stammt aus HeishaMon Extra; Heizstabwärme und negative Abtauwärme werden nicht hinzugeschätzt. Stromzähler müssen getrennte, passende Messgrenzen haben.')}</p>

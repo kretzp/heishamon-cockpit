@@ -233,6 +233,7 @@ function App() {
   const [editingOrder, setEditingOrder] = useState(false);
   const [chartKey, setChartKey] = useState<string | null>(null);
   const [tab, setTab] = useState('Anlagenmodell');
+  const [diagnosticsVisit, setDiagnosticsVisit] = useState(0);
   const [diagnosticsVisible, setDiagnosticsVisible] = useState(() => {
     try { return localStorage.getItem(diagnosticsVisibilityKey) === 'on'; } catch { return false; }
   });
@@ -439,6 +440,7 @@ function App() {
     </header>
     <aside className="navigation" ref={navigationRef}><Brand plantName={system?.plantName} /><nav aria-label={t("Hauptnavigation")}>{localizeText(tabs.map((name, i) => (name === 'Dallas-1-Wire' && !hasDallasValues || name === 'Diagnose' && !diagnosticsVisible) ? null : <Button key={name} onClick={() => {
           setTab(name);
+          if (name === 'Diagnose') setDiagnosticsVisit(value => value + 1);
           setEditingOrder(false);
         }} aria-current={tab === name ? 'page' : undefined}><Icon name={tabIcons[i]} />{localizeText(name)}</Button>))}<AccountMenu /></nav><p className="sidebar-note"><Icon name="lock" /> {liveControl ? localizeText('Anlagensteuerung') : curveControl ? localizeText('Heizkurvensteuerung') : liveTest ? localizeText('Begrenzter Live-Test') : simulatorControl ? localizeText('Simulatorbetrieb') : localizeText('Lesender Betrieb')}</p></aside>
     <main id="content" tabIndex={-1}>
@@ -470,7 +472,7 @@ function App() {
         {localizeText(connections)}
       </>}
       {tab === 'Verlauf' && <HistoryPanel />}
-      {tab === 'Diagnose' && diagnosticsVisible && <DiagnosticsPanel />}
+      {tab === 'Diagnose' && diagnosticsVisible && <DiagnosticsPanel key={diagnosticsVisit} />}
       {tab === 'Steuerung' && <div className="control-page">
         <SortableMetrics group="control" label={t("Steuerungsstatus")} className="control-status-grid" editing={editingOrder} keys={controlOrder} labels={controlLabels} save={layout.save} render={(key, attrs, controls) => <section key={key} {...attrs} className={'panel ' + (attrs.className ?? '')} aria-label={key === 'indoor' ? localizeText('Innen – nur lesen') : localizeText(controlLabels[key])}>{localizeText(controls)}{localizeText(controlContents[key])}</section>} />
         {simulatorControl || liveTest || liveControl ? <SimulatorControlPanel liveTest={!!liveTest} liveControl={liveControl} extendedEnabled={system?.capabilities?.includes("extendedCommands") ?? false} sterilizationEnabled={system?.capabilities?.includes("sterilizationCommands") ?? false} /> : <Unavailable>{t("Dieses Release liest ausschließlich Messwerte. Heizungssteuerung benötigt eine separate Freigabe.")}</Unavailable>}

@@ -63,7 +63,7 @@ for (const state of ['available', 'mixedSources', 'noData'] as const) {
       await expect(heat.getByText(state === 'noData' ? 'Nicht beurteilbar' : 'Getrennte Quellen: siehe Einzelwerte', { exact: true })).toBeVisible();
     }
     await expect(page.getByRole('region', { name: 'Gesamtbilanz mit Bereitschaft' }).locator('.diagnostics-az')).toHaveText(state === 'noData' ? '—' : '2,2');
-    await page.getByText('Datenbasis & Methode', { exact: true }).click();
+    await page.getByText('Technische Details', { exact: true }).click();
     await expect(page.getByText('Methode: waermewacht-energy-v2.', { exact: true })).toBeVisible();
     await expect(page.getByText(/Keine zusätzliche 200-W-, 120-s- oder 60-s-COP-Grenze/)).toBeVisible();
     if (state === 'mixedSources') {

@@ -73,7 +73,7 @@ export function CycleFindings({ details, onOpenRun }: { details: CycleDetails; o
       </ol>
     </details>
     <details>
-      <summary>{t('Datenbasis & Methode')}</summary>
+      <summary>{t('Technische Details')}</summary>
       <p>{t('Auswertbare Betriebsdaten: {0} von {1} ({2} %).',
         [duration(finding.coveredSeconds), duration(finding.expectedSeconds),
           chartNumber(finding.expectedSeconds > 0 ? finding.coveredSeconds * 100 / finding.expectedSeconds : 0)])}</p>

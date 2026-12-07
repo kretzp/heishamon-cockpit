@@ -22,7 +22,7 @@ export type Result = { from: number; to: number; methodVersion: string; findings
     combined: { unmeasuredAuxiliarySeconds: number; auxiliaryElectricalKwh: number | null; derivedModeSeconds: number } };
   heater: { activeSeconds: number; coveredSeconds: number; unknownSeconds: number; defrostSeconds: number;
     heatingSeconds: number; hotWaterSeconds: number; unclassifiedActiveSeconds: number; firstActive: number | null; lastActive: number | null } };
-const titles: Record<string, string> = { 'compressor-short-runs': 'Kurze Verdichterläufe', 'recorded-runtime-coverage': 'Betriebsdaten & Systemausfälle',
+const titles: Record<string, string> = { 'compressor-short-runs': 'Taktverhalten', 'recorded-runtime-coverage': 'Betriebsdaten & Systemausfälle',
   'recorded-energy-coverage': 'Vollständigkeit der Energiebilanz', 'recorded-heater-use': 'Gemeldeter Heizstabeinsatz' };
 const tones = { positive: { label: 'Positiv', symbol: '✓' }, negative: { label: 'Negativ', symbol: '⚠' }, neutral: { label: 'Neutral', symbol: 'ⓘ' } } as const;
 const recent = (hours: number) => { const to = Math.floor(Date.now() / 1000) * 1000; return { from: to - hours * 3600000, to }; };
@@ -89,10 +89,7 @@ export function PlantCheck() {
             <p>{t('Warnschwellen: mehr als 3 Starts pro Stunde oder mindestens 3 kritisch kurze Läufe in 24 Stunden. Abtaubedingte Starts und ihre Läufe sind ausgeschlossen. Ein kurzer Lauf allein ist noch kein Warnbefund.')}</p>
             <p>{t('Abgeschlossene Läufe mit abtaubedingtem Start: {0}. Von der Kurztaktbewertung ausgenommen.', [result.cycling.excludedDefrostRuns ?? 0])}</p>
             <p>{t('Warnzeitraum')}: {chartTime((result.cycling.assessmentFrom ?? finding.from) * 1000)} – {chartTime((result.cycling.assessmentTo ?? finding.to) * 1000)}</p>
-            {result.operation && <details><summary>{t('Nachweis des durchgehenden Betriebs')}</summary>
-              <p>{t('Nur gültige aufgezeichnete Verdichter- und Abtauzustände zählen. Abtauzeit verlängert den Nachweis nicht. Fehlende Zustände und Messlücken trennen die Abschnitte; reguläre Stopps verhindern diesen zusätzlichen positiven Befund.')}</p>
-              <p>{result.operation.methodVersion}</p>
-            </details>}
+            {result.operation && <p className="settings-help">{t('Nur gültige aufgezeichnete Verdichter- und Abtauzustände zählen. Abtauzeit verlängert den Nachweis nicht. Fehlende Zustände und Messlücken trennen die Abschnitte; reguläre Stopps verhindern diesen zusätzlichen positiven Befund.')}</p>}
             {result.cycling.shortRuns > 0 && <p>{t('Vergleiche die kurzen Läufe im Messwertverlauf mit Außentemperatur, Vorlauf/Solltemperatur und Volumenstrom. Wiederkehrende kurze Läufe sind ein Anlass zur Prüfung, keine bestätigte Störung.')}</p>}
           </>}
           {finding.ruleId === 'recorded-runtime-coverage' && <>
@@ -108,14 +105,15 @@ export function PlantCheck() {
           {finding.ruleId === 'recorded-energy-coverage' && <>
             <p>{t('Nicht bilanzierte Zeit: {0}. Unbekannte Heizstabenergiezeit: {1}.', [duration(finding.expectedSeconds - finding.coveredSeconds), duration(result.energy.combined.unmeasuredAuxiliarySeconds)])}</p>
             <dl className="diagnostics-exclusions">{result.energy.exclusions.map(exclusion => <div key={exclusion.reason}>
-              <dt>{t(diagnosticEnergyReasons[exclusion.reason] ?? exclusion.reason)}</dt><dd>{duration(exclusion.seconds)}</dd>
+              <dt>{t(diagnosticEnergyReasons[exclusion.reason] ?? 'Nicht zugeordneter Ausschlussgrund')}</dt><dd>{duration(exclusion.seconds)}</dd>
             </div>)}</dl>
             <p>{t('Heiz- und Warmwasserbilanz: Aktiver Kühlbetrieb liegt außerhalb dieser Bilanz und ist für sich keine Datenlücke.')}</p>
             {result.energy.combined.derivedModeSeconds > 0 && <p>{t('Davon mit abgeleiteter Betriebsart: {0}. In den Energien und Arbeitszahlen enthalten.', [duration(result.energy.combined.derivedModeSeconds)])}</p>}
             <p>{t('Betriebsdatenabdeckung und Energiepaarabdeckung sind unterschiedliche Größen. Fehlende Energie wird nicht ergänzt; eine niedrige Arbeitszahl allein ist kein Störungsbefund.')}</p>
             {(result.energy.exclusions.some(exclusion => exclusion.reason !== 'cooling') || result.energy.combined.unmeasuredAuxiliarySeconds > 0) &&
               <p>{t('Prüfe bei Lücken die zugehörigen Leistungsmesswerte und ihre Datenquelle. Quellenwechsel bleiben getrennt nachvollziehbar.')}</p>}
-            <p>{t('Elektrische Quelle')}: {result.energy.sources.map(source => `${source.electricalSource}:${source.generation}`).join(' · ') || '—'}</p>
+            <p>{t('Elektrische Quelle')}: {[...new Set(result.energy.sources.map(source => source.electricalSource === 'alternative-mqtt'
+              ? t('Externer Wärmepumpen-Stromzähler') : source.electricalSource === 'heishamon-extra' ? 'HeishaMon Extra' : t('Nicht eindeutig zugeordnet')))].join(' · ') || '—'}</p>
           </>}
           {finding.ruleId === 'recorded-heater-use' && <>
             <dl className="diagnostics-metrics">
@@ -132,7 +130,14 @@ export function PlantCheck() {
           </>}
           <p>{t('Abdeckung im gewählten Zeitraum: {0} von {1} ({2} %).', [duration(finding.coveredSeconds), duration(finding.expectedSeconds), chartNumber(Math.floor(finding.coveredSeconds * 1000 / finding.expectedSeconds) / 10)])}</p>
           {finding.status === 'notAssessable' && <p>{t('Fehlende Belege erlauben keine Entwarnung.')}</p>}
-          <details><summary>{t('Datenbasis & Methode')}</summary><p>{t('Regel: {0}, Methode {1}.', [finding.ruleId, finding.methodVersion])} · {finding.reasonCode}</p></details>
+          <details className="diagnostics-technical"><summary>{t('Technische Details')}</summary>
+            <p>{t('Regel: {0}, Methode {1}.', [finding.ruleId, finding.methodVersion])} · {finding.reasonCode}</p>
+            {finding.ruleId === 'compressor-short-runs' && result.operation && <p>{result.operation.methodVersion}</p>}
+            {finding.ruleId === 'recorded-energy-coverage' && <>
+              <p>{result.energy.sources.map(source => `${source.electricalSource}:${source.generation}`).join(' · ') || '—'}</p>
+              <p>{result.energy.exclusions.map(exclusion => exclusion.reason).join(' · ')}</p>
+            </>}
+          </details>
           {finding.ruleId === 'recorded-energy-coverage' ? <div className="diagnostics-links">
             {[
               ['heatPowerProduction', 'Heizen'], ['dhwPowerProduction', 'Warmwasser'],

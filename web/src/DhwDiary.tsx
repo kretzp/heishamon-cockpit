@@ -113,11 +113,11 @@ export function DhwDiary() {
           {charge.energy.unmeasuredAuxiliarySeconds > 0 && <p className="warning">{t('Heizstabstrom ist teilweise nicht gemessen. Die Bilanz enthält nur aufgezeichnete Energie.')}</p>}
           {charge.sterilizationEvidence === 'unknown' && <p>{t('Sterilisationssignal nicht vollständig aufgezeichnet; Ladungsart bleibt unbekannt.')}</p>}
           {charge.energy.derivedModeSeconds > 0 && <p>{t('Davon mit abgeleiteter Betriebsart: {0}. In den Energien und Arbeitszahlen enthalten.', [duration(charge.energy.derivedModeSeconds)])}</p>}
-          <details><summary>{t('Datenbasis & Methode')}</summary><p>{charge.sources.join(' · ') || '—'}</p></details>
+          <details><summary>{t('Technische Details')}</summary><p>{charge.sources.join(' · ') || '—'}</p></details>
           <Button onClick={() => setDetail({ from: charge.from * 1000, to: charge.to * 1000 })}>{t('Messwertverlauf öffnen')}</Button>
         </article>)}</div>
         <details>
-          <summary>{t('Datenbasis & Methode')}</summary>
+          <summary>{t('Technische Details')}</summary>
           <p>{t('Ladungen entstehen aus aktivem Warmwasserbetrieb, auch ohne zusätzlichen Verdichterstart. Stillstand beendet eine Ladung; Abtauung bleibt zugeordnet. Lange Lücken trennen unvollständige Ladungsanteile.')}</p>
           <p>{t('Ladungs-AZ = Wärme geteilt durch Lauf- und gemessenen Heizstabstrom, ohne Bereitschaft. Eine AZ erscheint ab {0} kWh zugehörigem Strom. Die Gesamt-AZ ist ein Quotient der Summen.', [number(result.minimumElectricalKwh)])}</p>
           <p>{t('Eine gemeldete Sterilisation ist kein Nachweis hygienischer Desinfektion. Eine hohe Speichertemperatur allein ersetzt das Sterilisationssignal nicht.')}</p>

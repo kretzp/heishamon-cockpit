@@ -1,4 +1,8 @@
 export const plantCheckEntries = {
+  "Nicht eindeutig zugeordnet": ["Not clearly assigned", "Attribution indéterminée", "Asignación no determinada", "Attribuzione non determinata", "Atribuição não determinada"],
+  "Technische Details": ["Technical details", "Détails techniques", "Detalles técnicos", "Dettagli tecnici", "Detalhes técnicos"],
+  "Nicht zugeordneter Ausschlussgrund": ["Unclassified exclusion reason", "Motif d’exclusion non classé", "Motivo de exclusión sin clasificar", "Motivo di esclusione non classificato", "Motivo de exclusão não classificado"],
+  "Taktverhalten": ["Cycling behaviour", "Comportement des cycles", "Comportamiento de los ciclos", "Comportamento dei cicli", "Comportamento dos ciclos"],
   "Keine kurzen Takte im beobachteten Betrieb": ["No short cycles in observed operation", "Aucun cycle court pendant le fonctionnement observé", "Sin ciclos cortos en el funcionamiento observado", "Nessun ciclo breve nel funzionamento osservato", "Sem ciclos curtos no funcionamento observado"],
   "Abtauunterbrechungen ausgenommen": ["defrost interruptions excluded", "interruptions de dégivrage exclues", "interrupciones de desescarche excluidas", "interruzioni di sbrinamento escluse", "interrupções de descongelação excluídas"],
   "{0} ohne sichere Verdichter- oder Abtauzustände": ["{0} without reliable compressor or defrost states", "{0} sans états fiables du compresseur ou du dégivrage", "{0} sin estados fiables del compresor o desescarche", "{0} senza stati affidabili del compressore o sbrinamento", "{0} sem estados fiáveis do compressor ou descongelação"],

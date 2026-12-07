@@ -15,6 +15,13 @@ Empty history never produces an all-clear. A completed regular run is not
 required for a positive finding when sustained operation is independently
 proved from recorded states, as described below.
 Default selection is the last 24 hours; at most 7 days can be selected.
+Clicking **Diagnose** opens **Anlagencheck**, including when returning from
+another diagnostic view or clicking the already active main navigation item.
+The cycling check is labelled **Taktverhalten**. Human-readable evidence,
+limitations and reasons appear directly with the verdict; internal rule IDs,
+method versions, reason codes and source identifiers are available only under
+the collapsed **Technische Details**. The sibling diagnostic views also keep
+their method identifiers under that label.
 
 Cards distinguish the verdict from data quality. The heading first states the
 result for assessable portions, followed by parenthesized limitations and their
