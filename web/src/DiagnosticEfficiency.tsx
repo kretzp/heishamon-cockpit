@@ -20,7 +20,7 @@ type Result = {
   sources: { electricalSource: string; generation: string; from: number; to: number; modes: Mode[] }[];
   exclusions: { reason: keyof typeof reasons; seconds: number }[];
 };
-const reasons = {
+export const diagnosticEnergyReasons = {
   dataGap: 'Fehlende oder nicht benachbarte Messwerte', restart: 'Neustart der Aufzeichnung',
   modeChange: 'Wechsel der Betriebsart', sourceChange: 'Wechsel der Stromquelle oder Konfiguration',
   invalidSource: 'Stromquelle nicht verlässlich aufgezeichnet', invalidPower: 'Leistungsdaten fehlen oder sind nicht verwendbar',
@@ -28,6 +28,7 @@ const reasons = {
   defrost: 'Abtauung', heater: 'Heizstabeinsatz', standby: 'Stillstand', cooling: 'Kühlbetrieb',
   unknown: 'Betriebsart unbekannt', sourceLimit: 'Zu viele Quellenwechsel: Zeitraum verkürzen',
 } as const;
+const reasons = diagnosticEnergyReasons;
 const statusLabels = { noData: 'Nicht beurteilbar', partial: 'Nur eingeschränkt beurteilbar',
   available: 'Für die erfassten Betriebsintervalle berechnet', mixedSources: 'Getrennte Quellen: siehe Einzelwerte',
   insufficientEnergy: 'Noch keine belastbare Arbeitszahl' } as const;

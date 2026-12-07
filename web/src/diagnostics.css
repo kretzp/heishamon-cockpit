@@ -75,3 +75,6 @@
   }
   .diagnostics-runtime-table .diagnostics-mobile-label { display: block; overflow-wrap: anywhere; }
 }
+.plant-check-findings { display: grid; gap: 1rem; }
+.plant-check-findings article { min-width: 0; overflow-wrap: anywhere; }
+.plant-check-findings button { white-space: normal; max-width: 100%; }

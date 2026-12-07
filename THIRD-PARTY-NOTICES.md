@@ -28,6 +28,9 @@ Cockpit-specific phase inference, long-outage exclusion and defrost-start warnin
 exclusion extend the pinned upstream method; see [diagnostics](documentation/DIAGNOSTICS.md).
 It integrates recorded power samples rather than Home Assistant counters,
 keeps gaps explicit and never invents missing auxiliary or defrost heat.
+The Cockpit-specific Anlagencheck groups these existing methods with recorded
+data-quality and auxiliary-heater signal observations. It does not port the
+weather-based or normal-DHW-charge alarm thresholds from upstream `health.py`.
 Copyright (c) 2026 Wärmewacht contributors. The full MIT notice is preserved in
 [`third-party/Waermewacht-LICENSE.txt`](third-party/Waermewacht-LICENSE.txt)
 and included by the existing package and Docker notice collection.

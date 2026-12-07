@@ -248,7 +248,11 @@ These readings describe the HeishaMon measurement boundary and do not establish 
 ## Diagnostics — cycling, defrost and efficiency
 
 In the development version, enable **Settings → Diagnostics → Show Diagnostics
-tab**. This changes only the current browser. **Takte & Abtauung** shows observed
+tab**. This changes only the current browser. **Anlagencheck** groups cycling,
+operating-data coverage, energy completeness and reported heater use, with
+evidence, per-check status and matching history links. Missing evidence is not an
+all-clear, and an active heater signal is not automatically a fault.
+**Takte & Abtauung** shows observed
 compressor starts, separate defrost-related starts, runtime and short/critical
 runs. Defrost starts remain real starts but do not trigger the short-cycle
 assessment. **Effizienzanalyse** shows separate heating and hot-water performance

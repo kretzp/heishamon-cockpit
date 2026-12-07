@@ -5,9 +5,9 @@ Baseline: Cockpit 1.2.3. Upstream reference:
 [Wärmewacht v0.23.3](https://github.com/waermewacht/integration/releases/tag/v0.23.3)
 at commit `8f8b38b58ed1c275b9f01aac61f1be0d6cd35b8c`.
 
-## Implemented scope (2026-12-06)
+## Implemented scope (2026-12-07)
 
-The development build now provides **Takte & Abtauung**, **Effizienzanalyse**
+The development build now provides **Anlagencheck**, **Takte & Abtauung**, **Effizienzanalyse**
 and **Warmwasser-Ladetagebuch**. The authoritative description of their current behavior,
 quality labels, thresholds and accounting boundary is
 [Diagnostics](DIAGNOSTICS.md). Cycling method `compressor-short-runs` version `4`
@@ -23,9 +23,15 @@ The read-only endpoints retain the existing authentication and history error
 handling. No measurement schema, device settings or control permissions change.
 
 The following sections retain the broader product proposal and future release
-acceptance plan. The broader Anlagencheck, weather-normalized
+acceptance plan. Weather-qualified heater alerts, weather-normalized
 comparisons and release/package qualification are not completed by this slice.
 No version bump or public release is implied by this consolidation.
+
+The initial Anlagencheck combines existing cycling evidence, operating-data and
+energy completeness, and separately observed heater-signal activity. It adds no
+generic low-AZ fault threshold or blanket system score. Heater meter energy and
+reported on-time are separate; an external baseline does not prove heater use.
+The broader weather/normal-charge heater rules remain future work.
 
 ## Product decision
 

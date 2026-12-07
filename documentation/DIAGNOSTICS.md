@@ -2,8 +2,58 @@
 
 This describes the implemented development build. Enable **Settings → Diagnostics
 → Show Diagnostics tab** to display **Diagnose** in the current browser. The
-views **Takte & Abtauung**, **Effizienzanalyse** and **Warmwasser-Ladetagebuch** read recorded measurements;
+views **Anlagencheck**, **Takte & Abtauung**, **Effizienzanalyse** and **Warmwasser-Ladetagebuch** read recorded measurements;
 they do not change heat-pump settings, recording or live COP calculations.
+
+## System check
+
+**Anlagencheck** groups four checks, ordered by evidence significance: warnings,
+limited coverage, not assessable, observations, then checks with no observed
+anomaly. Each card has its own status, time basis, coverage, reason code,
+versioned rule and matching history links. There is no overall system score.
+Empty history or no eligible completed runs never produces an all-clear.
+Default selection is the last 24 hours; at most 7 days can be selected.
+
+- **Cycling** reuses `compressor-short-runs` method 4 without new thresholds.
+  Counts describe the selected period, while the independent warning assessment
+  always covers the rolling 24 hours ending at the observed window end. Both
+  windows are stated. More than 3 starts/hour or at least 3 critical runs under
+  6 minutes trigger attention; defrost-related starts and runs are excluded.
+  The selected-period short-run display threshold remains 10 minutes here.
+- **Operating data** separates system outages, derived compressor runtime,
+  unknown compressor state and unknown operating mode. Unknown durations may
+  overlap and are not added as independent exclusions. Long outages remain
+  outside runtime totals. Derived runtime or incomplete coverage prevents a
+  fully measured/normal status for this check.
+- **Energy completeness** uses the existing heating/DHW balance and original
+  source-generation metadata. Non-accounted time is shown with its recorded
+  exclusion reasons. Active cooling is intentionally outside this balance, not
+  automatically missing telemetry. Energy-pair coverage differs from operating
+  data coverage. Unknown auxiliary energy and inferred energy modes remain
+  explicit; no missing energy is filled. A low AZ alone is not a fault finding.
+  Links offer both heat channels and the applicable electrical source channels.
+- **Reported auxiliary-heater use** integrates only valid non-retained
+  `internalHeaterState` slots, clipped to their recorded sampling period and the
+  selection. It never bridges a missing slot. It separates active time during
+  heating, DHW, defrost and unassigned context, plus unknown signal time. First
+  and last active bounds do not imply continuous activity between them.
+  Positive meter baseline power does not establish an active heater. Measured
+  auxiliary-channel energy over valid energy pairs is shown separately from
+  reported on-time. Active use is an observation, not an excessive-use alarm.
+
+The system check advises inspecting the matching historical measurements or
+recorder connection. It does not diagnose hardware faults, recommend device
+settings or issue commands. It does not implement Wärmewacht's weather-based or
+normal-charge auxiliary-heater alarm thresholds: those require independently
+qualified weather/charge cohorts and measurement boundaries. Open or
+unclassified hot-water charges do not create heater fault alerts.
+
+`GET /api/v1/diagnostics/findings` accepts timezone-qualified ISO-8601 `from` and
+`to`, whole-second boundaries and at most 7 days. It uses existing history
+authentication, readiness and cancellation handling. The result method is
+`plant-check-v1`, with four bounded findings; no history-table migration is
+required. Existing cycling and normalized power streams are reused, with a
+30-second overall deadline and the existing 15-second cycling-query deadline.
 
 ## Starts, runs and defrost
 
@@ -208,7 +258,7 @@ assessment. See [third-party notices](../THIRD-PARTY-NOTICES.md) and the bundled
 [Original project](https://github.com/waermewacht/integration) ·
 [Interactive demo](https://waermewacht.github.io/integration/?lang=de).
 
-The broader Anlagencheck, weather/season comparisons and
+Weather-qualified heater checks, weather/season comparisons and
 release qualification remain future work in the
 [product proposal](WAERMEWACHT-RELEASE-SPEC.md). This document does not announce a
 new release or change the current installed version.
