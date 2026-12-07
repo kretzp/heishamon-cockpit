@@ -78,7 +78,7 @@ public static class PlantCheckAnalysis
             && cycling.CoveredSeconds > 0;
         if (sustained) cycleStatus = cycling.CoveredSeconds < expected || operation!.UnknownSeconds > 0 ? "partial" : "normal";
         PlantFinding[] findings = [
-            new(cycling.RuleId, cycling.MethodVersion, cycleStatus, sustained ? "observedContinuousOperation" : cycling.ReasonCode,
+            new(cycling.RuleId, cycling.MethodVersion, cycleStatus, sustained ? "observedLongRuns" : cycling.ReasonCode,
                 sustained ? from : cycling.AssessmentFrom, sustained ? to : cycling.AssessmentTo,
                 cycling.CoveredSeconds, cycling.ExpectedSeconds, "compressorFrequency"),
             new("recorded-runtime-coverage", "1", runtimeStatus, runtimeStatus == "normal" ? "complete" : "missingOrDerived",

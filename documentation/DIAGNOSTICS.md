@@ -47,12 +47,14 @@ and bold; the scoped verdict and its parenthesized limitations follow beneath.
   windows are stated. More than 3 starts/hour or at least 3 critical runs under
   6 minutes trigger attention; defrost-related starts and runs are excluded.
   The selected-period short-run display threshold remains 10 minutes here.
-  The system check additionally uses `observed-operation-v1`: at least 10 minutes
+  The system check additionally uses `observed-operation-v2`: at least 10 minutes
   of original valid non-defrost compressor running states in one observed chain,
   clipped to the selected window and current time. Recorded defrost interruptions
   pause this counter but add no qualifying time. Unknown compressor/defrost
-  states and physical gaps reset it; regular off states reset it and prevent
-  this additional continuous-operation finding in that selection. Total daily
+  states, physical gaps and regular off states reset the current chain, but do
+  not erase an already proven long segment. Individual regular stops therefore
+  do not prevent this positive finding when no regular short runs or warning
+  are present. The displayed stop count remains explicit. Total daily
   runtime and inferred runtime cannot provide this evidence.
   With this evidence, no regular short runs and no existing warning, the card
   is green **Keine kurzen Takte im beobachteten Betrieb**, even when there are

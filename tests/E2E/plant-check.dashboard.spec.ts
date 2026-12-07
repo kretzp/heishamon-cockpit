@@ -150,11 +150,11 @@ test('plant check reports errors and retries without blocking the diagnosis navi
 test('continuous operation is positive with defrost exemptions and prominent category headings', async ({ page }, info) => {
   await page.route('**/api/v1/diagnostics/findings?*', route => {
     const result = fixture(1796598000, 1796601600);
-    result.findings[0].status = 'partial'; result.findings[0].reasonCode = 'observedContinuousOperation';
+    result.findings[0].status = 'partial'; result.findings[0].reasonCode = 'observedLongRuns';
     result.findings[0].from = result.from; result.findings[0].coveredSeconds = 3540;
     result.cycling.eligibleRuns = 0; result.cycling.shortRuns = 0;
     return route.fulfill({ json: { ...result,
-      operation: { sustainedOperation: true, longestRunningSeconds: 1800, regularStops: 0, unknownSeconds: 60, minimumSeconds: 600, methodVersion: 'observed-operation-v1' },
+      operation: { sustainedOperation: true, longestRunningSeconds: 1800, regularStops: 1, unknownSeconds: 60, minimumSeconds: 600, methodVersion: 'observed-operation-v2' },
       cycling: { ...result.cycling, hasIncompleteRuns: true, assessmentFrom: result.to - 86400, assessmentTo: result.to, evaluatedStarts: 0 },
     } });
   });
@@ -162,12 +162,13 @@ test('continuous operation is positive with defrost exemptions and prominent cat
   const cycles = page.getByRole('article', { name: 'Taktverhalten', exact: true });
   await expect(cycles).toHaveAttribute('data-tone', 'positive');
   await expect(cycles.getByRole('heading', { level: 4 })).toHaveText(/Keine kurzen Takte im beobachteten Betrieb \(eingeschränkt beurteilbar:.*00:01:00 ohne sichere Verdichter- oder Abtauzustände; Abtauunterbrechungen ausgenommen\)/);
-  await expect(cycles.getByText(/Durchgehender Betrieb nachgewiesen: 00:30:00/)).toBeVisible();
+  await expect(cycles.getByText(/Langer Verdichterlauf nachgewiesen: 00:30:00/)).toBeVisible();
+  await expect(cycles.getByText(/Reguläre Stopps im gewählten Zeitraum: 1/)).toBeVisible();
   await expect(cycles.getByText(/Es gibt keine sicher bewertbaren abgeschlossenen/)).toHaveCount(0);
-  await expect(cycles.getByText('observed-operation-v1', { exact: true })).not.toBeVisible();
+  await expect(cycles.getByText('observed-operation-v2', { exact: true })).not.toBeVisible();
   await expect(cycles.getByText(/Regel: compressor-short-runs/)).not.toBeVisible();
   await cycles.getByText('Technische Details', { exact: true }).click();
-  await expect(cycles.getByText('observed-operation-v1', { exact: true })).toBeVisible();
+  await expect(cycles.getByText('observed-operation-v2', { exact: true })).toBeVisible();
   await expect(cycles.getByText(/Regel: compressor-short-runs/)).toBeVisible();
   await cycles.getByText('Technische Details', { exact: true }).click();
   const category = page.getByRole('article', { name: 'Betriebsdaten & Systemausfälle', exact: true }).getByRole('heading', { level: 3 });

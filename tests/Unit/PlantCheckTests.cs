@@ -87,9 +87,9 @@ public sealed class PlantCheckTests
     public void ObservedContinuousOperationCanBePositiveWithoutCompletedRuns()
     {
         var (c, e) = Inputs();
-        var r = PlantCheckAnalysis.Evaluate(0, 60, c, e, new(60, 0, 0, 0, 0, 0, null, null), new(600, 0, 0, 600));
+        var r = PlantCheckAnalysis.Evaluate(0, 60, c, e, new(60, 0, 0, 0, 0, 0, null, null), new(600, 1, 0, 600));
         var finding = r.Findings.Single(f => f.RuleId == "compressor-short-runs");
-        Assert.Equal("normal", finding.Status); Assert.Equal("observedContinuousOperation", finding.ReasonCode);
+        Assert.Equal("normal", finding.Status); Assert.Equal("observedLongRuns", finding.ReasonCode);
         Assert.Equal(0, r.Cycling.EligibleRuns); Assert.True(r.Operation.SustainedOperation);
         Assert.Equal(0, finding.From); Assert.Equal(60, finding.To);
     }
@@ -101,8 +101,8 @@ public sealed class PlantCheckTests
     {
         var (c, e) = Inputs();
         c = c with { ShortCycling = c.ShortCycling with { Status = warning ? "attention" : "observedShortRuns", ShortRuns = shortRuns } };
-        var r = PlantCheckAnalysis.Evaluate(0, 60, c, e, new(60, 0, 0, 0, 0, 0, null, null), new(600, 0, 0, 600));
-        Assert.NotEqual("observedContinuousOperation", r.Findings.Single(f => f.RuleId == "compressor-short-runs").ReasonCode);
+        var r = PlantCheckAnalysis.Evaluate(0, 60, c, e, new(60, 0, 0, 0, 0, 0, null, null), new(600, 1, 0, 600));
+        Assert.NotEqual("observedLongRuns", r.Findings.Single(f => f.RuleId == "compressor-short-runs").ReasonCode);
     }
 
     [Theory]

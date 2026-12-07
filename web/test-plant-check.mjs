@@ -47,8 +47,8 @@ test('active heater and cooling-only balance remain observations without fault j
 test('recorded sustained operation is positive without completed regular runs and still exposes gaps', () => {
   const {finding,data}=fixture('compressor-short-runs');
   data.cycling.eligibleRuns=0;data.cycling.excludedDefrostRuns=8;data.cycling.evaluatedStarts=0;
-  data.operation={sustainedOperation:true,longestRunningSeconds:1800,unknownSeconds:60,minimumSeconds:600,regularStops:0};
-  finding.reasonCode='observedContinuousOperation';
+  data.operation={sustainedOperation:true,longestRunningSeconds:1800,unknownSeconds:60,minimumSeconds:600,regularStops:1};
+  finding.reasonCode='observedLongRuns';
   const v=plantCheckVerdict(finding,data);
   assert.equal(v.tone,'positive');assert.equal(v.title,'Keine kurzen Takte im beobachteten Betrieb');
   assert.ok(v.limitation.includes('Messabdeckung'));assert.ok(v.limitation.includes('00:01:00 ohne sichere Verdichter- oder Abtauzustände'));

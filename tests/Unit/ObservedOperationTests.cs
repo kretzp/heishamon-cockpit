@@ -65,7 +65,8 @@ public sealed class ObservedOperationTests
         for (var t = 0; t <= 660; t += 30) a.Observe(t == 600
             ? F(t, false) with { Phase = "defrost" } : F(t));
         Assert.Equal(1, a.Finish().RegularStops);
-        Assert.False(a.Finish().SustainedOperation);
+        Assert.True(a.Finish().SustainedOperation);
+        Assert.Equal(600, a.Finish().LongestRunningSeconds);
     }
 
     [Fact]
@@ -75,4 +76,13 @@ public sealed class ObservedOperationTests
         for (var t = 0; t <= 1200; t += 30) a.Observe(F(t));
         Assert.Equal(300, a.Finish().LongestRunningSeconds); Assert.False(a.Finish().SustainedOperation);
     }
+    [Fact]
+    public void RegularStopsKeepLongEvidenceButNeverJoinShortRuns()
+    {
+        var a = new ObservedOperationAnalysis(0, 660);
+        for (var t = 0; t <= 660; t += 30) a.Observe(F(t, t != 300));
+        Assert.Equal(330, a.Finish().LongestRunningSeconds);
+        Assert.Equal(1, a.Finish().RegularStops); Assert.False(a.Finish().SustainedOperation);
+    }
+
 }

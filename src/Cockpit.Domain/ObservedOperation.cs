@@ -2,8 +2,8 @@ namespace Cockpit.Domain;
 
 public sealed record ObservedOperationEvidence(long LongestRunningSeconds, int RegularStops, long UnknownSeconds, int MinimumSeconds)
 {
-    public bool SustainedOperation => LongestRunningSeconds >= MinimumSeconds && RegularStops == 0;
-    public string MethodVersion => "observed-operation-v1";
+    public bool SustainedOperation => LongestRunningSeconds >= MinimumSeconds;
+    public string MethodVersion => "observed-operation-v2";
 }
 
 // Original recorded states only: defrost pauses the counter; ordinary off and

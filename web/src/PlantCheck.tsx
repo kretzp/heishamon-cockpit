@@ -82,15 +82,16 @@ export function PlantCheck() {
           <span className="plant-check-tone"><span aria-hidden="true">{tones[verdict.tone].symbol}</span> {t(tones[verdict.tone].label)}</span>
           <h4 className="plant-check-verdict">{verdict.title}{verdict.limitation && <> <span className="plant-check-limitation">({verdict.limitation})</span></>}</h4>
           {finding.ruleId === 'compressor-short-runs' && <>
-            {finding.reasonCode === 'observedContinuousOperation' && result.operation?.sustainedOperation
-              ? <p>{t('Durchgehender Betrieb nachgewiesen: {0} aufgezeichnete Laufzeit ohne regulären Stopp, Abtauunterbrechungen ausgenommen. Mindestnachweis: {1}.', [duration(result.operation.longestRunningSeconds), duration(result.operation.minimumSeconds)])}</p>
+            {finding.reasonCode === 'observedLongRuns' && result.operation?.sustainedOperation
+              ? <p>{t('Langer Verdichterlauf nachgewiesen: {0} aufgezeichnete Laufzeit, Abtauunterbrechungen ausgenommen. Mindestnachweis: {1}.', [duration(result.operation.longestRunningSeconds), duration(result.operation.minimumSeconds)])}</p>
               : result.cycling.eligibleRuns > 0 ? <p>{t('{0} von {1} bewertbaren abgeschlossenen Verdichterläufen waren kürzer als {2} Minuten.', [result.cycling.shortRuns, result.cycling.eligibleRuns, result.cycling.minimumRunSeconds / 60])}</p>
               : <p>{t('Es gibt keine sicher bewertbaren abgeschlossenen Verdichterläufe ohne abtaubedingten Start.')}</p>}
+            {result.operation && <p>{t('Reguläre Stopps im gewählten Zeitraum: {0}. Einzelne Stopps heben einen belegten langen Lauf ohne Kurzläufe nicht auf.', [result.operation.regularStops])}</p>}
             <p>{t('Warnprüfung der letzten 24 Stunden ohne Abtaustarts: {0} kritisch kurze Läufe, maximal {1} Starts innerhalb einer Stunde.', [result.cycling.assessmentCriticalRuns ?? 0, result.cycling.maxStartsPerHour ?? 0])}</p>
             <p>{t('Warnschwellen: mehr als 3 Starts pro Stunde oder mindestens 3 kritisch kurze Läufe in 24 Stunden. Abtaubedingte Starts und ihre Läufe sind ausgeschlossen. Ein kurzer Lauf allein ist noch kein Warnbefund.')}</p>
             <p>{t('Abgeschlossene Läufe mit abtaubedingtem Start: {0}. Von der Kurztaktbewertung ausgenommen.', [result.cycling.excludedDefrostRuns ?? 0])}</p>
             <p>{t('Warnzeitraum')}: {chartTime((result.cycling.assessmentFrom ?? finding.from) * 1000)} – {chartTime((result.cycling.assessmentTo ?? finding.to) * 1000)}</p>
-            {result.operation && <p className="settings-help">{t('Nur gültige aufgezeichnete Verdichter- und Abtauzustände zählen. Abtauzeit verlängert den Nachweis nicht. Fehlende Zustände und Messlücken trennen die Abschnitte; reguläre Stopps verhindern diesen zusätzlichen positiven Befund.')}</p>}
+            {result.operation && <p className="settings-help">{t('Nur gültige aufgezeichnete Verdichter- und Abtauzustände zählen. Abtauzeit verlängert den Nachweis nicht. Fehlende Zustände, Messlücken und reguläre Stopps trennen die Läufe; bereits belegte lange Laufzeiten bleiben erhalten. Reguläre Kurzläufe und Warnungen haben Vorrang.')}</p>}
             {result.cycling.shortRuns > 0 && <p>{t('Vergleiche die kurzen Läufe im Messwertverlauf mit Außentemperatur, Vorlauf/Solltemperatur und Volumenstrom. Wiederkehrende kurze Läufe sind ein Anlass zur Prüfung, keine bestätigte Störung.')}</p>}
           </>}
           {finding.ruleId === 'recorded-runtime-coverage' && <>

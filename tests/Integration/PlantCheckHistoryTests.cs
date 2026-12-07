@@ -98,7 +98,7 @@ public sealed partial class DiagnosticEfficiencyTests
         var result = await store.PlantCheckAsync(Start, Start.AddSeconds(1200), new(0), default);
         Assert.True(result.Operation.SustainedOperation); Assert.Equal(870, result.Operation.LongestRunningSeconds);
         Assert.Equal(0, result.Cycling.EligibleRuns); Assert.Equal(0, result.Cycling.EvaluatedStarts);
-        Assert.Equal("observedContinuousOperation", result.Findings.Single(f => f.RuleId == "compressor-short-runs").ReasonCode);
+        Assert.Equal("observedLongRuns", result.Findings.Single(f => f.RuleId == "compressor-short-runs").ReasonCode);
         Assert.Equal("normal", result.Findings.Single(f => f.RuleId == "compressor-short-runs").Status);
         Assert.Equal("notAssessable", result.Cycling.Status);
         Assert.Equal(Start.ToUnixTimeSeconds(), result.Findings.Single(f => f.RuleId == "compressor-short-runs").From);
@@ -114,7 +114,7 @@ public sealed partial class DiagnosticEfficiencyTests
         var result = await store.PlantCheckAsync(Start, Start.AddSeconds(630), new(0), default);
         Assert.False(result.Operation.SustainedOperation); Assert.Equal(300, result.Operation.LongestRunningSeconds);
         Assert.Equal(30, result.Operation.UnknownSeconds);
-        Assert.NotEqual("observedContinuousOperation", result.Findings.Single(f => f.RuleId == "compressor-short-runs").ReasonCode);
+        Assert.NotEqual("observedLongRuns", result.Findings.Single(f => f.RuleId == "compressor-short-runs").ReasonCode);
     }
 
     [Fact]
@@ -129,7 +129,30 @@ public sealed partial class DiagnosticEfficiencyTests
         Assert.Equal(360, result.Operation.UnknownSeconds);
         Assert.Equal(360, result.Runtime.SystemOutageSeconds);
         var finding = result.Findings.Single(f => f.RuleId == "compressor-short-runs");
-        Assert.Equal("partial", finding.Status); Assert.Equal("observedContinuousOperation", finding.ReasonCode);
+        Assert.Equal("partial", finding.Status); Assert.Equal("observedLongRuns", finding.ReasonCode);
         Assert.True(finding.CoveredSeconds < finding.ExpectedSeconds);
     }
+    [Theory]
+    [InlineData(false, 1200, 0)]
+    [InlineData(true, 600, 360)]
+    public async Task LongObservedRunRemainsPositiveAfterRegularStopAndKeepsGaps(bool gap, long longest, long unknown)
+    {
+        using var store = Open(); await store.InitializeAsync(default);
+        await Seed(61, (i, v) => v["compressorFrequency"] = i >= 40 && i < 44 ? 0 : 35);
+        if (gap) {
+            var first = Start.ToUnixTimeSeconds();
+            await Sql($"DELETE FROM Samples WHERE Time>={first + 600} AND Time<{first + 960}");
+        }
+        var to = Start.AddSeconds(1800);
+        var original = await store.CyclesAsync(Start, to, default);
+        var result = await store.PlantCheckAsync(Start, to, new(0), default);
+        Assert.True(result.Operation.SustainedOperation); Assert.Equal(1, result.Operation.RegularStops);
+        Assert.Equal(longest, result.Operation.LongestRunningSeconds); Assert.Equal(unknown, result.Operation.UnknownSeconds);
+        Assert.Equal(0, result.Cycling.ShortRuns);
+        var finding = result.Findings.Single(f => f.RuleId == "compressor-short-runs");
+        Assert.Equal("observedLongRuns", finding.ReasonCode); Assert.Equal(gap ? "partial" : "normal", finding.Status);
+        Assert.Equal(unknown, result.Runtime.SystemOutageSeconds);
+        Assert.Equal(original.ShortCycling, result.Cycling);
+    }
+
 }

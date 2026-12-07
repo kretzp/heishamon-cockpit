@@ -17,7 +17,7 @@ export function plantCheckVerdict(finding: Finding, result: Result): Verdict {
       if (missing > 0) reasons.push(coverage());
       if (cycling.hasIncompleteRuns) reasons.push(t('nicht vollständig beobachtete Verdichterläufe'));
       if (finding.status === 'attention') return finish('negative', t('Auffälliges Taktverhalten erkannt'), true);
-      if (covered && cycling.shortRuns === 0 && result.operation?.sustainedOperation && finding.reasonCode === 'observedContinuousOperation') {
+      if (covered && cycling.shortRuns === 0 && result.operation?.sustainedOperation && finding.reasonCode === 'observedLongRuns') {
         if (result.operation.unknownSeconds > 0) reasons.push(t('{0} ohne sichere Verdichter- oder Abtauzustände', [duration(result.operation.unknownSeconds)]));
         reasons.push(t('Abtauunterbrechungen ausgenommen'));
         return finish('positive', t('Keine kurzen Takte im beobachteten Betrieb'));
