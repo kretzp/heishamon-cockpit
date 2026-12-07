@@ -23,7 +23,7 @@ function fixture(from: number, to: number) {
     cycling: { eligibleRuns: 4, shortRuns: 3, minimumRunSeconds: 600, assessmentCriticalRuns: 3, maxStartsPerHour: 4, excludedDefrostRuns: 8 },
     runtime: { systemOutageSeconds: 600, derivedRuntimeSeconds: 120, unknownOperatingSeconds: 30, unknownCompressorSeconds: 600 },
     energy: { validSeconds: expectedSeconds - 900, exclusions: [{ reason: 'invalidPower', seconds: 900 }], sources: [{ electricalSource: 'alternative-mqtt', generation: '1' }], combined: { unmeasuredAuxiliarySeconds: 30, auxiliaryElectricalKwh: null, derivedModeSeconds: 60 } },
-    heater: { activeSeconds: 300, coveredSeconds: expectedSeconds - 30, unknownSeconds: 30, defrostSeconds: 120, heatingSeconds: 120, hotWaterSeconds: 60, unclassifiedActiveSeconds: 0, firstActive: from + 600, lastActive: from + 1200 },
+    heater: { activeSeconds: 300, coveredSeconds: expectedSeconds - 30, unknownSeconds: 30, defrostSeconds: 120, heatingSeconds: 120, hotWaterSeconds: 60, unclassifiedActiveSeconds: 0, firstActive: (from + 600) as number | null, lastActive: (from + 1200) as number | null },
   };
 }
 
@@ -55,12 +55,14 @@ test('plant check explains ranked findings, coverage and heater evidence on mobi
     return route.fulfill({ json: fixture(Date.parse(url.searchParams.get('from')!) / 1000, Date.parse(url.searchParams.get('to')!) / 1000) });
   });
   await open(page);
-  await expect(page.getByRole('article').first().getByRole('heading', { name: 'Kurze Verdichterläufe', exact: true })).toBeVisible();
+  await expect(page.getByRole('article').first().getByRole('heading', { name: 'Auffälliges Taktverhalten erkannt', exact: true })).toBeVisible();
   const runtime = page.getByRole('article', { name: 'Betriebsdaten & Systemausfälle', exact: true });
   await expect(runtime.getByText('00:10:00', { exact: true })).toHaveCount(2);
   await expect(runtime.getByText(/Unbekannte Zeiten können sich überschneiden/)).toBeVisible();
   const heater = page.getByRole('article', { name: 'Gemeldeter Heizstabeinsatz', exact: true });
   await expect(heater.getByText('00:05:00', { exact: true })).toBeVisible();
+  await expect(heater).toHaveAttribute('data-tone', 'neutral');
+  await expect(heater).toHaveCSS('border-left-color', 'rgb(36, 90, 199)');
   await expect(heater.getByText(/Ein positiver Zusatzkanal allein beweist keinen eingeschalteten Heizstab/)).toBeVisible();
   if (info.project.name === 'mobile') await page.setViewportSize({ width: 320, height: 760 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -98,9 +100,40 @@ test('missing plant-check evidence never becomes an all-clear', async ({ page })
     return route.fulfill({ json: result });
   });
   await open(page);
-  await expect(page.getByRole('article').getByText(/Nicht beurteilbar$/)).toHaveCount(4);
+  await expect(page.getByRole('article').getByRole('heading', { name: /nicht beurteilbar:/ })).toHaveCount(4);
+  await expect(page.locator('.plant-check-findings article[data-tone="neutral"]')).toHaveCount(4);
   await expect(page.getByText('Fehlende Belege erlauben keine Entwarnung.', { exact: true })).toHaveCount(4);
   await expect(page.getByText('In dieser Prüfung unauffällig', { exact: true })).toHaveCount(0);
+});
+
+test('scoped verdicts precede concrete limitations and use green red blue in every theme', async ({ page }, info) => {
+  await page.route('**/api/v1/diagnostics/findings?*', route => {
+    const result = fixture(1796598000, 1796601600);
+    result.findings[0].status = 'partial'; result.findings[0].coveredSeconds = 3540;
+    result.cycling.shortRuns = 0;
+    Object.assign(result.cycling, { hasIncompleteRuns: true });
+    result.findings[3].status = 'partial'; result.heater.activeSeconds = 0;
+    result.heater.firstActive = null; result.heater.lastActive = null;
+    return route.fulfill({ json: result });
+  });
+  await open(page);
+  const cycles = page.getByRole('article', { name: 'Kurze Verdichterläufe', exact: true });
+  const runtime = page.getByRole('article', { name: 'Betriebsdaten & Systemausfälle', exact: true });
+  const energy = page.getByRole('article', { name: 'Vollständigkeit der Energiebilanz', exact: true });
+  const heater = page.getByRole('article', { name: 'Gemeldeter Heizstabeinsatz', exact: true });
+  await expect(cycles.getByRole('heading')).toHaveText(/Keine kurzen Läufe.*\(eingeschränkt beurteilbar:.*Messabdeckung.*nicht vollständig beobachtete/);
+  await expect(runtime.getByRole('heading')).toHaveText(/Systemausfall von 00:10:00 erkannt \(eingeschränkt beurteilbar:.*00:02:00 abgeleitete Laufzeit/);
+  await expect(energy.getByRole('heading')).toHaveText(/Bilanz für erfasste Energiepaare nachvollziehbar \(eingeschränkt beurteilbar: 00:15:00 nicht bilanziert; 00:01:00 mit abgeleiteter Betriebsart; 00:00:30 Heizstabenergie unbekannt\)/);
+  await expect(heater.getByRole('heading')).toHaveText('Kein aktives Heizstabsignal beobachtet (eingeschränkt beurteilbar: Heizstabsignal während 00:00:30 unbekannt)');
+  for (const [theme, red, green] of [['Hell','rgb(180, 35, 50)','rgb(23, 100, 53)'],['Dunkel','rgb(255, 154, 164)','rgb(140, 219, 171)'],['Nordisch','rgb(172, 51, 73)','rgb(50, 99, 71)']]) {
+    await page.getByRole('button', { name: theme, exact: true }).click();
+    await expect(runtime).toHaveCSS('border-left-color', red);
+    await expect(energy).toHaveCSS('border-left-color', green);
+    await expect(heater).toHaveAttribute('data-tone','positive');
+    await expect(cycles).toHaveAttribute('data-tone','positive');
+  }
+  if (info.project.name === 'mobile') await page.setViewportSize({ width: 320, height: 760 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
 
 test('plant check reports errors and retries without blocking the diagnosis navigation', async ({ page }) => {

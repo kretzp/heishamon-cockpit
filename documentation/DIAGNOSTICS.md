@@ -14,6 +14,23 @@ versioned rule and matching history links. There is no overall system score.
 Empty history or no eligible completed runs never produces an all-clear.
 Default selection is the last 24 hours; at most 7 days can be selected.
 
+Cards distinguish the verdict from data quality. The heading first states the
+result for assessable portions, followed by parenthesized limitations and their
+concrete reasons: missing duration/coverage, inferred runtime or operating mode,
+unknown heater energy or unavailable heater flags. A green check and **Positiv**
+badge identify a positive scoped result, a red warning and **Negativ** identify
+an evidenced warning such as a system outage, and a blue information symbol and
+**Neutral** identify observations or missing assessment evidence. These colors
+are supported in all themes and are accompanied by text and symbols.
+
+Thus a partially recorded off heater signal can read "Kein aktives Heizstabsignal
+beobachtet (eingeschränkt beurteilbar: Heizstabsignal während 00:19:30 unbekannt)"
+in green, without claiming that the heater was off during missing time. Active
+heater use stays blue, not a fault. A defrost-only set with no eligible regular
+runs remains blue. Energy judged traceable for recorded valid pairs does not
+certify meter calibration or a complete system balance. The API's existing
+coverage status and all underlying calculation rules remain unchanged.
+
 - **Cycling** reuses `compressor-short-runs` method 4 without new thresholds.
   Counts describe the selected period, while the independent warning assessment
   always covers the rolling 24 hours ending at the observed window end. Both

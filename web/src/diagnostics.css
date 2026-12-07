@@ -78,3 +78,9 @@
 .plant-check-findings { display: grid; gap: 1rem; }
 .plant-check-findings article { min-width: 0; overflow-wrap: anywhere; }
 .plant-check-findings button { white-space: normal; max-width: 100%; }
+.plant-check-findings article[data-tone=positive] { --finding-color: var(--success); }
+.plant-check-findings article[data-tone=negative] { --finding-color: var(--danger); }
+.plant-check-findings article[data-tone=neutral] { --finding-color: var(--blue); }
+.plant-check-findings article[data-tone] { border-inline-start: .35rem solid var(--finding-color); background: color-mix(in srgb, var(--finding-color) 6%, var(--card)); }
+.plant-check-tone { display: inline-flex; gap: .4rem; align-items: center; padding: .2rem .6rem; border: 1px solid currentColor; border-radius: 1rem; color: var(--finding-color); font-weight: 650; }
+.plant-check-limitation { font-weight: 400; }

@@ -9,11 +9,12 @@ import { useLanguage } from './i18n/Language';
 import { WaermewachtCredits } from './WaermewachtCredits';
 import type { CycleDetails } from './CycleFindings';
 import { diagnosticEnergyReasons } from './DiagnosticEfficiency';
+import { plantCheckVerdict } from './plantCheckVerdict';
 
 const MetricChartDialog = lazy(() => import('./charts/MetricChartDialog'));
-type Finding = { ruleId: string; methodVersion: string; status: 'attention' | 'partial' | 'notAssessable' | 'observed' | 'normal';
+export type Finding = { ruleId: string; methodVersion: string; status: 'attention' | 'partial' | 'notAssessable' | 'observed' | 'normal';
   reasonCode: string; from: number; to: number; coveredSeconds: number; expectedSeconds: number; metricKey: string };
-type Result = { from: number; to: number; methodVersion: string; findings: Finding[]; cycling: CycleDetails['shortCycling'];
+export type Result = { from: number; to: number; methodVersion: string; findings: Finding[]; cycling: CycleDetails['shortCycling'];
   runtime: { systemOutageSeconds: number; derivedRuntimeSeconds: number; unknownOperatingSeconds: number; unknownCompressorSeconds: number };
   energy: { validSeconds: number; sources: { electricalSource: string; generation: string }[];
     exclusions: { reason: keyof typeof diagnosticEnergyReasons; seconds: number }[];
@@ -22,9 +23,7 @@ type Result = { from: number; to: number; methodVersion: string; findings: Findi
     heatingSeconds: number; hotWaterSeconds: number; unclassifiedActiveSeconds: number; firstActive: number | null; lastActive: number | null } };
 const titles: Record<string, string> = { 'compressor-short-runs': 'Kurze Verdichterläufe', 'recorded-runtime-coverage': 'Betriebsdaten & Systemausfälle',
   'recorded-energy-coverage': 'Vollständigkeit der Energiebilanz', 'recorded-heater-use': 'Gemeldeter Heizstabeinsatz' };
-const states = { attention: 'Prüfung empfohlen', partial: 'Nur eingeschränkt beurteilbar', notAssessable: 'Nicht beurteilbar',
-  observed: 'Beobachtung', normal: 'In dieser Prüfung unauffällig' } as const;
-const symbols = { attention: '⚠', partial: '◐', notAssessable: '?', observed: 'ⓘ', normal: '✓' } as const;
+const tones = { positive: { label: 'Positiv', symbol: '✓' }, negative: { label: 'Negativ', symbol: '⚠' }, neutral: { label: 'Neutral', symbol: 'ⓘ' } } as const;
 const recent = (hours: number) => { const to = Math.floor(Date.now() / 1000) * 1000; return { from: to - hours * 3600000, to }; };
 const input = (ms: number) => new Date(ms).toISOString().slice(0, 19);
 
@@ -74,9 +73,12 @@ export function PlantCheck() {
       {!failed && !result && <p role="status">{t('Diagnosedaten werden geladen.')}</p>}
       {result && <>
         <p>{t('Gewählter Zeitraum')}: {chartTime(result.from * 1000)} – {chartTime(result.to * 1000)}</p>
-        <div className="plant-check-findings">{result.findings.map(finding => <article key={finding.ruleId} className="diagnostics-finding" data-status={finding.status} aria-label={t(titles[finding.ruleId])}>
-          <h3>{t(titles[finding.ruleId])}</h3>
-          <p className="diagnostics-finding-status"><span aria-hidden="true">{symbols[finding.status]}</span> {t(states[finding.status])}</p>
+        <div className="plant-check-findings">{result.findings.map(finding => {
+          const verdict = plantCheckVerdict(finding, result);
+          return <article key={finding.ruleId} className="diagnostics-finding" data-status={finding.status} data-tone={verdict.tone} aria-label={t(titles[finding.ruleId])}>
+          <p className="field-note">{t(titles[finding.ruleId])}</p>
+          <span className="plant-check-tone"><span aria-hidden="true">{tones[verdict.tone].symbol}</span> {t(tones[verdict.tone].label)}</span>
+          <h3>{verdict.title}{verdict.limitation && <> <span className="plant-check-limitation">({verdict.limitation})</span></>}</h3>
           {finding.ruleId === 'compressor-short-runs' && <>
             {result.cycling.eligibleRuns > 0 ? <p>{t('{0} von {1} bewertbaren abgeschlossenen Verdichterläufen waren kürzer als {2} Minuten.', [result.cycling.shortRuns, result.cycling.eligibleRuns, result.cycling.minimumRunSeconds / 60])}</p>
               : <p>{t('Es gibt keine sicher bewertbaren abgeschlossenen Verdichterläufe ohne abtaubedingten Start.')}</p>}
@@ -133,7 +135,7 @@ export function PlantCheck() {
                 ? [['heatPowerConsumption', 'Heizstrom'], ['dhwPowerConsumption', 'Warmwasserstrom']] : []),
             ].map(([metricKey, label]) => <Button key={metricKey} onClick={() => setDetail({ ...finding, metricKey, label })}>{t('Messwertverlauf öffnen')} · {t(label)}</Button>)}
           </div> : <Button onClick={() => setDetail(finding)}>{t('Messwertverlauf öffnen')}</Button>}
-        </article>)}</div>
+        </article>; })}</div>
       </>}
     </section>
     <WaermewachtCredits />
