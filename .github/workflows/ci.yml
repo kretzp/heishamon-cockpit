@@ -149,3 +149,4 @@ jobs:
       - run: npm run test:charts
       - run: npm run test:themes
       - run: npm run test:languages
+      - run: node --test test-heater-check.mjs

@@ -17,6 +17,8 @@ public sealed partial class SqliteHistoryStore
             return new HeaterDayWindow(date.ToString("yyyy-MM-dd"), EnergyCalendar.Midnight(date).ToUnixTimeSeconds(), EnergyCalendar.Midnight(date.AddDays(1)).ToUnixTimeSeconds());
         }).ToArray();
         var mild = new MildHeaterAnalysis(windows);
+        var weatherSignal = new HeaterSignalAnalysis(windows[0].From, windows[^1].To);
+        var dhwSignal = new HeaterSignalAnalysis(end - 30 * 86400L, end);
         var charges = new DhwHeaterAnalysis(end - 30 * 86400L, end);
         var diary = new DhwChargeAnalysis(Math.Max(0, end - 31 * 86400L), end, charges.Add);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -25,9 +27,10 @@ public sealed partial class SqliteHistoryStore
         try
         {
             await foreach (var row in DiagnosticFrames(Math.Max(0, end - 31 * 86400L), end, true, deadline.Token, true))
-            { mild.Observe(row); diary.Observe(row); }
+            { mild.Observe(row); diary.Observe(row); weatherSignal.Observe(row); dhwSignal.Observe(row); }
             diary.Finish();
-            return new(mild.Finish(), charges.Finish());
+            return new(mild.Finish() with { Signal = weatherSignal.Finish() },
+                charges.Finish() with { Signal = dhwSignal.Finish() });
         }
         finally { readers.Release(); }
     }

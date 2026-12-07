@@ -298,10 +298,32 @@ defrost electricity and auxiliary-channel consumption with the flag off are
 shown separately. Unknown flags leave energy unclassified. No nominal heater
 power, baseline subtraction or delayed-counter allowance is applied. Existing
 energy/AZ calculations remain unchanged, including defrost and off-signal
-auxiliary consumption. Source/generation changes prevent a combined verdict;
+auxiliary consumption. Source/generation changes prevent a combined energy verdict;
 technical identifiers remain collapsed. Missing or excluded evidence produces
 scoped titles with concrete parenthesized limitations. Data loading is separate
 from the original four cards and failures can be retried.
+
+Both cards independently observe the recorded internal-heater flag over their
+entire card window: all seven completed calendar days for the weather card,
+and all 30 elapsed days for the DHW card, including energetically excluded
+portions and reported sterilization. At least one valid recorded flag interval,
+with no observed active interval anywhere in that window, permits a green
+**Kein Heizstabeinsatz in belegten Abschnitten beobachtet**, even when the energy
+comparison is unavailable due to source configurations, weather, missing meters
+or insufficient charges. A warning or proven active heater energy takes priority.
+Any observed active flag prevents this additional no-use finding; it does not
+by itself establish excessive use. No valid flag evidence remains neutral.
+
+This is a scoped signal finding, not a reconstruction of missing energy or an
+all-clear for unknown periods. Flag coverage, active time and unknown flag time
+are shown separately in hh:mm:ss; missing flag time also limits the heading.
+The energy comparison remains independently labelled and colored with its own
+unchanged cohort, thresholds, exclusions and source limitations. Different
+recorded configuration generations are described as such; they do not prove a
+physical meter replacement or heater use. A cross-generation percentage stays
+undefined. The API's existing per-card Status/ReasonCode still describe the
+energy assessment; new Signal evidence supports the separate displayed verdict.
+Neither source changes nor gaps are hidden by a positive signal finding.
 
 **Heater in mild weather:** seven complete Europe/Berlin calendar days before
 the local date of the selected end, excluding that date, irrespective of the
@@ -348,7 +370,7 @@ existing authentication/readiness/error handling, a 30-second cancellation
 deadline and the existing bounded-reader semaphore. Historical ends are
 supported; future ends are clipped to now. It streams at most 31 days without
 writing samples or caches and returns seven weather rows plus bounded aggregate
-charge evidence (`heater-checks-v1`, `heater-mild-weather-v1`,
+charge evidence (`heater-checks-v2`, `heater-mild-weather-v1`,
 `heater-normal-dhw-v1`). It sends no device commands.
 
 ## API, attribution and remaining work

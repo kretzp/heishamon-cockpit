@@ -6,6 +6,7 @@ public sealed record DhwHeaterCheck(long From, long To, string Status, string Re
     double DefrostKwh, double OffSignalKwh, double? SharePercent, long DerivedSeconds,
     IReadOnlyList<HeaterChargeExclusion> Exclusions, IReadOnlyList<string> Sources)
 {
+    public HeaterSignalEvidence? Signal { get; init; }
     public string MethodVersion => "heater-normal-dhw-v1";
     public int MinimumCharges => 10;
     public double ThresholdPercent => 10;
@@ -66,5 +67,5 @@ public sealed class DhwHeaterAnalysis(long from, long to)
 
 public sealed record HeaterChecksResult(MildHeaterCheck MildWeather, DhwHeaterCheck NormalDhw)
 {
-    public string MethodVersion => "heater-checks-v1";
+    public string MethodVersion => "heater-checks-v2";
 }

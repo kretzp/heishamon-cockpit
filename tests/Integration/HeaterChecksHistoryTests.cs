@@ -83,4 +83,50 @@ public sealed partial class DiagnosticEfficiencyTests
         Assert.DoesNotContain(r.MildWeather.Days, d => d.Date == "2026-01-02");
     }
 
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 30)]
+    public async Task HeaterSignalEvidenceIncludesEnergyExcludedPartsAndPreservesUnknownSlots(bool active, long activeSeconds)
+    {
+        using var store = Open(); await store.InitializeAsync(default);
+        await Seed(9, (i, v) => {
+            if (i == 3) v.Remove("internalHeaterState");
+            if (i == 5 && active) v["internalHeaterState"] = 1;
+            // No alternative meters or sterilization flag: not an energy-qualified cohort.
+            v["threeWayValveState"] = 1; v["heatPowerProduction"] = 0; v["dhwPowerProduction"] = 3000;
+        });
+        var r = await store.HeaterChecksAsync(Start.AddDays(1), default);
+        foreach (var signal in new[] { r.MildWeather.Signal!, r.NormalDhw.Signal! }) {
+            Assert.Equal(240, signal.CoveredSeconds); Assert.Equal(activeSeconds, signal.ActiveSeconds);
+            Assert.Equal(signal.ExpectedSeconds - 240, signal.UnknownSeconds);
+        }
+        Assert.Equal(0, r.NormalDhw.EligibleCharges); Assert.Equal("notAssessable", r.NormalDhw.Status);
+        Assert.Equal(7 * 86400, r.MildWeather.Signal!.ExpectedSeconds);
+        Assert.Equal(30 * 86400, r.NormalDhw.Signal!.ExpectedSeconds);
+    }
+
+    [Fact]
+    public async Task SourcesStayIncomparableWhileRecordedHeaterSignalRemainsOff()
+    {
+        using var store = Open(); await store.InitializeAsync(default);
+        await Seed(41, (i, v) => {
+            Alternative(v, generation: i < 20 ? 1 : 2, heater: 20); v["sterilizationState"] = 0;
+            if (i % 4 is 1 or 2) { v["threeWayValveState"] = 1; v["heatPowerProduction"] = 0; v["dhwPowerProduction"] = 3000; }
+        });
+        var r = await store.HeaterChecksAsync(Start.AddSeconds(1200), default);
+        Assert.Equal("sourceChanges", r.NormalDhw.ReasonCode); Assert.Equal("notAssessable", r.NormalDhw.Status);
+        Assert.Null(r.NormalDhw.SharePercent); Assert.Equal(2, r.NormalDhw.Sources.Count);
+        Assert.Equal(1200, r.NormalDhw.Signal!.CoveredSeconds); Assert.Equal(0, r.NormalDhw.Signal.ActiveSeconds);
+        Assert.Equal(0, r.NormalDhw.ProvenKwh); Assert.True(r.NormalDhw.OffSignalKwh > 0);
+    }
+
+    [Fact]
+    public async Task EmptyHeaterCheckHasNoSignalEvidenceForPositiveObservation()
+    {
+        using var store = Open(); await store.InitializeAsync(default);
+        var r = await store.HeaterChecksAsync(Start, default);
+        Assert.Equal(0, r.MildWeather.Signal!.CoveredSeconds); Assert.Equal(0, r.NormalDhw.Signal!.CoveredSeconds);
+        Assert.Equal(r.NormalDhw.Signal.ExpectedSeconds, r.NormalDhw.Signal.UnknownSeconds);
+    }
+
 }

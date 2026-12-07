@@ -7,6 +7,7 @@ public sealed record MildHeaterCheck(long From, long To, string Status, string R
     int AssessedHeatingDays, int ExcludedDays, double ProvenKwh, double DefrostKwh, double OffSignalKwh,
     long UnknownSeconds, IReadOnlyList<MildHeaterDay> Days, IReadOnlyList<string> Sources)
 {
+    public HeaterSignalEvidence? Signal { get; init; }
     public string MethodVersion => "heater-mild-weather-v1";
     public double MildFromC => 5;
     public double ThresholdKwh => 2;

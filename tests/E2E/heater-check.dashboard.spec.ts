@@ -58,8 +58,12 @@ test('insufficient heater evidence is neutral and the reason is visible without 
 test('heater checks use independent read-only bounded API and show their fixed windows', async ({ page }) => {
   const pending = page.waitForResponse(r => r.url().includes('/api/v1/diagnostics/heaters?'));
   await open(page); const response = await pending; expect(response.ok()).toBeTruthy();
-  const result = await response.json(); expect(result.methodVersion).toBe('heater-checks-v1');
-  expect(result.mildWeather.days).toHaveLength(7); expect(result.normalDhw.to-result.normalDhw.from).toBe(30*86400);
+  const result = await response.json(); expect(result.methodVersion).toBe('heater-checks-v2');
+  expect(result.mildWeather.days).toHaveLength(7);
+  for (const card of [result.mildWeather, result.normalDhw]) {
+    expect(card.signal.expectedSeconds).toBe(card.to - card.from);
+    expect(card.signal.coveredSeconds + card.signal.unknownSeconds).toBe(card.signal.expectedSeconds);
+  } expect(result.normalDhw.to-result.normalDhw.from).toBe(30*86400);
   const invalid = await page.request.get('/api/v1/diagnostics/heaters?to=2026-01-02T00:00:00.001Z');
   expect(invalid.status()).toBe(400); expect((await invalid.json()).errorCode).toBe('invalid_heater_check_range');
   const malformed = await page.request.get('/api/v1/diagnostics/heaters?to=2026-01-02T00:00:00'); expect(malformed.status()).toBe(400);
@@ -75,4 +79,35 @@ test('failed independent heater loading leaves the other checks available and ca
   const error = page.getByRole('alert').filter({ hasText: 'Heizstabprüfungen konnten nicht geladen werden.' });
   await error.getByRole('button', { name: 'Neu laden', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Heizstab bei mildem Wetter', exact: true })).toBeVisible();
+});
+
+test('no heater signal in recorded portions stays positive despite source changes and gaps', async ({ page }, info) => {
+  const f = fixture();
+  const off = { coveredSeconds: 86400, activeSeconds: 0, unknownSeconds: 3600, expectedSeconds: 90000 };
+  const json = { ...f, normalDhw: { ...f.normalDhw, status: 'notAssessable', reasonCode: 'sourceChanges',
+    sources: ['alternative-mqtt:1', 'alternative-mqtt:2'], provenKwh: 0, defrostKwh: 0, sharePercent: null, signal: off } };
+  await page.route('**/api/v1/diagnostics/heaters?*', route => route.fulfill({ json }));
+  await open(page);
+  const dhw = page.getByRole('region', { name: 'Heizstab bei normalen Warmwasserladungen', exact: true });
+  await expect(dhw).toHaveAttribute('data-tone', 'positive');
+  await expect(dhw.getByRole('heading', { level: 4 })).toContainText('Kein Heizstabeinsatz in belegten Abschnitten beobachtet');
+  await expect(dhw.getByRole('heading', { level: 4 })).toContainText('01:00:00 ohne gültiges Heizstabsignal');
+  await expect(dhw.getByText(/Gespeicherte Konfigurationsstände der Strommessung: 2/)).toBeVisible();
+  await expect(dhw.getByText(/Energievergleich nicht gemeinsam bewertbar/)).toBeVisible();
+  await expect(dhw.getByText('—', { exact: true }).first()).toBeVisible();
+  await expect(dhw.locator('.heater-energy-assessment')).toHaveCSS('color', 'rgb(36, 90, 199)');
+  if (info.project.name === 'mobile') await page.setViewportSize({ width: 320, height: 760 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});
+
+test('source changes in excluded charges do not invalidate the comparable energy cohort', async ({ page }) => {
+  const f = fixture(); f.normalDhw.status = 'normal'; f.normalDhw.reasonCode = 'belowThreshold';
+  f.normalDhw.provenKwh = .1; f.normalDhw.sharePercent = 1; f.normalDhw.excludedCharges = 1;
+  f.normalDhw.exclusions = [{ reason: 'sourceChanges', count: 1 }];
+  await page.route('**/api/v1/diagnostics/heaters?*', route => route.fulfill({ json: f }));
+  await open(page);
+  const dhw = page.getByRole('region', { name: 'Heizstab bei normalen Warmwasserladungen', exact: true });
+  await expect(dhw).toHaveAttribute('data-tone', 'positive');
+  await expect(dhw.getByText('Ladungen mit Quellenwechsel sind vom Energievergleich ausgeschlossen.', { exact: true })).toBeVisible();
+  await expect(dhw.locator('.heater-energy-assessment')).toHaveAttribute('data-energy-status', 'normal');
 });
