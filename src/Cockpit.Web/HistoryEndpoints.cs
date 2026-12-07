@@ -10,6 +10,9 @@ public static class HistoryEndpoints
     public static void MapHistory(this WebApplication app)
     {
         app.MapGet("/api/v1/storage", (HistoryWorker recorder) => recorder.Status);
+        app.MapGet("/api/v1/diagnostics/dhw", async (HttpContext context, IHistoryStore store, HistoryWorker recorder) =>
+            await Handle(context, recorder, async () => Results.Ok(await store.DhwChargesAsync(
+                Date(context, "from"), Date(context, "to"), context.RequestAborted))));
         app.MapGet("/api/v1/diagnostics/efficiency", async (HttpContext context, IHistoryStore store, HistoryWorker recorder, IConfiguration configuration) =>
             await Handle(context, recorder, async () => Results.Ok(await store.DiagnosticEfficiencyAsync(
                 Date(context, "from"), Date(context, "to"),

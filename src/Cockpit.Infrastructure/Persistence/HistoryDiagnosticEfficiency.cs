@@ -17,72 +17,81 @@ public sealed partial class SqliteHistoryStore
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(30)); token = deadline.Token;
         var start = from.ToUnixTimeSeconds(); var end = to.ToUnixTimeSeconds();
-        var schedule = Volatile.Read(ref timeline);
-        var first = Math.Max(0, start - CompressorRunTracker.GapToleranceSeconds - schedule.MaximumSeconds);
         var analysis = new PeriodEfficiencyAnalysis(start, end, policy.MinimumElectricalKwh);
         await readers.WaitAsync(token);
         try
         {
-            await using var db = new HistoryDb(options);
-            // Unfiltered source metadata also detects missing leading markers
-            // when external powers or a configuration generation were recorded.
-            var firstMarker = await db.Samples.Where(s => s.Key == "alternativePowerEnabled"
-                || s.Key == "alternativePowerGeneration" || s.Key == "alternativeHeatpumpPower" || s.Key == "alternativeHeaterPower")
-                .Select(s => (long?)s.Time).MinAsync(token);
-            // Seed persisted historical context so selecting a window inside a
-            // DHW-origin defrost cannot silently relabel that defrost as heat.
-            var prior = await (from valve in db.Samples
-                join thaw in db.Samples on valve.Time equals thaw.Time
-                where valve.Key == "threeWayValveState" && thaw.Key == "defrostState"
-                    && valve.Time < first && valve.Quality == 1 && !valve.Retained && (valve.Value == 0 || valve.Value == 1)
-                    && thaw.Quality == 1 && !thaw.Retained && thaw.Value == 0
-                orderby valve.Time descending
-                select new { Valve = valve.Value, Mode = db.Samples
-                    .Where(mode => mode.Time == valve.Time && mode.Key == "operatingMode"
-                        && mode.Quality == 1 && !mode.Retained && mode.Value >= 0 && mode.Value <= 8)
-                    .Select(mode => mode.Value).FirstOrDefault() }).FirstOrDefaultAsync(token);
-            string? lastMode = prior is null ? null : prior.Valve == 1 ? "dhw" : prior.Mode is 1 or 5 or 7 ? "cooling" : "heat";
-            // Keep at most a short unresolved block, rather than a month of power frames.
-            var frames = new List<PowerFrame>();
-            var phases = new List<CyclePhase>();
-            PowerFrame? previousFrame = null;
-            void Flush()
-            {
-                var assigned = CyclePhaseAssignment.Assign(phases).ToDictionary(p => p.From);
-                foreach (var frame in frames)
-                {
-                    var phase = assigned[frame.Time];
-                    var energyMode = phase.Phase switch {
-                        "heating" => "heat", "hotWater" => "dhw", "cooling" => "cooling",
-                        "defrost" => lastMode ?? "heat", _ => lastMode ?? "heat"
-                    };
-                    var observation = DiagnosticObservation(frame, firstMarker, energyMode, phase.Phase == "defrost", phase.Phase is "unknown" or "gap" or "outage") with { DerivedMode = phase.Derived };
-                    if (phase.Phase is "heating" or "hotWater" or "cooling") lastMode = energyMode;
-                    analysis.Observe(observation);
-                }
-                frames.Clear();
-                var last = phases.LastOrDefault();
-                phases.Clear();
-                if (last is not null) phases.Add(last);
-            }
-            await foreach (var frame in PowerFrames(CopKeys, first, end + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds, token))
-            {
-                if (previousFrame is { } previous && previous.End < frame.Time)
-                    phases.Add(new(previous.End, frame.Time, "gap"));
-                // Standby still has an energy mode; missing compressor data is a gap.
-                var phase = frame.Values[6] is null ? "gap" : frame.Values[7] == 1 ? "defrost"
-                    : frame.Values[10] == 1 ? "hotWater"
-                    : frame.Values[10] == 0 ? frame.Values[9] is 1 or 5 or 7 ? "cooling" : "heating" : "unknown";
-                phases.Add(new(frame.Time, frame.End, phase, frame.Values[3], frame.Values[4], frame.Values[7] == 1));
-                frames.Add(frame);
-                previousFrame = frame;
-                if (phase is not ("gap" or "unknown") || frame.End - frames[0].Time > CompressorRunTracker.GapToleranceSeconds)
-                    Flush();
-            }
-            Flush();
+            await foreach (var row in DiagnosticFrames(start, end, false, token)) analysis.Observe(row.Energy);
             return analysis.Finish();
         }
         finally { readers.Release(); }
+    }
+
+    private async IAsyncEnumerable<DiagnosticFrame> DiagnosticFrames(long start, long end, bool details,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token)
+    {
+        var schedule = Volatile.Read(ref timeline);
+        var first = Math.Max(0, start - CompressorRunTracker.GapToleranceSeconds - schedule.MaximumSeconds);
+        await using var db = new HistoryDb(options);
+        // Unfiltered source metadata also detects missing leading markers
+        // when external powers or a configuration generation were recorded.
+        var firstMarker = await db.Samples.Where(s => s.Key == "alternativePowerEnabled"
+            || s.Key == "alternativePowerGeneration" || s.Key == "alternativeHeatpumpPower" || s.Key == "alternativeHeaterPower")
+            .Select(s => (long?)s.Time).MinAsync(token);
+        // Seed persisted historical context so selecting a window inside a
+        // DHW-origin defrost cannot silently relabel that defrost as heat.
+        var prior = await (from valve in db.Samples
+            join thaw in db.Samples on valve.Time equals thaw.Time
+            where valve.Key == "threeWayValveState" && thaw.Key == "defrostState"
+                && valve.Time < first && valve.Quality == 1 && !valve.Retained && (valve.Value == 0 || valve.Value == 1)
+                && thaw.Quality == 1 && !thaw.Retained && thaw.Value == 0
+            orderby valve.Time descending
+            select new { Valve = valve.Value, Mode = db.Samples
+                .Where(mode => mode.Time == valve.Time && mode.Key == "operatingMode"
+                    && mode.Quality == 1 && !mode.Retained && mode.Value >= 0 && mode.Value <= 8)
+                .Select(mode => mode.Value).FirstOrDefault() }).FirstOrDefaultAsync(token);
+        string? lastMode = prior is null ? null : prior.Valve == 1 ? "dhw" : prior.Mode is 1 or 5 or 7 ? "cooling" : "heat";
+        // Keep at most a short unresolved block, rather than a month of power frames.
+        var frames = new List<PowerFrame>();
+        var phases = new List<CyclePhase>();
+        PowerFrame? previousFrame = null;
+        IEnumerable<DiagnosticFrame> Flush()
+        {
+            var assigned = CyclePhaseAssignment.Assign(phases).ToDictionary(p => p.From);
+            foreach (var frame in frames)
+            {
+                var phase = assigned[frame.Time];
+                var energyMode = phase.Phase switch {
+                    "heating" => "heat", "hotWater" => "dhw", "cooling" => "cooling",
+                    "defrost" => lastMode ?? "heat", _ => lastMode ?? "heat"
+                };
+                var observation = DiagnosticObservation(frame, firstMarker, energyMode, phase.Phase == "defrost", phase.Phase is "unknown" or "gap" or "outage") with { DerivedMode = phase.Derived };
+                if (phase.Phase is "heating" or "hotWater" or "cooling") lastMode = energyMode;
+                bool? Flag(int index) => frame.Values[index] is 0 or 1 ? frame.Values[index] == 1 : null;
+                var temperature = details && frame.Values[15] is { } temp && double.IsFinite(temp) ? temp : (double?)null;
+                yield return new(observation, phase.Phase, temperature, details ? Flag(16) : null,
+                    Flag(8), frame.Values[6] is { } frequency ? frequency > 0 : null);
+            }
+            frames.Clear();
+            var last = phases.LastOrDefault();
+            phases.Clear();
+            if (last is not null) phases.Add(last);
+        }
+        await foreach (var frame in PowerFrames(details ? [.. CopKeys, "dhwTemperature", "sterilizationState"] : CopKeys, first, end + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds, token))
+        {
+            if (previousFrame is { } previous && previous.End < frame.Time)
+                phases.Add(new(previous.End, frame.Time, "gap"));
+            // Standby still has an energy mode; missing compressor data is a gap.
+            var phase = frame.Values[6] is null ? "gap" : frame.Values[7] == 1 ? "defrost"
+                : frame.Values[10] == 1 ? "hotWater"
+                : frame.Values[10] == 0 ? frame.Values[9] is 1 or 5 or 7 ? "cooling" : "heating" : "unknown";
+            phases.Add(new(frame.Time, frame.End, phase, frame.Values[3], frame.Values[4], frame.Values[7] == 1));
+            frames.Add(frame);
+            previousFrame = frame;
+            if (phase is not ("gap" or "unknown") || frame.End - frames[0].Time > CompressorRunTracker.GapToleranceSeconds)
+                foreach (var row in Flush()) yield return row;
+        }
+        foreach (var row in Flush()) yield return row;
     }
 
     private static EfficiencyObservation DiagnosticObservation(PowerFrame frame, long? firstMarker, string phase, bool defrost, bool unknown)

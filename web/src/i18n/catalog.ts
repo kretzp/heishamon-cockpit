@@ -1,3 +1,4 @@
+import { dhwEntries } from './dhwEntries.ts';
 import { aboutEntries } from './aboutEntries.ts';
 import { mcpEntries } from './mcpEntries.ts';
 import { plantEntries } from './plantEntries.ts';
@@ -19,6 +20,7 @@ export const catalog: Record<string, readonly [string, string, string, string, s
   ...plantEntries,
   ...aboutEntries,
   ...diagnosticEntries,
+  ...dhwEntries,
   'Tagesmittel aus gültigen aufgezeichneten Außentemperaturen. Fehlende Messungen werden nicht ergänzt.': ['Daily mean of valid recorded outdoor temperatures. Missing readings are not filled in.', 'Moyenne quotidienne des températures extérieures valides enregistrées. Les mesures manquantes ne sont pas complétées.', 'Media diaria de las temperaturas exteriores válidas registradas. No se rellenan las mediciones ausentes.', 'Media giornaliera delle temperature esterne valide registrate. Le misure mancanti non vengono integrate.', 'Média diária das temperaturas exteriores válidas registadas. As medições em falta não são preenchidas.'],
   'Kachelfarben': ['Tile colours', 'Couleurs des cases', 'Colores de las casillas', 'Colori delle celle', 'Cores dos blocos'],
   'Durchschnittstemperatur': ['Average temperature', 'Température moyenne', 'Temperatura media', 'Temperatura media', 'Temperatura média'],

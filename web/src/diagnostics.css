@@ -51,6 +51,10 @@
 .diagnostics-runtime-table td, .diagnostics-metrics dd { font-variant-numeric: tabular-nums; }
 
 .diagnostics-mobile-label { display: none; }
+.dhw-charges { display: grid; gap: 1rem; }
+.dhw-charge-data { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
+.dhw-charge-data dd { margin: .2rem 0 0; font-variant-numeric: tabular-nums; }
+.dhw-charges article, .dhw-charges details { min-width: 0; overflow-wrap: anywhere; }
 .diagnostics-runtime-value { white-space: nowrap; }
 @media (max-width: 40rem) {
   .diagnostics-runtime-quality .diagnostics-table-scroll { overflow: visible; }

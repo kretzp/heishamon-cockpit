@@ -2,7 +2,7 @@
 
 This describes the implemented development build. Enable **Settings → Diagnostics
 → Show Diagnostics tab** to display **Diagnose** in the current browser. The
-views **Takte & Abtauung** and **Effizienzanalyse** read recorded measurements;
+views **Takte & Abtauung**, **Effizienzanalyse** and **Warmwasser-Ladetagebuch** read recorded measurements;
 they do not change heat-pump settings, recording or live COP calculations.
 
 ## Starts, runs and defrost
@@ -137,6 +137,56 @@ floored to one decimal so partial data cannot appear as 100%. Partial coverage o
 unknown auxiliary energy keeps a visible partial-balance notice. These values
 describe the observed scope, not a complete annual/system balance.
 
+## Hot-water charge diary
+
+**Warmwasser-Ladetagebuch** detects individual active DHW charges independently
+of compressor starts. A heating-to-DHW transition without a compressor stop can
+therefore start a charge. Tank-valve standby alone does not. A known transition
+to heating/cooling or known idle with no thermal delivery or heater activity
+ends it. DHW-origin defrost remains part of the charge, including its observed
+compressor pauses; an unrelated heating-origin defrost creates no DHW charge.
+
+The diary uses the same streaming phase assignment and energy observations as
+the period-efficiency view. Short unresolved gaps up to 300 seconds can keep a
+charge together but are marked incomplete; longer gaps terminate an uncertain
+portion and a later DHW portion starts without a claimed observed beginning.
+Missing data at the end of a selection never extends a charge over a long
+outage. Selecting inside an existing charge or its defrost displays only the
+clipped, explicitly partial portion. Derived boundaries are not observed edges.
+
+Each entry shows start/end, elapsed duration in the selected window, reliably
+assigned duration, start/end/highest tank temperature and maximum minus start
+temperature in kelvins. Times use hh:mm:ss. Charge duration is distinct from
+compressor runtime: it includes the associated defrost and any explicitly
+marked short uncertain portions. Unobserved temperatures remain unknown; a
+selected partial charge does not invent an original start temperature.
+
+The charge balance integrates original, valid power pairs. Its AZ is heat /
+(running electricity + measured heater electricity), without standby. Defrost
+electricity is already part of that balance. No delayed-counter allowance is
+applied to timestamped power. The per-charge minimum is **0.2 kWh**, following
+Wärmewacht's `charge_ratio`, rather than the period view's 0.5 kWh. Below that
+minimum, energy remains visible and the ratio stays unknown; a fully observed
+low-energy charge is not falsely labelled incomplete. Aggregate AZ uses summed
+energy across all detected portions, not a mean of charge ratios.
+
+Measured heater energy is separate from the on/off heater signal. An active
+signal cannot fill a missing meter value. Unknown auxiliary energy, invalid
+powers and gaps remain visible as partial balances. Sources and their recorded
+configuration generations can be inspected per charge.
+
+The optional `sterilizationState` (HeishaMon TOP69) distinguishes a reported
+sterilization from a normal or unclassified charge. Missing flag coverage remains
+unknown; high tank temperature alone does not establish sterilization. A reported
+flag is not proof of hygienic disinfection. No charge creates an automatic device
+command, heater recommendation or fault alarm.
+
+At most the latest **100 entries** are displayed, newest first. Counts, measured
+energy and aggregate AZ use all detected portions in the selected window. Empty
+history is not evidence that no charging occurred. Each entry links to the
+existing tank-temperature history chart. The layout fits mobile screens and the
+texts are available in all six application languages.
+
 ## API, attribution and remaining work
 
 `GET /api/v1/diagnostics/cycles` accepts `from`, `to` and optional
@@ -144,7 +194,10 @@ describe the observed scope, not a complete annual/system balance.
 **compressor-short-runs**, method **4**. `GET /api/v1/diagnostics/efficiency`
 accepts `from` and `to`, with a maximum window of 31 days and whole-second
 boundaries. Both require ISO-8601 timestamps with a timezone and use existing history authentication, readiness,
-validation and cancellation handling. They do not send device commands.
+validation and cancellation handling. `GET /api/v1/diagnostics/dhw` accepts
+`from` and `to` for at most 31 days with whole-second boundaries, uses the same
+authentication/readiness/cancellation handling and returns method
+**dhw-charges-v1**. None of these endpoints sends device commands.
 
 Under **Über**, HeishaMon acknowledgements precede Wärmewacht acknowledgements.
 The diagnostic methods adapt selected parts of
@@ -155,7 +208,7 @@ assessment. See [third-party notices](../THIRD-PARTY-NOTICES.md) and the bundled
 [Original project](https://github.com/waermewacht/integration) ·
 [Interactive demo](https://waermewacht.github.io/integration/?lang=de).
 
-The DHW charging diary, broader Anlagencheck, weather/season comparisons and
+The broader Anlagencheck, weather/season comparisons and
 release qualification remain future work in the
 [product proposal](WAERMEWACHT-RELEASE-SPEC.md). This document does not announce a
 new release or change the current installed version.

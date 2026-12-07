@@ -9,6 +9,14 @@ commit `8f8b38b58ed1c275b9f01aac61f1be0d6cd35b8c`:
 `ratio`), `runtime.py` (`_book`, `_running`), `runs.py` (`RunTracker.mode`),
 `profiles_heishamon.py`, `runs.py` (`RunTracker`), `cycling.py` (`cycle_stats`,
 `max_starts_per_hour`) and the 0.5-kWh minimum in `const.py`.
+The DHW charge diary also adapts the charge-boundary/defrost handling,
+maximum-minus-start temperature lift and 0.2-kWh charge minimum from
+`charges.py` (`Charge`, `ChargeTracker`, `charge_ratio`). Unlike delayed
+Home Assistant counters, Cockpit integrates timestamped power directly, closes
+known idle charges and uses the observed sterilization flag rather than a
+temperature-only inference. The implementation and comparison cases are in
+`DhwCharges.cs`, `HistoryDhwCharges.cs`, `DhwChargeTests.cs` and
+`DhwDiaryHistoryTests.cs`.
 The independent C# implementation is in `PeriodEfficiency.cs`,
 `HistoryDiagnosticEfficiency.cs`, `CycleAnalysis.cs`, `CompressorRunTracker.cs`
 and `HistoryCycles.cs`;

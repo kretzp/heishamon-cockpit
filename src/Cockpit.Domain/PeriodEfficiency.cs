@@ -108,9 +108,12 @@ public sealed class PeriodEfficiencyAnalysis(long from, long to, double minimumE
         if (a.DerivedMode) mode.DerivedModeSeconds += seconds;
     }
 
-    public PeriodEfficiencyResult Finish()
+    public PeriodEfficiencyResult Finish() => Finish(to);
+
+    public PeriodEfficiencyResult Finish(long end)
     {
-        Exclude("dataGap", cursor ?? from, to);
+        var until = Math.Clamp(end, from, to);
+        Exclude("dataGap", cursor ?? from, until);
         var uncertain = excluded.Any(pair => pair.Value > 0 && pair.Key is not ("standby" or "cooling" or "defrost" or "heater"));
         var groups = sources.Select(pair => new EfficiencySourceResult(pair.Key.Source, pair.Key.Generation,
             pair.Value.From, pair.Value.To, pair.Value.Modes.Where(m => m.Key != "cooling").Select(m => Result(m.Key, m.Value, m.Value.Observed, false)).ToArray())).ToArray();
@@ -124,7 +127,7 @@ public sealed class PeriodEfficiencyAnalysis(long from, long to, double minimumE
         all.StandbyWattSeconds += cooling.StandbyWattSeconds;
         all.Seconds += cooling.Seconds;
         all.DerivedModeSeconds += cooling.DerivedModeSeconds;
-        return new(from, to, to - from, all.Seconds, modes, groups,
+        return new(from, until, until - from, all.Seconds, modes, groups,
             excluded.Where(pair => pair.Value > 0).Select(pair => new EfficiencyExclusion(pair.Key, pair.Value)).ToArray()) {
                 MinimumElectricalKwh = minimumElectricalKwh,
                 Combined = Result("combined", all, observed.Values.Sum(), sources.Count > 1, uncertain, true)

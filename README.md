@@ -253,7 +253,9 @@ compressor starts, separate defrost-related starts, runtime and short/critical
 runs. Defrost starts remain real starts but do not trigger the short-cycle
 assessment. **Effizienzanalyse** shows separate heating and hot-water performance
 factors, a combined balance including standby electricity, and measured energy
-and coverage. Both views use the same short-section operating-mode assignment;
+and coverage. **Warmwasser-Ladetagebuch** lists individual DHW charges with
+temperatures, duration, energy, AZ and observed heater/sterilization evidence.
+Partial charges and missing data remain explicit. All views share the same operating-mode assignment;
 missing energy is never filled in.
 
 Measured and derived runtimes are shown separately and included once. Unknown

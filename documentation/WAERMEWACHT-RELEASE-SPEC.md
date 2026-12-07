@@ -7,8 +7,8 @@ at commit `8f8b38b58ed1c275b9f01aac61f1be0d6cd35b8c`.
 
 ## Implemented scope (2026-12-06)
 
-The development build now provides **Takte & Abtauung** and
-**Effizienzanalyse**. The authoritative description of their current behavior,
+The development build now provides **Takte & Abtauung**, **Effizienzanalyse**
+and **Warmwasser-Ladetagebuch**. The authoritative description of their current behavior,
 quality labels, thresholds and accounting boundary is
 [Diagnostics](DIAGNOSTICS.md). Cycling method `compressor-short-runs` version `4`
 and energy method `waermewacht-energy-v3` use recorded valid, non-retained data.
@@ -19,15 +19,22 @@ short/critical assessment with defrost-start exclusion, shared short-section mod
 inference, long-outage runtime exclusion, measured/derived/excluded durations,
 separate heating/DHW and combined performance factors, source provenance,
 hh:mm:ss durations, mobile runtime layout, and HeishaMon/Wärmewacht credits.
-The two read-only endpoints retain the existing authentication and history error
+The read-only endpoints retain the existing authentication and history error
 handling. No measurement schema, device settings or control permissions change.
 
 The following sections retain the broader product proposal and future release
-acceptance plan. The DHW charging diary, broader Anlagencheck, weather-normalized
+acceptance plan. The broader Anlagencheck, weather-normalized
 comparisons and release/package qualification are not completed by this slice.
 No version bump or public release is implied by this consolidation.
 
 ## Product decision
+
+The implemented DHW diary (method `dhw-charges-v1`) reuses normalized historical
+mode and power observations, keeps defrost in the originating charge, shows
+partial/uncertain bounds, source provenance and measured heater energy, and uses
+the observed sterilization signal rather than a temperature-only assumption.
+Its 0.2-kWh display minimum does not turn low-energy complete observations into
+data gaps. UI details are limited to 100 while aggregates cover all charges.
 
 Give operators a place to answer three questions: What changed? What evidence
 supports it? What should I inspect next? The Cockpit already shows measurements,

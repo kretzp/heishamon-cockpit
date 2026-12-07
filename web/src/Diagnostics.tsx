@@ -11,6 +11,7 @@ import { diagnosticDuration as duration } from './diagnosticDuration';
 import { CycleRuntimeQuality } from './CycleRuntimeQuality';
 import { DiagnosticEfficiency } from './DiagnosticEfficiency';
 import { WaermewachtCredits } from './WaermewachtCredits';
+import { DhwDiary } from './DhwDiary';
 
 const MetricChartDialog = lazy(() => import('./charts/MetricChartDialog'));
 const hour = 3600000;
@@ -37,13 +38,14 @@ const utcInput = (ms: number) => new Date(ms).toISOString().slice(0, 19);
 
 export function DiagnosticsPanel() {
   useLanguage();
-  const [view, setView] = useState<'cycles' | 'efficiency'>('cycles');
+  const [view, setView] = useState<'cycles' | 'efficiency' | 'dhw'>('cycles');
   return <div className="diagnostics">
     <div className="diagnostics-links" role="group" aria-label={t('Diagnoseansicht')}>
       <Button aria-pressed={view === 'cycles'} onClick={() => setView('cycles')}>{t('Takte & Abtauung')}</Button>
       <Button aria-pressed={view === 'efficiency'} onClick={() => setView('efficiency')}>{t('Effizienzanalyse')}</Button>
+      <Button aria-pressed={view === 'dhw'} onClick={() => setView('dhw')}>{t('Warmwasser-Ladetagebuch')}</Button>
     </div>
-    {view === 'cycles' ? <CyclesPanel /> : <DiagnosticEfficiency />}
+    {view === 'cycles' ? <CyclesPanel /> : view === 'efficiency' ? <DiagnosticEfficiency /> : <DhwDiary />}
   </div>;
 }
 

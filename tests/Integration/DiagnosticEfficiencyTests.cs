@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Cockpit.Integration;
 
-public sealed class DiagnosticEfficiencyTests : IDisposable
+public sealed partial class DiagnosticEfficiencyTests : IDisposable
 {
     [Fact]
     public async Task ShortRecordedDefrostKeepsItsEnergyWhenCompressorValueIsMissing()
