@@ -89,3 +89,8 @@
 .heater-energy-assessment { color: var(--blue); border-inline-start: .2rem solid currentColor; padding-inline-start: .7rem; font-weight: 650; }
 .heater-energy-assessment[data-energy-status=attention] { color: var(--danger); }
 .heater-energy-assessment[data-energy-status=normal] { color: var(--success); }
+.outdoor-sources { display: grid; gap: 1.2rem; }
+.outdoor-source, .outdoor-bin, .outdoor-day { min-width: 0; overflow-wrap: anywhere; }
+.outdoor-bin { padding: .8rem; border: 1px solid var(--border); border-radius: .5rem; margin-block: .8rem; }
+.outdoor-day { border-block-start: 1px solid var(--border); padding-block: .7rem; }
+.outdoor-bin h4, .outdoor-day h5 { margin-block: .4rem; }

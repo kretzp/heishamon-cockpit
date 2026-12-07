@@ -36,7 +36,6 @@ public sealed record PeriodEfficiencyResult(long From, long To, long ExpectedSec
 // No point COP or daily ratio is averaged to obtain a period performance factor.
 public sealed class PeriodEfficiencyAnalysis(long from, long to, double minimumElectricalKwh = 0.5)
 {
-    private const double MaximumPowerWatts = 50000; // Wärmewacht v0.23.3 plausibility ceiling.
     private const int SourceLimit = 64;
     private readonly Dictionary<(string Source, string Generation), SourceTotals> sources = new();
     private readonly Dictionary<string, long> excluded = new();
@@ -91,9 +90,8 @@ public sealed class PeriodEfficiencyAnalysis(long from, long to, double minimumE
         mode.Observed += seconds;
         // Unknown activity at the right boundary does not invalidate the preceding
         // known left interval; its recorded powers/source still must be valid.
-        var reason = a.ExclusionReason ?? (b.ExclusionReason == "unknown" ? null : b.ExclusionReason);
+        var reason = RecordedEnergyPair.DataExclusion(a, b);
         if (reason is not null) { Exclude(reason, start, end); return; }
-        if (!ValidPower(a) || !ValidPower(b)) { Exclude("invalidPower", start, end); return; }
         var electricity = a.ElectricalWatts!.Value * seconds;
         var thermal = a.ThermalWatts!.Value * seconds;
         if (!double.IsFinite(mode.ElectricalWattSeconds + electricity) || !double.IsFinite(mode.ThermalWattSeconds + thermal))
@@ -133,10 +131,6 @@ public sealed class PeriodEfficiencyAnalysis(long from, long to, double minimumE
                 Combined = Result("combined", all, observed.Values.Sum(), sources.Count > 1, uncertain, true)
             };
     }
-
-    private static bool ValidPower(EfficiencyObservation row) => row.ElectricalWatts is >= 0 and <= MaximumPowerWatts
-        && row.ThermalWatts is >= 0 and <= MaximumPowerWatts
-        && (row.AuxiliaryWatts is null or >= 0 and <= MaximumPowerWatts);
 
     private static ModeTotals Sum(IEnumerable<ModeTotals> values)
     {

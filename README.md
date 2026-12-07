@@ -258,7 +258,11 @@ are exempt, while gaps and inferred durations remain explicit.
 **Takte & Abtauung** shows observed
 compressor starts, separate defrost-related starts, runtime and short/critical
 runs. Defrost starts remain real starts but do not trigger the short-cycle
-assessment. **Effizienzanalyse** shows separate heating and hot-water performance
+assessment. **Effizienzanalyse** also offers a single-period outdoor profile:
+fixed 2 °C daily-mean classes, separate meter configurations, energy/coverage
+partitions and daily history links. Its measured ratios stay visible with
+small-sample limitations; it creates no automatic efficiency alarm.
+**Effizienzanalyse** shows separate heating and hot-water performance
 factors, a combined balance including standby electricity, and measured energy
 and coverage. **Warmwasser-Ladetagebuch** lists individual DHW charges with
 temperatures, duration, energy, AZ and observed heater/sterilization evidence.

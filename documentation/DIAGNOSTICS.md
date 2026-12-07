@@ -373,6 +373,89 @@ writing samples or caches and returns seven weather rows plus bounded aggregate
 charge evidence (`heater-checks-v2`, `heater-mild-weather-v1`,
 `heater-normal-dhw-v1`). It sends no device commands.
 
+## Outdoor temperature profile (one period)
+
+Under **Effizienzanalyse**, choose **Außentemperaturvergleich**; **Zeitraumbilanz**
+retains the existing heating/DHW/combined view. The profile defaults to the last
+30 completed Europe/Berlin calendar days, excluding today. Seven completed days
+or a custom 1–30-day window can be selected. Dates are inclusive in the form;
+the displayed timestamp range and API end are exclusive. The actual profile
+window is visible and is separate from the balance view's hourly selection.
+
+Daily outdoor means choose fixed **2 °C** classes, left inclusive/right
+exclusive: −0.5 °C belongs to [−2, 0), exactly 0 °C to [0, 2). There is no
+instantaneous-COP binning and no automatic merging of sparse edge classes.
+Hourly means use actual recorded weather duration; the daily mean is the mean
+of those hourly means. At least **20 recorded hours**, not merely twenty sparse
+samples, qualify a day. Valid outdoor readings are −35…45 °C. Real 23/25-hour
+days and recorded sampling periods are preserved without interpolation.
+
+For each source/configuration and class, AZ is summed measured heating heat /
+summed running electricity plus all measured auxiliary-channel electricity,
+including off-signal baseline. Heating-origin defrost remains included; DHW,
+DHW-origin defrost and active cooling do not enter heating classes. Primary
+standby electricity remains outside heating AZ and is shown separately over
+the entire window. The outdoor view's **Davon Abtaustrom** is the part already
+charged to heating input (running primary plus auxiliary), excluding any
+primary standby during a defrost compressor pause. It is not the broader
+legacy period DefrostElectricalKwh subtotal and must not be added again.
+Positive-only thermal channels do not supply negative defrost or heater heat.
+A zero-heat day with valid heating electricity retains that input in its class.
+
+Original neighboring power pairs, left-endpoint mode/source allocation and the
+shared short-mode inference are reused. A known transition at the right boundary
+does not discard the left interval. Complete auxiliary power is additionally
+required for the new class quotient, so unknown heater consumption cannot make
+the denominator look smaller. At least **0.5 kWh** per class/configuration and
+positive heat are required for an AZ. One to six distinct heating days still
+show measured AZ with **Kleine Datenbasis – eingeschränkt vergleichbar**.
+Seven days alone do not certify representativeness or complete coverage. This
+is a deliberate extension of upstream's seven-day ratio gate.
+
+The result keeps three energy partitions: complete classed energy; complete
+energy without adequate weather attribution; and known components of incomplete
+measurements. The last two have no class AZ. An interval missing outdoor data
+stays unclassified even when its day otherwise qualifies. Missing auxiliary or
+primary/thermal pairs cannot silently enter the ratio. Unknown component values
+remain null, not zero. Known incomplete components are observations rather than
+a complete balance; their eligibility can differ from the existing period
+integrator, which may reject the whole original power pair. No missing energy
+is invented to force a reconciliation. Full known classed/unclassified heating
+energy can be checked against the corresponding complete historical cohort.
+Global partition summaries deliberately have no cross-source ratio.
+
+Sources/configuration generations remain separate, with human-readable numbered
+labels and their recorded date ranges. Generation changes do not prove physical
+meter replacement or compatibility. Technical IDs stay collapsed. Standby-only
+qualified days can contribute known zero-power intervals to global classed
+coverage without creating a positive-energy class; bin durations need not sum
+to the global assigned-mode duration. All durations use hh:mm:ss, including
+hours above 24. Weather-window coverage, recorded assigned-heating time and
+original-state uncertainty are distinct measures. Contiguous unresolved mode
+records and physical gaps over five minutes form outages, including short
+physical gaps inside that same block; missing defrost flag alone is not an
+outage. Unknown durations may overlap and are not added.
+
+A neutral profile chart uses fixed classes and separate source series without
+interpolation or good/bad efficiency colors. Responsive class cards show energy,
+days, pair coverage and derived/defrost duration. Each class expands into its
+actual dates, daily weather/energy and explicitly day-wide exclusion reasons.
+Day links open original outdoor, thermal, primary/auxiliary electrical and
+compressor histories for that day; disconnected class dates are not presented
+as one filtered continuous chart. All days and energy partitions remain
+inspectable, with six UI languages and the existing themes.
+
+`GET /api/v1/diagnostics/outdoor-efficiency?from=YYYY-MM-DD&to=YYYY-MM-DD`
+accepts complete Berlin calendar dates, exclusive end, at most 30 days, no
+current/future day. It uses existing history authentication/readiness/error
+handling, request cancellation, a 30-second analysis deadline, the existing
+reader semaphore and at most 64 source groups. Data is streamed from original
+history; no DailyEnergy cache, sample or device setting is written. The method
+is **outdoor-efficiency-v1**. A second period, flow/target-temperature context,
+weather normalization, seasonal alerts and causal efficiency judgments remain
+future work. The view does not change current period AZ, live COP or device
+control behavior. There are no new dependencies or measurement schema changes.
+
 ## API, attribution and remaining work
 
 `GET /api/v1/diagnostics/cycles` accepts `from`, `to` and optional
@@ -394,6 +477,6 @@ assessment. See [third-party notices](../THIRD-PARTY-NOTICES.md) and the bundled
 [Original project](https://github.com/waermewacht/integration) ·
 [Interactive demo](https://waermewacht.github.io/integration/?lang=de).
 
-Weather/season comparisons and release qualification remain future work in the
+Two-period/weather-normalized and season comparisons, and release qualification, remain future work in the
 [product proposal](WAERMEWACHT-RELEASE-SPEC.md). This document does not announce a
 new release or change the current installed version.

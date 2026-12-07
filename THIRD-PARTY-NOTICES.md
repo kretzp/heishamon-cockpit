@@ -37,6 +37,14 @@ aggregation from `curve.py`, and charge-share accounting from `charges.py`.
 with Cockpit-specific original power pairs, measured weather duration, internal
 heater signal partitions and stricter complete-charge evidence. Their focused
 comparison tests are in `HeaterCheckTests.cs` and `HeaterChecksHistoryTests.cs`.
+The outdoor profile additionally adapts local daily-mean weather grouping and
+2-K classes from `curve.py`. `OutdoorEfficiency.cs` uses original timestamped
+power pairs and existing heating/defrost accounting, actual weather duration,
+fixed unmerged classes, separate sources and explicit incomplete-energy
+partitions. It displays measured class ratios below seven days with a small-
+sample limitation rather than adopting the upstream hard day-count gate.
+Zero-heat heating input remains in its class denominator. Focused cases are in
+`OutdoorEfficiencyTests.cs` and `OutdoorEfficiencyHistoryTests.cs`.
 Copyright (c) 2026 Wärmewacht contributors. The full MIT notice is preserved in
 [`third-party/Waermewacht-LICENSE.txt`](third-party/Waermewacht-LICENSE.txt)
 and included by the existing package and Docker notice collection.

@@ -5,6 +5,7 @@ import { chartNumber, chartTime } from './charts/chartFormat';
 import { diagnosticDuration as duration } from './diagnosticDuration';
 import { t } from './i18n/core';
 import { useLanguage } from './i18n/Language';
+import { OutdoorEfficiency } from './OutdoorEfficiency';
 import { WaermewachtCredits } from './WaermewachtCredits';
 
 type Mode = {
@@ -75,6 +76,14 @@ function ModeCard({ mode, period }: { mode: Mode; period: PeriodCoverage }) {
 }
 
 export function DiagnosticEfficiency() {
+  useLanguage();
+  const [view, setView] = useState<'balance' | 'outdoor'>('balance');
+  return <div className="diagnostics"><div className="diagnostics-links" role="group" aria-label={t('Effizienzansicht')}>
+    <Button aria-pressed={view === 'balance'} onClick={() => setView('balance')}>{t('Zeitraumbilanz')}</Button>
+    <Button aria-pressed={view === 'outdoor'} onClick={() => setView('outdoor')}>{t('Außentemperaturvergleich')}</Button>
+  </div>{view === 'balance' ? <PeriodEfficiency /> : <OutdoorEfficiency />}</div>;
+}
+function PeriodEfficiency() {
   useLanguage();
   const [range, setRange] = useState(() => recent(24));
   const [from, setFrom] = useState(() => input(range.from));

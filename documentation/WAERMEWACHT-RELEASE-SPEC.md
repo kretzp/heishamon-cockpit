@@ -22,6 +22,13 @@ hh:mm:ss durations, mobile runtime layout, and HeishaMon/Wärmewacht credits.
 The read-only endpoints retain the existing authentication and history error
 handling. No measurement schema, device settings or control permissions change.
 
+The single-period outdoor profile is implemented under Effizienzanalyse:
+completed Berlin days, fixed 2 °C daily-mean classes, original power pairs,
+complete class energy, unclassified/known incomplete energy, separate sources,
+visible coverage, sparse-day hints, chart and daily drilldowns. AZ uses energy
+sums, without standby; no global cross-source ratio or fault verdict is added.
+Two-period and flow-target-context comparisons remain later slices.
+
 The following sections retain the broader product proposal and future release
 acceptance plan. Weather-normalized comparisons and release/package
 qualification are not completed by this slice.

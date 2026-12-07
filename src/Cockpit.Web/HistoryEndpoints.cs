@@ -9,6 +9,14 @@ public static class HistoryEndpoints
 
     public static void MapHistory(this WebApplication app)
     {
+        app.MapGet("/api/v1/diagnostics/outdoor-efficiency", async (HttpContext context, IHistoryStore store, HistoryWorker recorder) =>
+            await Handle(context, recorder, async () => {
+                try { return Results.Ok(await store.OutdoorEfficiencyAsync(CalendarDate(context, "from"), CalendarDate(context, "to"), context.RequestAborted)); }
+                catch (OperationCanceledException) when (!context.RequestAborted.IsCancellationRequested) {
+                    return Results.Problem(statusCode: 503, title: "Temperaturprofil benötigt zu lange. Bitte Zeitraum verkürzen.",
+                        extensions: new Dictionary<string, object?> { ["errorCode"] = "outdoor_analysis_timeout" });
+                }
+            }));
         app.MapGet("/api/v1/storage", (HistoryWorker recorder) => recorder.Status);
         app.MapGet("/api/v1/diagnostics/heaters", async (HttpContext context, IHistoryStore store, HistoryWorker recorder) =>
             await Handle(context, recorder, async () => Results.Ok(await store.HeaterChecksAsync(Date(context, "to"), context.RequestAborted))));
@@ -78,6 +86,12 @@ public static class HistoryEndpoints
         int bucket = string.IsNullOrEmpty(bucketText) ? grid : int.TryParse(bucketText, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed
             : throw new HistoryRequestException("invalid_bucket", "Ungültiges Zeitraster.");
         return new(input["keys"].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries), from, to, bucket);
+    }
+    private static DateOnly CalendarDate(HttpContext context, string name)
+    {
+        if (!DateOnly.TryParseExact(context.Request.Query[name], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            throw new HistoryRequestException("invalid_outdoor_range", "Temperaturprofil: vollständige Kalendertage als JJJJ-MM-TT erforderlich.");
+        return date;
     }
     private static DateTimeOffset Date(HttpContext context, string name)
     {
