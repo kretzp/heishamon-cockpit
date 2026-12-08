@@ -5,9 +5,12 @@ import { chartNumber, chartTime } from './charts/chartFormat';
 import { diagnosticDuration as duration } from './diagnosticDuration';
 import { t } from './i18n/core';
 import { useLanguage } from './i18n/Language';
+import { FlowValues } from './OutdoorFlowValues';
+import { OutdoorSourceLimitNotice } from './OutdoorSourceLimitNotice';
 import { WaermewachtCredits } from './WaermewachtCredits';
 import { berlinToday, shiftDay, type OutdoorBin, type OutdoorDay, type OutdoorEnergy, type OutdoorResult } from './outdoorTypes';
 const ProfileChart = lazy(() => import('./OutdoorProfileChart'));
+const Comparison = lazy(() => import('./OutdoorComparison'));
 const MetricChartDialog = lazy(() => import('./charts/MetricChartDialog'));
 const number = (v: number | null) => v === null ? '—' : chartNumber(v);
 const kwh = (v: number | null) => v === null ? '—' : chartNumber(v) + ' kWh';
@@ -41,16 +44,16 @@ function ClassSummary({ bin }: { bin: OutdoorBin }) {
     <p>{t('Energiepaarabdeckung innerhalb zugeordneter Heizbetriebsart')}: {coverage(bin.energy.seconds, bin.observedHeatingSeconds)}</p>
     <EnergyValues value={bin.energy} /></>;
 }
-export function OutdoorEfficiency() {
+function SingleOutdoorEfficiency({ initialRange, onRangeChange }: { initialRange: { from: string; to: string }; onRangeChange: (range: {from:string;to:string})=>void }) {
   useLanguage();
   const today = berlinToday();
   const recent = (days: number) => ({ from: shiftDay(today, -days), to: today });
-  const [range, setRange] = useState(() => recent(30));
+  const [range, setRange] = useState(() => initialRange);
   const [from, setFrom] = useState(range.from); const [through, setThrough] = useState(shiftDay(range.to,-1));
   const [result, setResult] = useState<OutdoorResult | null>(null);
   const [failed, setFailed] = useState(false); const [timedOut, setTimedOut] = useState(false); const [invalid, setInvalid] = useState(false);
-  const [detail, setDetail] = useState<{ day: OutdoorDay; key: string; label: string } | null>(null);
-  function choose(next: { from: string; to: string }) { setInvalid(false); setResult(null); setFailed(false); setRange(next); setFrom(next.from); setThrough(shiftDay(next.to,-1)); }
+
+  function choose(next: { from: string; to: string }) { onRangeChange(next); setInvalid(false); setResult(null); setFailed(false); setRange(next); setFrom(next.from); setThrough(shiftDay(next.to,-1)); }
   useEffect(() => {
     const request = new AbortController(); setTimedOut(false);
     void sessionFetch('/api/v1/diagnostics/outdoor-efficiency?' + new URLSearchParams(range), { signal: request.signal, cache: 'no-store' })
@@ -77,8 +80,18 @@ export function OutdoorEfficiency() {
       {invalid && <p role="alert">{t('Wähle 1 bis 30 abgeschlossene Kalendertage.')}</p>}
       {failed && <p role="alert">{t(timedOut ? 'Temperaturprofil benötigt zu lange. Bitte Zeitraum verkürzen.' : 'Temperaturprofil konnte nicht geladen werden.')} <Button onClick={() => choose({ ...range })}>{t('Neu laden')}</Button></p>}
       {!result && !failed && <p role="status">{t('Temperaturprofil wird geladen.')}</p>}
-      {result && <>
+      {result && <OutdoorProfileEvidence result={result} />}
+    </section><WaermewachtCredits />
+
+  </div>;
+}
+
+export function OutdoorProfileEvidence({ result, sourceLabels }: { result: OutdoorResult; sourceLabels?: Record<string, string> }) {
+  const [detail, setDetail] = useState<{ day: OutdoorDay; key: string; label: string } | null>(null);
+  return <>
+    <>
         <p>{t('Ausgewerteter Zeitraum')}: {chartTime(result.from*1000)} – {chartTime(result.to*1000)} ({t('Ende ausschließlich')})</p>
+        <OutdoorSourceLimitNotice seconds={result.sourceLimitSeconds} />
         <dl className="diagnostics-metrics">
           <div><dt>{t('Wetterabdeckung des Zeitfensters')}</dt><dd>{coverage(result.temperatureSeconds,result.expectedSeconds)} · {duration(result.temperatureSeconds)}</dd></div>
           <div><dt>{t('Bekannte zugeordnete Heizbetriebsart')}</dt><dd>{duration(result.observedHeatingSeconds)}</dd></div>
@@ -88,9 +101,9 @@ export function OutdoorEfficiency() {
         </dl>
         <p>{t('Wetterdauer, zugeordnete Betriebsart und Verdichterlaufzeit sind unterschiedliche Größen. Unbekannte Zeiten können sich überschneiden und werden nicht addiert.')}</p>
         <p>{t('Messkonfigurationen bleiben getrennt. Ihre Kennungen belegen keinen physischen Zählerwechsel. Es gibt keine gemeinsame Arbeitszahl über unbestätigt verträgliche Quellen.')}</p>
-        {result.bins.length === 0 ? <p>{t('Keine Heizenergieklasse mit ausreichender Temperaturzuordnung vorhanden.')}</p> : <Suspense fallback={<p role="status">{t('Diagramm wird geöffnet …')}</p>}><ProfileChart result={result} /></Suspense>}
-        <div className="outdoor-sources">{result.sources.map((source,index) => <section key={source.id} className="outdoor-source" aria-label={t('Messkonfiguration {0}',[index+1])}>
-          <h3>{t('Messkonfiguration {0}',[index+1])} · {source.electricalSource==='alternative-mqtt'?t('Externer Wärmepumpen-Stromzähler'):'HeishaMon Extra'}</h3>
+        {result.bins.length === 0 ? <p>{t('Keine Heizenergieklasse mit ausreichender Temperaturzuordnung vorhanden.')}</p> : <Suspense fallback={<p role="status">{t('Diagramm wird geöffnet …')}</p>}><ProfileChart result={result} sourceLabels={sourceLabels} /></Suspense>}
+        <div className="outdoor-sources">{result.sources.map((source,index) => <section key={source.id} className="outdoor-source" aria-label={sourceLabels?.[source.id] ?? t('Messkonfiguration {0}',[index+1])}>
+          <h3>{sourceLabels?.[source.id] ?? t('Messkonfiguration {0}',[index+1])} · {source.electricalSource==='alternative-mqtt'?t('Externer Wärmepumpen-Stromzähler'):'HeishaMon Extra'}</h3>
           <p>{chartTime(source.from*1000)} – {chartTime(source.to*1000)}</p>
           {!result.bins.some(b=>b.sourceId===source.id) && <p>{t('Für diese Messkonfiguration ist keine Heizenergieklasse verfügbar. Teilmengen und Gründe stehen unter „Alle Tage und Ausschlussgründe“.')}</p>}
           {result.bins.filter(b=>b.sourceId===source.id).map(bin => <article key={bin.lowerC} className="outdoor-bin">
@@ -98,8 +111,8 @@ export function OutdoorEfficiency() {
             <details><summary>{t('Zugehörige Heiztage anzeigen')}</summary>{bin.dates.map(date => {
               const day=result.days.find(d=>d.date===date)!; const data=day.sources.find(s=>s.sourceId===source.id)!;
               return <div className="outdoor-day" key={date}><h5>{date} · {number(day.meanTemperatureC)} °C</h5><p>{t('Temperaturaufzeichnung')}: {duration(day.temperatureSeconds)} · {t('Gültige Temperaturintervalle')}: {day.temperatureIntervals}</p>
-                <EnergyValues value={data.classed} /><DayEvidence day={day} />
-                <div className="diagnostics-links">{[['outsideTemperature','Außentemperatur'],['heatPowerProduction','Wärmeenergie'],[source.electricalSource==='alternative-mqtt'?'alternativeHeatpumpPower':'heatPowerConsumption','Elektrische Quelle'],...(source.electricalSource==='alternative-mqtt'?[['alternativeHeaterPower','Davon Zusatzkanal']]:[]),['compressorFrequency','Verdichter']].map(([key,label])=><Button key={key} onClick={()=>setDetail({day,key,label})}>{t('Messwertverlauf öffnen')} · {t(label)}</Button>)}</div>
+                <EnergyValues value={data.classed} />{data.flow && <FlowValues flow={data.flow} />}<DayEvidence day={day} />
+                <div className="diagnostics-links">{[['outsideTemperature','Außentemperatur'],['flowTemperature','Vorlauf'],['mainTargetTemperature','Vorlauf-Soll (Anlage)'],['heatPowerProduction','Wärmeenergie'],[source.electricalSource==='alternative-mqtt'?'alternativeHeatpumpPower':'heatPowerConsumption','Elektrische Quelle'],...(source.electricalSource==='alternative-mqtt'?[['alternativeHeaterPower','Davon Zusatzkanal']]:[]),['compressorFrequency','Verdichter']].map(([key,label])=><Button key={key} onClick={()=>setDetail({day,key,label})}>{t('Messwertverlauf öffnen')} · {t(label)}</Button>)}</div>
               </div>;
             })}</details>
           </article>)}
@@ -112,7 +125,7 @@ export function OutdoorEfficiency() {
           <h4>{day.date} · {number(day.meanTemperatureC)} °C</h4>
           <p>{t(day.qualifiedWeather?'Tageswetter ausreichend aufgezeichnet':'Tageswetter nicht ausreichend aufgezeichnet')} · {duration(day.temperatureSeconds)}</p>
           <DayEvidence day={day} />
-          {day.sources.map(s=><details key={s.sourceId}><summary>{t('Messkonfiguration {0}',[result.sources.findIndex(g=>g.id===s.sourceId)+1])}</summary>
+          {day.sources.map(s=><details key={s.sourceId}><summary>{sourceLabels?.[s.sourceId] ?? t('Messkonfiguration {0}',[result.sources.findIndex(g=>g.id===s.sourceId)+1])}</summary>
             <h5>{t('Vollständig gemessene Klassenenergien')}</h5><EnergyValues value={s.classed} />
             <h5>{t('Vollständige Energie ohne Temperaturklasse')}</h5><EnergyValues value={s.unclassified} />
             <h5>{t('Bekannte Teilenergie unvollständiger Messungen')}</h5><EnergyValues value={s.incomplete} />
@@ -122,8 +135,15 @@ export function OutdoorEfficiency() {
           <p>{t('Tagesmittel aus Stundenmitteln; mindestens 20 Stunden tatsächliche Wetterdauer. Feste Klassen ohne Zusammenlegung. Wärme und Strom werden über originale Messpaare integriert.')}</p>
           <p>{t('Wärme stammt aus HeishaMon Extra; Heizstabwärme und negative Abtauwärme werden nicht hinzugeschätzt. Stromzähler müssen getrennte, passende Messgrenzen haben.')}</p>
         </details>
-      </>}
-    </section><WaermewachtCredits />
+    </>
     {detail && <Suspense fallback={<p role="status">{t('Diagramm wird geöffnet …')}</p>}><MetricChartDialog metricKey={detail.key} label={detail.label} initialRange={{from:detail.day.from*1000,to:detail.day.to*1000}} fromPlantModel={false} onClose={()=>setDetail(null)} /></Suspense>}
-  </div>;
+  </>;
+}
+
+export function OutdoorEfficiency() {
+  useLanguage();
+  const [compare, setCompare] = useState(false);
+  const [range, setRange] = useState(() => ({from:shiftDay(berlinToday(),-30),to:berlinToday()}));
+  return <><label className="outdoor-compare-switch"><input type="checkbox" checked={compare} onChange={event => setCompare(event.target.checked)} />{t('Zweiten Zeitraum vergleichen')}</label>
+    {compare ? <Suspense fallback={<p role="status">{t('Diagramm wird geöffnet …')}</p>}><Comparison initialRange={range} /></Suspense> : <SingleOutdoorEfficiency initialRange={range} onRangeChange={setRange} />}</>;
 }

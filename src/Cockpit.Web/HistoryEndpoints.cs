@@ -9,6 +9,15 @@ public static class HistoryEndpoints
 
     public static void MapHistory(this WebApplication app)
     {
+        app.MapGet("/api/v1/diagnostics/outdoor-comparison", async (HttpContext context, IHistoryStore store, HistoryWorker recorder) =>
+            await Handle(context, recorder, async () => {
+                try { return Results.Ok(await store.OutdoorComparisonAsync(CalendarDate(context, "fromA"), CalendarDate(context, "toA"),
+                    CalendarDate(context, "fromB"), CalendarDate(context, "toB"), context.RequestAborted)); }
+                catch (OperationCanceledException) when (!context.RequestAborted.IsCancellationRequested) {
+                    return Results.Problem(statusCode: 503, title: "Vergleich benötigt zu lange. Bitte Zeiträume verkürzen.",
+                        extensions: new Dictionary<string, object?> { ["errorCode"] = "outdoor_comparison_timeout" });
+                }
+            }));
         app.MapGet("/api/v1/diagnostics/outdoor-efficiency", async (HttpContext context, IHistoryStore store, HistoryWorker recorder) =>
             await Handle(context, recorder, async () => {
                 try { return Results.Ok(await store.OutdoorEfficiencyAsync(CalendarDate(context, "from"), CalendarDate(context, "to"), context.RequestAborted)); }

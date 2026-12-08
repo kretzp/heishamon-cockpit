@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Cockpit.Application;
 using Cockpit.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Cockpit.Infrastructure.Persistence;
 
@@ -48,12 +49,14 @@ public sealed partial class SqliteHistoryStore
 
     // A bounded-output stream avoids retaining a year of raw power samples in memory.
     private async IAsyncEnumerable<PowerFrame> PowerFrames(string[] keys, long from, long to,
-        [EnumeratorCancellation] CancellationToken token)
+        [EnumeratorCancellation] CancellationToken token, HistoryDb? shared = null)
     {
         var schedule = Volatile.Read(ref timeline);
-        await using var db = new HistoryDb(options);
+        await using var owned = shared is null ? new HistoryDb(options) : null;
+        var db = shared ?? owned!;
         await db.Database.OpenConnectionAsync(token);
         await using var command = db.Database.GetDbConnection().CreateCommand();
+        command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
         command.CommandTimeout = 15;
         var columns = keys.SelectMany((_, i) => new[] {
             $"MAX(CASE WHEN Key=$k{i} AND Quality=1 AND Retained=0 THEN Value END)",

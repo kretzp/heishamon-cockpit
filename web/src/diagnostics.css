@@ -94,3 +94,13 @@
 .outdoor-bin { padding: .8rem; border: 1px solid var(--border); border-radius: .5rem; margin-block: .8rem; }
 .outdoor-day { border-block-start: 1px solid var(--border); padding-block: .7rem; }
 .outdoor-bin h4, .outdoor-day h5 { margin-block: .4rem; }
+.outdoor-compare-switch { display: flex; align-items: center; gap: .6rem; margin-block: .8rem; font-weight: 600; }
+.outdoor-source-limit { border: 2px solid currentColor; border-radius: .5rem; padding: .8rem; margin-block: .8rem; overflow-wrap: anywhere; }
+.outdoor-source-limit strong { font-size: 1.1rem; }
+.outdoor-comparison-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-block: .8rem; }
+.outdoor-comparison-grid > *, .outdoor-window { min-width: 0; overflow-wrap: anywhere; }
+.outdoor-comparison-grid fieldset { border: 1px solid var(--border); border-radius: .5rem; padding: .8rem; }
+.outdoor-comparison-grid label { display: flex; flex-direction: column; gap: .3rem; margin-block: .5rem; min-width: 0; }
+.outdoor-comparison-grid input, .outdoor-comparison-grid select { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.outdoor-window .diagnostics-metrics { grid-template-columns: 1fr; }
+@media (max-width: 760px) { .outdoor-comparison-grid { grid-template-columns: minmax(0, 1fr); } }

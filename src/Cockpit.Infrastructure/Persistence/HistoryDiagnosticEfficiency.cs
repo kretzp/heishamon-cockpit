@@ -28,11 +28,12 @@ public sealed partial class SqliteHistoryStore
     }
 
     private async IAsyncEnumerable<DiagnosticFrame> DiagnosticFrames(long start, long end, bool details,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token, bool heaterChecks = false)
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token, bool heaterChecks = false, HistoryDb? shared = null)
     {
         var schedule = Volatile.Read(ref timeline);
         var first = Math.Max(0, start - CompressorRunTracker.GapToleranceSeconds - schedule.MaximumSeconds);
-        await using var db = new HistoryDb(options);
+        await using var owned = shared is null ? new HistoryDb(options) : null;
+        var db = shared ?? owned!;
         // Unfiltered source metadata also detects missing leading markers
         // when external powers or a configuration generation were recorded.
         var firstMarker = await db.Samples.Where(s => s.Key == "alternativePowerEnabled"
@@ -82,7 +83,7 @@ public sealed partial class SqliteHistoryStore
         }
         var keys = heaterChecks ? [.. CopKeys, "dhwTemperature", "sterilizationState", "outsideTemperature"]
             : details ? [.. CopKeys, "dhwTemperature", "sterilizationState"] : CopKeys;
-        await foreach (var frame in PowerFrames(keys, first, end + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds, token))
+        await foreach (var frame in PowerFrames(keys, first, end + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds, token, shared))
         {
             if (previousFrame is { } previous && previous.End < frame.Time)
                 phases.Add(new(previous.End, frame.Time, "gap"));

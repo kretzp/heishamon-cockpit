@@ -76,6 +76,7 @@ public interface IHistoryStore
     Task<DhwDiaryResult> DhwChargesAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken token);
     Task<PlantCheckResult> PlantCheckAsync(DateTimeOffset from, DateTimeOffset to, PeriodEfficiencyPolicy policy, CancellationToken token);
     Task<OutdoorEfficiencyResult> OutdoorEfficiencyAsync(DateOnly from, DateOnly to, CancellationToken token);
+    Task<OutdoorComparisonResult> OutdoorComparisonAsync(DateOnly fromA, DateOnly toA, DateOnly fromB, DateOnly toB, CancellationToken token);
     Task<HeaterChecksResult> HeaterChecksAsync(DateTimeOffset to, CancellationToken token);
     Task<CycleResult> CyclesAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken token, int minimumRunMinutes = 10);
     Task<EnergyResult> EnergyAsync(int year, int maxPairSeconds, DateTimeOffset now, CancellationToken token);

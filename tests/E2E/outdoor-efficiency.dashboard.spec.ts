@@ -7,7 +7,7 @@ test('outdoor profile accepts one bounded calendar period and exposes no invente
   expect(data.days).toHaveLength(7); expect(data.timeZone).toBe('Europe/Berlin');
   expect(data.bins).toHaveLength(0);
 });
-import type { OutdoorEnergy, OutdoorResult } from '../../web/src/outdoorTypes';
+import type { OutdoorEnergy, OutdoorResult, OutdoorComparisonResult } from '../../web/src/outdoorTypes';
 
 const energy = (heat: number | null, input: number | null, seconds: number, az: number | null): OutdoorEnergy => ({
   complete: true, thermalKwh: heat, electricalKwh: input, auxiliaryKwh: input === null ? null : 0,
@@ -16,7 +16,7 @@ const energy = (heat: number | null, input: number | null, seconds: number, az: 
 function profile(): OutdoorResult {
   const from=Date.parse('2026-01-01T00:00:00+01:00')/1000;
   const empty=energy(null,null,0,null);
-  return { from,to:from+7*86400,expectedSeconds:7*86400,temperatureSeconds:7*86400,observedHeatingSeconds:10800,
+  return { sourceLimitSeconds:0,from,to:from+7*86400,expectedSeconds:7*86400,temperatureSeconds:7*86400,observedHeatingSeconds:10800,
     unknownStateSeconds:600,systemOutageSeconds:360,standbyKwh:.2,methodVersion:'outdoor-efficiency-v1',timeZone:'Europe/Berlin',
     sources:[{id:'one',electricalSource:'alternative-mqtt',generation:'12345',from,to:from+2*86400},
       {id:'two',electricalSource:'alternative-mqtt',generation:'67890',from:from+2*86400,to:from+3*86400}],
@@ -77,3 +77,92 @@ test('outdoor API rejects malformed dates, future days and more than thirty days
     const response=await request.get('/api/v1/diagnostics/outdoor-efficiency?'+query);expect(response.status()).toBe(400);expect((await response.json()).errorCode).toBe('invalid_outdoor_range');
   }
 });
+
+function comparison(): OutdoorComparisonResult {
+  const a=profile();const b=profile();
+  const flow={activeSeconds:7200,unknownActivitySeconds:0,actualSeconds:7200,targetSeconds:6000,pairedSeconds:6000,derivedSeconds:30,
+    actualMeanC:34,targetMeanC:33,pairedActualMeanC:34,pairedTargetMeanC:33,differenceK:1,comparisonReady:true,comparisonIssues:[]};
+  a.bins=a.bins.map(bin=>({...bin,flow}));b.bins=[{...a.bins[0],sourceId:'other-id',energy:energy(36,10,7200,3.6),flow:{...flow,actualMeanC:32,pairedActualMeanC:32,targetMeanC:31,pairedTargetMeanC:31}}];
+  b.sources=[{...a.sources[0],id:'other-id'}];
+  b.days=b.days.map(day=>({...day,sources:day.sources.filter(s=>s.sourceId==='one').map(s=>({...s,sourceId:'other-id'}))}));
+  return {a,b,sources:[{id:'common',electricalSource:'alternative-mqtt',generation:'12345',aId:'one',bId:'other-id'},
+    {id:'separate',electricalSource:'alternative-mqtt',generation:'67890',aId:'two',bId:null}],
+    classes:[{lowerC:0,upperC:2,a:a.bins.map(bin=>({bin,meanWeatherC:1,minimumWeatherC:.5,maximumWeatherC:1.5,reasons:['smallSample']})),
+      b:b.bins.map(bin=>({bin,meanWeatherC:1.2,minimumWeatherC:1,maximumWeatherC:1.4,reasons:['smallSample']}))}],
+    overlapDays:7,differentLengths:false,methodVersion:'outdoor-comparison-v1'};
+}
+
+test('outdoor comparison selects semantic sources and presents paired flow coverage without mobile overflow',async({page},info)=>{
+  await page.route('**/api/v1/diagnostics/outdoor-efficiency?*',route=>route.fulfill({json:profile()}));
+  await page.route('**/api/v1/diagnostics/outdoor-comparison?*',route=>route.fulfill({json:comparison()}));
+  await openProfile(page);await page.getByRole('checkbox',{name:'Zweiten Zeitraum vergleichen'}).check();
+  await page.getByRole('button',{name:'Vergleich laden',exact:true}).click();
+  const panel=page.getByRole('region',{name:'Vergleich zweier Zeiträume',exact:true});
+  await expect(panel.getByText('Bitte je Zeitraum eine Messkonfiguration auswählen. Weitere Quellen bleiben unten einsehbar.')).toBeVisible();
+  await panel.getByRole('combobox',{name:'Messkonfiguration A',exact:true}).selectOption('common');
+  await expect(panel.getByText(/Gleiche aufgezeichnete Messkonfiguration;/)).toBeVisible();
+  await expect(panel.getByText(/Unterschied der gepaarten Vorlaufmittel B/)).toContainText('Ist -2 K, Soll -2 K');
+  await expect(panel.getByText(/Die Zeiträume teilen 7 Tage/)).toBeVisible();
+  await expect(panel.getByText('alternative-mqtt:12345',{exact:true}).first()).not.toBeVisible();
+  if(info.project.name==='mobile')await page.setViewportSize({width:320,height:760});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  await panel.getByRole('combobox',{name:'Messkonfiguration A',exact:true}).selectOption('separate');
+  await expect(panel.getByText(/Unterschiedliche Messkonfigurationen – AZ-Werte getrennt lesen/)).toBeVisible();
+  await expect(panel.getByText(/Unterschied der gepaarten Vorlaufmittel B/)).not.toBeVisible();
+});
+
+test('outdoor comparison validates both windows and never substitutes energy for an empty period',async({request})=>{
+  const url='/api/v1/diagnostics/outdoor-comparison?fromA=2026-01-01&toA=2026-01-08&fromB=2026-01-08&toB=';
+  const invalid=await request.get(url+'2026-02-08');expect(invalid.status()).toBe(400);
+  const response=await request.get(url+'2026-01-15');expect(response.ok()).toBeTruthy();
+  const data=await response.json();expect(data.methodVersion).toBe('outdoor-comparison-v1');
+  expect(data.a.days).toHaveLength(7);expect(data.b.days).toHaveLength(7);expect(data.overlapDays).toBe(0);
+  expect(data.classes).toEqual([]);expect(data.a.classed.thermalKwh).toBeNull();
+});
+
+test('outdoor comparison retries as a whole after timeout and retains explicit applied dates',async({page})=>{
+  let calls=0;
+  await page.route('**/api/v1/diagnostics/outdoor-efficiency?*',route=>route.fulfill({json:profile()}));
+  await page.route('**/api/v1/diagnostics/outdoor-comparison?*',route=>++calls===1?route.fulfill({status:503,json:{errorCode:'outdoor_comparison_timeout'}}):route.fulfill({json:comparison()}));
+  await openProfile(page);await page.getByRole('checkbox',{name:'Zweiten Zeitraum vergleichen'}).check();
+  await page.getByRole('button',{name:'Vergleich laden',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Zeiträume verkürzen');
+  await page.getByRole('button',{name:'Neu laden',exact:true}).click();
+  await expect(page.getByText('Identische Zeiträume',{exact:true})).toBeVisible();
+  await expect(page.getByRole('alert')).not.toBeVisible();
+});
+
+test('outdoor comparison exposes a source-limit restriction directly in the period summary',async({page})=>{
+  const data=comparison();data.b.sourceLimitSeconds=1093260;data.b.days[0].exclusions=[{reason:'sourceLimit',seconds:1093260}];
+  await page.route('**/api/v1/diagnostics/outdoor-efficiency?*',route=>route.fulfill({json:profile()}));
+  await page.route('**/api/v1/diagnostics/outdoor-comparison?*',route=>route.fulfill({json:data}));
+  await openProfile(page);await page.getByRole('checkbox',{name:'Zweiten Zeitraum vergleichen'}).check();
+  await page.getByRole('button',{name:'Vergleich laden',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('Unvollständige Heizbilanz');
+  await expect(page.getByRole('alert')).toContainText('303:41:00');
+  await expect(page.getByRole('alert')).toContainText('nur Teilmengen des Zeitraums');
+  await expect(page.getByRole('alert')).toContainText('keine gemessene Verdichterlaufzeit');
+});
+
+for (const scenario of ['unknownActivity','flowTooShort','flowCoverage','noActiveHeating'] as const) {
+  test(`outdoor comparison explains ${scenario} with the actual duration or coverage`,async({page})=>{
+    const data=comparison();const o=data.classes[0].a[0];const flow=o.bin.flow!;
+    o.reasons=[scenario];o.bin.smallSample=false;o.bin.heatingDays=7;flow.comparisonReady=false;flow.comparisonIssues=[scenario];
+    Object.assign(flow,scenario==='unknownActivity'?{unknownActivitySeconds:30,actualSeconds:7200,targetSeconds:7200,pairedSeconds:7200}:
+      scenario==='flowTooShort'?{activeSeconds:2070,actualSeconds:2070,targetSeconds:2070,pairedSeconds:2070}:
+      scenario==='flowCoverage'?{pairedSeconds:4000}:
+      {activeSeconds:0,actualSeconds:0,targetSeconds:0,pairedSeconds:0,actualMeanC:null,targetMeanC:null,pairedActualMeanC:null,pairedTargetMeanC:null,differenceK:null});
+    await page.route('**/api/v1/diagnostics/outdoor-efficiency?*',route=>route.fulfill({json:profile()}));
+    await page.route('**/api/v1/diagnostics/outdoor-comparison?*',route=>route.fulfill({json:data}));
+    await openProfile(page);await page.getByRole('checkbox',{name:'Zweiten Zeitraum vergleichen'}).check();
+    await page.getByRole('button',{name:'Vergleich laden',exact:true}).click();
+    const panel=page.getByRole('region',{name:'Vergleich zweier Zeiträume',exact:true});
+    await panel.getByRole('combobox',{name:'Messkonfiguration A',exact:true}).selectOption('common');
+    const card=panel.locator('article.outdoor-bin:visible').first();
+    const text=await card.innerText();expect(text).not.toContain('Vorlaufkontext lückenhaft');
+    if(scenario==='unknownActivity'){expect(text).toContain('Aktiver Heizbetrieb für 00:00:30 nicht belegbar');expect(text).toContain('100 %');expect(text).not.toContain('Vorlaufvergleich erst ab 01:00:00');}
+    if(scenario==='flowTooShort'){expect(text).toContain('Vorlaufvergleich erst ab 01:00:00 gemeinsamer Messzeit; vorhanden: 00:34:30');expect(text).toContain('100 %');expect(text).not.toContain('Gemeinsame Vorlaufdaten decken');}
+    if(scenario==='flowCoverage')expect(text).toContain('Gemeinsame Vorlaufdaten decken 55,5 %');
+    if(scenario==='noActiveHeating'){expect(text).toContain('Kein belegter aktiver Heizbetrieb für Vorlaufkontext.');expect(text).not.toContain('Kein gültiger Vorlaufwert');}
+    await expect(card.getByText(/Unterschied der gepaarten Vorlaufmittel B/)).not.toBeVisible();
+  });
+}

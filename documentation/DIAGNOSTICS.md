@@ -451,10 +451,102 @@ current/future day. It uses existing history authentication/readiness/error
 handling, request cancellation, a 30-second analysis deadline, the existing
 reader semaphore and at most 64 source groups. Data is streamed from original
 history; no DailyEnergy cache, sample or device setting is written. The method
-is **outdoor-efficiency-v1**. A second period, flow/target-temperature context,
-weather normalization, seasonal alerts and causal efficiency judgments remain
-future work. The view does not change current period AZ, live COP or device
+is **outdoor-efficiency-v1**. Weather normalization, seasonal alerts and causal
+efficiency judgments remain future work. The view does not change current period AZ, live COP or device
 control behavior. There are no new dependencies or measurement schema changes.
+
+### Two-period comparison / Vergleich zweier Zeiträume
+
+Choose **Zweiten Zeitraum vergleichen** to compare A with an initially proposed
+preceding period of equal length. A inherits the current single-profile dates.
+Each period accepts 1–30 completed Berlin days; the UI's final day is inclusive,
+the API end exclusive. **Vergleich laden** applies both inputs together.
+Swapping inputs requires loading again. Different lengths, overlap and identical
+periods are explicitly disclosed. Applied dates remain attached to the result;
+failed/aborted loads never combine old and new sides.
+
+Both profiles retain the same 2 °C classes, energy rules and three partitions.
+Classed energy is not a weather-normalized whole-period saving. One-sided
+classes remain visible. Meter identities use electrical source and generation,
+never the locally numbered source ID. A common catalogue maps each side's IDs;
+multiple sources require explicit pair selection. Other sources remain available
+under each period's full evidence. Different generations are not merged or
+given a shared AZ/difference claim. Same generation does not prove unchanged
+physical metering. Class headings show observed AZ first and limitations next.
+
+**Vorlauf-Ist** uses recorded `flowTemperature`; **Vorlauf-Soll (Anlage)** uses
+recorded `mainTargetTemperature` (TOP7), not today's reconstructed heating curve.
+Context covers confirmed active regular heating in complete class energy
+intervals; compressor idle, defrost, DHW and cooling are excluded from these
+temperature means without changing their existing energy treatment. Each
+channel has its own time-weighted mean and recorded duration. Ist−Soll and the
+paired means use only shared valid actual/target times. Percentages use that
+active regular-heating duration, not calendar time. Context derived from an
+assigned operating mode has its duration shown separately.
+
+Historical quality must be valid, non-retained, finite and within 0…80 °C.
+This is a diagnostic plausibility range, not a manufacturer limit. Each original
+channel sample covers at most its recorded raster, cut by the next same-channel
+sample. Missing samples are not carried over gaps or filled with zero. Additional
+context timestamps only split context segments; they never alter original
+energy pairs. Context absence leaves all AZ and energy partitions unchanged.
+
+Individual temperature means remain visible with coverage. A summary of paired
+flow differences B−A requires the same recorded configuration, at least 80 %
+shared actual/target coverage and 3600 shared seconds on both sides, with no
+unknown-activity duration in the eligible regular energy intervals. These are
+diagnostic guide values, not statistical guarantees. Missing frequency cannot
+shrink the coverage denominator into a misleadingly sufficient comparison.
+No eligible active duration yields no percentage rather than 0 %.
+
+Context notices distinguish unavailable data, no confirmed active heating,
+unknown activity duration, shared coverage below 80 %, and shared measurement
+time below 01:00:00. The latter shows the actual duration. For example, 100 %
+coverage with 00:34:30 of readings is a short observation, not missing readings;
+100 % coverage plus 00:00:30 of unknown activity names that uncertainty and
+explains that coverage only refers to confirmed active operation. Simultaneous
+limitations remain visible. `comparisonIssues` and class `reasons` carry these
+annotations; the thresholds and AZ calculation are unchanged.
+
+`sourceLimitSeconds` is the sum of daily `sourceLimit` exclusions only. A source
+limit produces a prominent **Unvollständige Heizbilanz** notice in both the
+single profile and A/B period evidence, with the excluded duration as hh:mm:ss
+(including more than 24 hours) and an explicit statement that heating energies
+cover only part of the period. The A/B energy heading then says **Teilbilanz**.
+This assigned-mode duration is not measured compressor runtime; no excluded
+energy is estimated or added, and primary standby remains separately defined.
+
+Deutsch: Statt pauschal „Vorlaufkontext lückenhaft“ wird der konkrete Grund
+genannt: unbekannte Aktivitätsdauer, zu kurze gemeinsame Messzeit, unzureichende
+gemeinsame Abdeckung oder kein belegter aktiver Heizbetrieb. Beim Quellenlimit
+steht die nicht ausgewertete Dauer direkt vor den Heizenergiesummen. Diese sind
+ausdrücklich eine unvollständige Teilbilanz; der Hinweis empfiehlt einen kürzeren
+Zeitraum. Aus der ausgeschlossenen Dauer wird keine Verdichterlaufzeit abgeleitet.
+
+Class cards show each period's energy, distinct days, mean/range of daily weather,
+energy coverage, defrost share, derived duration and flow coverage. Day details
+link to original outside/actual/target/energy/compressor channels. Missing energy,
+small samples and context gaps have separate reasons. Similar weather classes,
+lower flow or higher AZ do not establish cause, equal comfort or savings.
+
+`GET /api/v1/diagnostics/outdoor-comparison?fromA=YYYY-MM-DD&toA=YYYY-MM-DD&fromB=YYYY-MM-DD&toB=YYYY-MM-DD`
+returns profiles, shared source catalogue, class observations and reason codes;
+method **outdoor-comparison-v1**. It uses existing history auth/readiness/error
+handling, a single reader slot and a common 30-second budget including waiting.
+Both profiles and their context read one deferred SQLite snapshot, sequentially;
+identical ranges reuse one profile. Context reads are bounded at 1,100,000 rows
+per period; each profile retains the 64-source bound. No energy/cache/device
+writes occur. A timeout asks for shorter ranges and never reports partial data
+as a complete comparison. The responsive UI stacks A/B cards on narrow screens;
+all six languages and existing themes are supported.
+
+Deutsch: Unter **Diagnose → Effizienzanalyse → Außentemperaturvergleich** den
+zweiten Zeitraum aktivieren, Datumsbereiche prüfen und **Vergleich laden** wählen.
+Bei mehreren Messkonfigurationen je Seite eine auswählen. Klassenwerte bleiben
+gemessene Beobachtungen; unterschiedliche Quellen, kleine Stichproben, fehlende
+Energiedaten und lückenhafter Vorlaufkontext werden ausdrücklich genannt. Unter
+den vollständigen Zeitraumdetails bleiben alle Quellen, Tage, Teilenergien und
+Messwertverläufe einsehbar. Eine höhere Arbeitszahl ist kein Einsparungsnachweis.
 
 ## API, attribution and remaining work
 

@@ -11,7 +11,10 @@ public sealed record OutdoorEnergy(double? ThermalKwh, double? ElectricalKwh, do
 }
 public sealed record OutdoorSource(string Id, string ElectricalSource, string Generation, long From, long To);
 public sealed record OutdoorSourceDay(string SourceId, long ObservedHeatingSeconds, OutdoorEnergy Classed,
-    OutdoorEnergy Unclassified, OutdoorEnergy Incomplete);
+    OutdoorEnergy Unclassified, OutdoorEnergy Incomplete)
+{
+    public OutdoorFlowContext? Flow { get; init; }
+}
 public sealed record OutdoorDay(string Date, long From, long To, double? MeanTemperatureC,
     long TemperatureSeconds, int TemperatureIntervals, bool QualifiedWeather, long ObservedHeatingSeconds,
     long UnknownStateSeconds, long SystemOutageSeconds, IReadOnlyList<OutdoorSourceDay> Sources,
@@ -20,6 +23,7 @@ public sealed record OutdoorBin(string SourceId, double LowerC, double UpperC, i
     long ObservedHeatingSeconds, OutdoorEnergy Energy, IReadOnlyList<string> Dates)
 {
     public bool SmallSample => HeatingDays < 7;
+    public OutdoorFlowContext? Flow { get; init; }
 }
 public sealed record OutdoorEfficiencyResult(long From, long To, long ExpectedSeconds,
     long TemperatureSeconds, long ObservedHeatingSeconds, long UnknownStateSeconds, long SystemOutageSeconds,
@@ -32,17 +36,19 @@ public sealed record OutdoorEfficiencyResult(long From, long To, long ExpectedSe
     public int MinimumWeatherSeconds => 72000;
     public double MinimumElectricalKwh => 0.5;
     public int ReferenceDays => 7;
+    public long SourceLimitSeconds => Days.Sum(day => day.Exclusions.Where(e => e.Reason == "sourceLimit").Sum(e => e.Seconds));
 }
 
 // Daily mean chooses a fixed class. Only jointly observed, complete heating
 // energy enters that class; known incomplete components remain separate.
-public sealed class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> windows)
+public sealed class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> windows, IReadOnlyList<FlowContextSegment>? context = null)
 {
     private sealed class Totals
     {
         public double Heat, Input, Aux, Standby, Defrost;
         public int HeatPairs, InputParts, AuxPairs, StandbyPairs, DefrostParts, Intervals;
         public long Seconds, Derived, DefrostSeconds;
+        public readonly OutdoorFlowTotals Flow = new();
         public void Add(EfficiencyObservation a, EfficiencyObservation b, long seconds)
         {
             var factor = seconds / 3600000d;
@@ -69,6 +75,7 @@ public sealed class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> wi
         }
         public void Merge(Totals other)
         {
+            Flow.Merge(other.Flow);
             Heat += other.Heat; Input += other.Input; Aux += other.Aux; Standby += other.Standby; Defrost += other.Defrost;
             HeatPairs += other.HeatPairs; InputParts += other.InputParts; AuxPairs += other.AuxPairs;
             StandbyPairs += other.StandbyPairs; DefrostParts += other.DefrostParts; Intervals += other.Intervals;
@@ -214,7 +221,10 @@ public sealed class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> wi
                     group.Incomplete.Add(a, b, seconds);
                 return;
             }
-            if (Weather(frame.OutsideTemperatureC)) group.Weather.Add(a, b, seconds);
+            if (Weather(frame.OutsideTemperatureC)) {
+                group.Weather.Add(a, b, seconds);
+                if (context is not null) group.Weather.Flow.Add(frame, start, end, context);
+            }
             else { group.NoWeather.Add(a, b, seconds); day.Exclude("missingOutdoorTemperature", seconds); }
         });
     }
@@ -245,7 +255,8 @@ public sealed class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> wi
                 var unclassified = new Totals(); unclassified.Merge(g.NoWeather);
                 if (!qualified) { unclassified.Merge(g.Weather); day.Exclude("insufficientWeatherDay", g.Weather.Seconds); }
                 allClassed.Merge(classed); allUnclassified.Merge(unclassified); allIncomplete.Merge(g.Incomplete);
-                groups.Add(new(id, g.Observed, classed.Result(), unclassified.Result() with { RatioAllowed = false }, g.Incomplete.Result() with { Complete = false }));
+                groups.Add(new(id, g.Observed, classed.Result(), unclassified.Result() with { RatioAllowed = false }, g.Incomplete.Result() with { Complete = false }) {
+                    Flow = context is null ? null : classed.Flow.Result() });
                 if (qualified && (classed.Input > 0 || classed.Heat > 0))
                 {
                     var key = (id, ClassLower(mean!.Value));
@@ -264,6 +275,7 @@ public sealed class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> wi
             allUnclassified.Result() with { RatioAllowed = false }, allIncomplete.Result() with { Complete = false },
             sources.Values.Select(s => new OutdoorSource(s.Id, s.Name, s.Generation, s.From, s.To)).ToArray(),
             bins.OrderBy(b => b.Key.Lower).ThenBy(b => b.Key.Source).Select(b => new OutdoorBin(b.Key.Source,
-                b.Key.Lower, b.Key.Lower + 2, b.Value.Dates.Count, b.Value.Observed, b.Value.Energy.Result(), b.Value.Dates.Order().ToArray())).ToArray(), rows);
+                b.Key.Lower, b.Key.Lower + 2, b.Value.Dates.Count, b.Value.Observed, b.Value.Energy.Result(), b.Value.Dates.Order().ToArray()) {
+                    Flow = context is null ? null : b.Value.Energy.Flow.Result() }).ToArray(), rows);
     }
 }

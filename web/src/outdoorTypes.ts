@@ -2,15 +2,24 @@ export type OutdoorEnergy = { complete: boolean; thermalKwh: number | null; elec
   standbyKwh: number | null; defrostKwh: number | null; seconds: number; derivedSeconds: number; defrostSeconds: number;
   intervals: number; performanceFactor: number | null };
 export type OutdoorSource = { id: string; electricalSource: string; generation: string; from: number; to: number };
-export type OutdoorSourceDay = { sourceId: string; observedHeatingSeconds: number; classed: OutdoorEnergy; unclassified: OutdoorEnergy; incomplete: OutdoorEnergy };
+export type OutdoorSourceDay = { sourceId: string; observedHeatingSeconds: number; classed: OutdoorEnergy; unclassified: OutdoorEnergy; incomplete: OutdoorEnergy; flow?: OutdoorFlowContext | null };
 export type OutdoorDay = { date: string; from: number; to: number; meanTemperatureC: number | null; temperatureSeconds: number;
   temperatureIntervals: number; qualifiedWeather: boolean; observedHeatingSeconds: number; unknownStateSeconds: number;
   systemOutageSeconds: number; sources: OutdoorSourceDay[]; exclusions: { reason: string; seconds: number }[] };
 export type OutdoorBin = { sourceId: string; lowerC: number; upperC: number; heatingDays: number; smallSample: boolean;
-  observedHeatingSeconds: number; energy: OutdoorEnergy; dates: string[] };
+  observedHeatingSeconds: number; energy: OutdoorEnergy; dates: string[]; flow?: OutdoorFlowContext | null };
+export type OutdoorFlowContext = { activeSeconds: number; unknownActivitySeconds: number; actualSeconds: number; targetSeconds: number;
+  pairedSeconds: number; derivedSeconds: number; actualMeanC: number | null; targetMeanC: number | null;
+  pairedActualMeanC: number | null; pairedTargetMeanC: number | null; differenceK: number | null; comparisonReady: boolean; comparisonIssues: string[] };
+export type OutdoorComparisonObservation = { bin: OutdoorBin; meanWeatherC: number | null; minimumWeatherC: number | null;
+  maximumWeatherC: number | null; reasons: string[] };
+export type OutdoorComparisonSource = { id: string; electricalSource: string; generation: string; aId: string | null; bId: string | null };
+export type OutdoorComparisonClass = { lowerC: number; upperC: number; a: OutdoorComparisonObservation[]; b: OutdoorComparisonObservation[] };
+export type OutdoorComparisonResult = { a: OutdoorResult; b: OutdoorResult; sources: OutdoorComparisonSource[];
+  classes: OutdoorComparisonClass[]; overlapDays: number; differentLengths: boolean; methodVersion: string };
 export type OutdoorResult = { from: number; to: number; expectedSeconds: number; temperatureSeconds: number; observedHeatingSeconds: number;
   unknownStateSeconds: number; systemOutageSeconds: number; standbyKwh: number | null; classed: OutdoorEnergy; unclassified: OutdoorEnergy;
-  incomplete: OutdoorEnergy; sources: OutdoorSource[]; bins: OutdoorBin[]; days: OutdoorDay[]; methodVersion: string; timeZone: string };
+  incomplete: OutdoorEnergy; sources: OutdoorSource[]; bins: OutdoorBin[]; days: OutdoorDay[]; methodVersion: string; timeZone: string; sourceLimitSeconds: number };
 export function shiftDay(day: string, delta: number): string {
   const date = new Date(day + 'T00:00:00Z'); date.setUTCDate(date.getUTCDate() + delta); return date.toISOString().slice(0, 10);
 }
