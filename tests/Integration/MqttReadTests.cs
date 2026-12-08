@@ -152,7 +152,9 @@ public sealed class MqttReadTests
             Assert.Equal(Quality.Stale, store.Read().Values.Single(v => v.Key == "ds18b20_28abcdef01234567").Quality);
             await Inject("1wire/28abcdef01234567/alias", "Puffer", true);
             await Inject("1wire/28abcdef01234567", "23.75", true);
-            await Until(() => store.Read().Values.Any(v => v.Key == "ds18b20_28abcdef01234567" && v.Alias == "Puffer"));
+            // Alias and temperature arrive as separate asynchronous messages.
+            await Until(() => store.Read().Values.Any(v => v.Key == "ds18b20_28abcdef01234567"
+                && v.Alias == "Puffer" && Equals(v.Value, 23.75d)));
             var sensor = store.Read().Values.Single(v => v.Key == "ds18b20_28abcdef01234567");
             Assert.Equal(23.75d, sensor.Value);
             Assert.False(sensor.Retained); // Live delivery of a retained publication is fresh.
