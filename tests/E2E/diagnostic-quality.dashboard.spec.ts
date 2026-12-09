@@ -1,3 +1,4 @@
+import { fulfillDiagnostic } from './diagnostic-stream-fixture';
 import { test, expect } from './coverage-fixture';
 
 test('diagnostics separates runtime provenance and exposes partial AZ coverage', async ({ page }, info) => {
@@ -20,14 +21,14 @@ test('diagnostics separates runtime provenance and exposes partial AZ coverage',
       })),
     } });
   });
-  await page.route('**/api/v1/diagnostics/efficiency?*', route => {
+  await page.route('**/api/v1/diagnostics/efficiency/stream?*', route => {
     const url = new URL(route.request().url());
     const from = Date.parse(url.searchParams.get('from')!) / 1000;
     const to = Date.parse(url.searchParams.get('to')!) / 1000;
     const mode = { electricalKwh: 7, thermalKwh: 21, performanceFactor: 3, validSeconds: 21600, observedSeconds: 21600,
       status: 'available', runningElectricalKwh: 7, standbyElectricalKwh: 0, auxiliaryElectricalKwh: 0,
       defrostElectricalKwh: 0, unmeasuredAuxiliarySeconds: 0, multipleSources: false, derivedModeSeconds: 300 };
-    return route.fulfill({ json: { from, to, expectedSeconds: to - from, validSeconds: (to - from) / 2,
+    return fulfillDiagnostic(route, { json: { from, to, expectedSeconds: to - from, validSeconds: (to - from) / 2,
       minimumElectricalKwh: 0.5, methodVersion: 'waermewacht-energy-v3',
       modes: [{ ...mode, mode: 'heat' }, { ...mode, mode: 'dhw' }],
       combined: { ...mode, mode: 'combined', validSeconds: 43200, observedSeconds: 43200 }, sources: [],
