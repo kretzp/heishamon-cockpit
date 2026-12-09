@@ -182,10 +182,11 @@ async function mockAdminSettings(page: import('./coverage-fixture').Page) {
   await page.route('**/api/v1/auth/session', route => route.fulfill({ json: {
     loginRequired: true, authenticated: true, username: 'review-admin', role: 'admin', csrfToken: 'test-csrf'
   } }));
-  await page.route('**/api/v1/system', async route => {
-    const response = await route.fetch();
-    await route.fulfill({ json: { ...await response.json(), settingsEnabled: true } });
-  });
+  // Capture before interception: late browser requests must not depend on an
+  // API response whose request context may already be disposed during teardown.
+  const response = await page.request.get('/api/v1/system', { failOnStatusCode: true });
+  const system = await response.json().finally(() => response.dispose());
+  await page.route('**/api/v1/system', route => route.fulfill({ json: { ...system, settingsEnabled: true } }));
   await page.route('**/api/v1/settings', route => route.fulfill({ json: {
     values: { plantName: 'Test plant', retentionDays: 700, revision: 0 }, enabled: true,
     source: 'simulator', sampleSeconds: 5, activeRetentionDays: 700, restartRequired: false
@@ -199,6 +200,16 @@ async function mockAdminSettings(page: import('./coverage-fixture').Page) {
     credentialsConfigured: false, revision: 0
   } }));
 }
+
+test('settings system mock survives disposal of its setup request context', async ({ page }) => {
+  await mockAdminSettings(page);
+  await page.request.dispose();
+  const systemResponse = page.waitForResponse(response => response.url().endsWith('/api/v1/system'));
+  await page.goto('/');
+  expect((await (await systemResponse).json()).settingsEnabled).toBe(true);
+  await page.getByRole('navigation').getByRole('button', { name: 'Einstellungen', exact: true }).click();
+  await expect(page.getByLabel('Anlagenname', { exact: true })).toHaveValue('Test plant');
+});
 
 test('MQTT settings save an explicit false for initially unspecified TLS', async ({ page }) => {
   await mockAdminSettings(page);

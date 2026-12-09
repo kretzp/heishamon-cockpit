@@ -5,13 +5,13 @@ Baseline: Cockpit 1.2.3. Upstream reference:
 [Wärmewacht v0.23.3](https://github.com/waermewacht/integration/releases/tag/v0.23.3)
 at commit `8f8b38b58ed1c275b9f01aac61f1be0d6cd35b8c`.
 
-## Implemented scope (2026-12-07)
+## Implemented scope (2026-12-09)
 
 The development build now provides **Anlagencheck**, **Takte & Abtauung**, **Effizienzanalyse**
 and **Warmwasser-Ladetagebuch**. The authoritative description of their current behavior,
 quality labels, thresholds and accounting boundary is
 [Diagnostics](DIAGNOSTICS.md). Cycling method `compressor-short-runs` version `4`
-and energy method `waermewacht-energy-v3` use recorded valid, non-retained data.
+and energy method `waermewacht-energy-v4` use recorded valid, non-retained data.
 They do not reapply the instantaneous-COP age, skew or minimum-power filters.
 
 Implemented: real and defrost-related starts, cooling, completed-run statistics,
@@ -27,7 +27,19 @@ completed Berlin days, fixed 2 °C daily-mean classes, original power pairs,
 complete class energy, unclassified/known incomplete energy, separate sources,
 visible coverage, sparse-day hints, chart and daily drilldowns. AZ uses energy
 sums, without standby; no global cross-source ratio or fault verdict is added.
-Two-period and flow-target-context comparisons remain later slices.
+The two-period comparison includes recorded flow actual/target context and
+explicit comparability limits. The period balance accepts up to 90 days plus
+one DST hour; outdoor profiles and each A/B side accept up to 90 completed
+Berlin calendar days. These calculations share a 120-second budget per request,
+including reader-slot waiting and both A/B profiles. A revision-aware diagnostic
+day cache, live progress and request cancellation are implemented. The cache
+may persist disposable states; original measurements remain unchanged.
+
+Deutsch: Zeitraumbilanz, Temperaturprofil und A/B-Vergleich unterstützen bis
+zu 90 Tage mit einem Berechnungsbudget von 120 Sekunden je Anfrage.
+Die UTC-Zeitraumbilanz erlaubt zusätzlich eine Stunde für die Zeitumstellung.
+Fortschritt, Abbruch, getrennte Messkonfigurationen und der Diagnose-Tagescache
+sind umgesetzt. Die Jahresauswertung bis 366 Tage ist bewusst auf 2027 verschoben.
 
 The following sections retain the broader product proposal and future release
 acceptance plan. Weather-normalized comparisons and release/package

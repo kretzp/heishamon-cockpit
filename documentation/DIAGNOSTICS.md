@@ -377,8 +377,9 @@ charge evidence (`heater-checks-v2`, `heater-mild-weather-v1`,
 
 Under **Effizienzanalyse**, choose **Außentemperaturvergleich**; **Zeitraumbilanz**
 retains the existing heating/DHW/combined view. The profile defaults to the last
-30 completed Europe/Berlin calendar days, excluding today. Seven completed days
-or a custom 1–30-day window can be selected. Dates are inclusive in the form;
+30 completed Europe/Berlin calendar days, excluding today. Shortcuts select
+7, 30 or 90 completed days; a custom 1–90-day window is also supported. Dates
+are inclusive in the form;
 the displayed timestamp range and API end are exclusive. The actual profile
 window is visible and is separate from the balance view's hourly selection.
 
@@ -446,12 +447,15 @@ as one filtered continuous chart. All days and energy partitions remain
 inspectable, with six UI languages and the existing themes.
 
 `GET /api/v1/diagnostics/outdoor-efficiency?from=YYYY-MM-DD&to=YYYY-MM-DD`
-accepts complete Berlin calendar dates, exclusive end, at most 30 days, no
+accepts complete Berlin calendar dates, exclusive end, at most 90 days, no
 current/future day. It uses existing history authentication/readiness/error
-handling, request cancellation, a 30-second analysis deadline, the existing
-reader semaphore and a bounded source budget; 64 is a UI page size, not a calculation limit. Data is streamed from original
-history; no DailyEnergy cache, sample or device setting is written. The method
-is **outdoor-efficiency-v2**. Weather normalization, seasonal alerts and causal
+handling, request cancellation, a 120-second analysis deadline including
+reader-slot waiting, the existing reader semaphore and a bounded source budget;
+64 is a UI page size, not a calculation limit. Data is streamed from original
+history or validated diagnostic day states. Only disposable `DiagnosticDays`
+entries may be persisted; `DailyEnergy`, original samples and device settings
+are unchanged. The method is **outdoor-efficiency-v2**. Weather normalization,
+seasonal alerts and causal
 efficiency judgments remain future work. The view does not change current period AZ, live COP or device
 control behavior. There are no new dependencies or measurement schema changes.
 
@@ -459,7 +463,7 @@ control behavior. There are no new dependencies or measurement schema changes.
 
 Choose **Zweiten Zeitraum vergleichen** to compare A with an initially proposed
 preceding period of equal length. A inherits the current single-profile dates.
-Each period accepts 1–30 completed Berlin days; the UI's final day is inclusive,
+Each period accepts 1–90 completed Berlin days; the UI's final day is inclusive,
 the API end exclusive. **Vergleich laden** applies both inputs together.
 Swapping inputs requires loading again. Different lengths, overlap and identical
 periods are explicitly disclosed. Applied dates remain attached to the result;
@@ -529,16 +533,22 @@ lower flow or higher AZ do not establish cause, equal comfort or savings.
 `GET /api/v1/diagnostics/outdoor-comparison?fromA=YYYY-MM-DD&toA=YYYY-MM-DD&fromB=YYYY-MM-DD&toB=YYYY-MM-DD`
 returns profiles, shared source catalogue, class observations and reason codes;
 method **outdoor-comparison-v1**. It uses existing history auth/readiness/error
-handling, a single reader slot and a common 30-second budget including waiting.
+handling, a single reader slot and a common 120-second budget including waiting
+and both profiles.
 Both profiles and their context read one deferred SQLite snapshot, sequentially;
 identical ranges reuse one profile. Context reads are bounded at 1,100,000 rows
-per period. Every configuration is processed; 64 configurations are shown per UI page. No energy/cache/device
-writes occur. A timeout asks for shorter ranges and never reports partial data
-as a complete comparison. The responsive UI stacks A/B cards on narrow screens;
+per raw period read; cached cold work uses at most five days per chunk.
+Every configuration is processed; 64 configurations are shown per UI page.
+Only disposable diagnostic cache states may be written after the read snapshot;
+original measurements and device settings are unchanged. A timeout asks for
+shorter ranges and never reports partial data as a complete comparison.
+The responsive UI stacks A/B cards on narrow screens;
 all six languages and existing themes are supported.
 
 Deutsch: Unter **Diagnose → Effizienzanalyse → Außentemperaturvergleich** den
 zweiten Zeitraum aktivieren, Datumsbereiche prüfen und **Vergleich laden** wählen.
+Je Seite sind bis zu 90 abgeschlossene Berliner Kalendertage möglich. Beide
+Seiten teilen einschließlich Wartezeit ein Berechnungsbudget von 120 Sekunden.
 Bei mehreren Messkonfigurationen je Seite eine auswählen. Klassenwerte bleiben
 gemessene Beobachtungen; unterschiedliche Quellen, kleine Stichproben, fehlende
 Energiedaten und lückenhafter Vorlaufkontext werden ausdrücklich genannt. Unter
@@ -566,11 +576,13 @@ assessment. See [third-party notices](../THIRD-PARTY-NOTICES.md) and the bundled
 [Original project](https://github.com/waermewacht/integration) ·
 [Interactive demo](https://waermewacht.github.io/integration/?lang=de).
 
-Two-period/weather-normalized and season comparisons, and release qualification, remain future work in the
-[product proposal](WAERMEWACHT-RELEASE-SPEC.md). This document does not announce a
+The two-period comparison with recorded flow actual/target context is implemented.
+Weather-normalized comparisons and release qualification remain future work in the
+[product proposal](WAERMEWACHT-RELEASE-SPEC.md). Annual windows up to 366 days are
+explicitly deferred to 2027, as documented below. This document does not announce a
 new release or change the current installed version.
 
-### Complete 30-day source accounting / Vollständige 30-Tage-Bilanz
+### Complete 90-day source accounting / Vollständige 90-Tage-Bilanz
 
 Period efficiency (`waermewacht-energy-v4`) and outdoor profiles
 (`outdoor-efficiency-v2`, including A/B) use the same read-only provenance resolver.
@@ -588,8 +600,9 @@ original generation identifiers remain unchanged.
 with observed date ranges. The preserved ShellySamples table is the durable proof;
 it is not a cache and is not modified. Without that proof observations keep their
 original separate identities. Do not remove the raw evidence without first
-persisting an equivalent versioned provenance record. No new sample schema,
-dependencies, cache or wider date range is introduced in this stage.
+persisting an equivalent versioned provenance record. The provenance resolver
+preserves the original sample schema and dependencies. Current 90-day request
+bounds and the separate disposable diagnostic cache are described below.
 
 The proven missing-frame sentinel is not a meter or a session. It contributes no
 source AZ, no fallback electricity and no invented zero. Its valid paired thermal
@@ -702,9 +715,12 @@ behalten ihre bisherigen Regeln. Korrekturen, Löschungen, Samplingänderungen u
 Pi-Importe werden über Herkunft und Datenrevisionen erkannt; gewöhnliche neue
 Messungen in späteren Tagen verändern alte Tagesrevisionen nicht. Unvollständige
 Randtage bleiben Rohdatenrechnung. Der Cache ist löschbar und wiederaufbaubar,
-seine Löschung entfernt keine Rohdaten oder Herkunftsnachweise. Die bisherige
-30-Tage-Grenze bleibt bestehen. Vollständig verarbeitet bedeutet weiterhin
-nicht lückenlos gemessen.
+seine Löschung entfernt keine Rohdaten oder Herkunftsnachweise. Die aktuelle
+Grenze liegt bei 90 Tagen: abgeschlossene Berliner Kalendertage für das
+Temperaturprofil und je A/B-Seite, bis zu 90 Tage plus eine Stunde
+Zeitumstellungstoleranz für die UTC-Zeitraumbilanz. Das gemeinsame
+Berechnungsbudget beträgt 120 Sekunden einschließlich Wartezeit.
+Vollständig verarbeitet bedeutet weiterhin nicht lückenlos gemessen.
 
 
 ### 90-day analysis, progress and cancellation / 90-Tage-Auswertung, Fortschritt und Abbruch
@@ -747,3 +763,16 @@ Teilergebnis. „Neu laden“ startet erneut. Bereichswechsel und das Verlassen 
 Ansicht brechen alte Anfragen ebenfalls ab. Die Berechnung bleibt auf 120 Sekunden
 begrenzt. Messkonfigurationen bleiben getrennt, Datenlücken und unbekannte
 Energie bleiben sichtbar. Jahreszeiträume mit 366 Tagen sind noch nicht umgesetzt.
+
+### Deferred to 2027 / Bewusst auf 2027 zurückgestellt
+
+Decision dated 2026-12-09: defer the annual analysis with up to 366 days,
+including its resource concept and implementation, to 2027. It is not the next
+implementation step. Reconsider it when a longer measurement history is
+available; no automatic start or fixed implementation date is scheduled.
+
+Entscheidung vom 09.12.2026: Die Jahresauswertung mit bis zu 366 Tagen wird
+einschließlich Ressourcenkonzept und Umsetzung bewusst auf 2027 zurückgestellt.
+Sie ist nicht der nächste Umsetzungsschritt. Mit einer längeren Messhistorie
+soll sie erneut betrachtet werden; ein automatischer Start oder fester
+Umsetzungstermin ist nicht vorgesehen.
