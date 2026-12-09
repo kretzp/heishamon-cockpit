@@ -550,7 +550,7 @@ Messwertverläufe einsehbar. Eine höhere Arbeitszahl ist kein Einsparungsnachwe
 `GET /api/v1/diagnostics/cycles` accepts `from`, `to` and optional
 `minimumRunMinutes`, with a maximum window of 7 days. Its rule is
 **compressor-short-runs**, method **4**. `GET /api/v1/diagnostics/efficiency`
-accepts `from` and `to`, with a maximum window of 31 days and whole-second
+accepts `from` and `to`, with a maximum window of 90 days (plus one hour for DST) and whole-second
 boundaries. Both require ISO-8601 timestamps with a timezone and use existing history authentication, readiness,
 validation and cancellation handling. `GET /api/v1/diagnostics/dhw` accepts
 `from` and `to` for at most 31 days with whole-second boundaries, uses the same
@@ -607,12 +607,12 @@ valid energy or alone suppress its AZ. Source cards and the single-profile chart
 page through 64 identities; pagination never changes totals. A/B matches stable
 semantic identities, not local display numbers.
 
-Requests retain the common 30-second budget and consistent deferred SQLite read
+These diagnostic requests use a common 120-second budget and consistent deferred SQLite read
 snapshot for provenance, energy and A/B flow context. Source results have an
 explicit 4096-configuration safety budget and provenance loading at most 100,000
-slots per requested window. Exceeding a resource budget fails rather than silently
-excluding any later energy. This is a bounded direct 30-day implementation;
-90/366-day windows remain future work; revision-aware diagnostic day caching is described below.
+slots per bounded provenance read (loaded in five-day sections). Exceeding a resource budget fails rather than silently
+excluding any later energy. Ninety-day windows are supported;
+366-day windows remain future work; revision-aware diagnostic day caching is described below.
 
 Deutsch: Historische Shelly-Neustartsitzungen werden nur bei exakt belegter
 Geräte- und Kanalherkunft als ein Messpfad ausgewertet. Aktuelle oder ungeprüfte
@@ -642,7 +642,7 @@ Herkunft lassen sich je Konfiguration aufklappen; Berechnung und Summen bleiben 
 ### Diagnostic day cache / Diagnose-Tagescache
 
 The period balance, outdoor profile and A/B comparison now use a separate,
-rebuildable diagnostic cache. Existing 30/31-day request bounds remain unchanged.
+rebuildable diagnostic cache. Outdoor requests accept 1–90 completed Berlin calendar days per profile; the period balance accepts up to 90 days plus one DST hour.
 `DiagnosticDays` stores unrounded additive states per Berlin day and semantic
 source/profile, including original sessions, complete/incomplete energy, mode
 and defrost durations, exclusions, known-component counts, UTC weather-hour
@@ -668,7 +668,7 @@ unchecked cache reuse. Bad payload hashes/JSON are rebuilt from measurements.
 
 Only complete settled days with recorded lookahead are persisted. Partial UTC
 boundary days and unsettled days are calculated from original neighbours. Cold
-work is bounded to chunks of five days inside the existing common 30-second
+work is bounded to chunks of five days inside a common 120-second
 read deadline, cancellation and reader slot. Both A/B profiles see one deferred
 SQLite snapshot. Cache writes occur only afterwards through a separate short
 transaction; if the recorder owns the writer slot, persistence is skipped and
@@ -692,7 +692,7 @@ cannot restore usable expired entries after pruning. Retained days do not need
 a global cache reset. Raw measurements, known gaps and
 quality judgments are not repaired or extrapolated by cache construction. The
 calendar `DailyEnergy` cache remains independent. No dependencies or product
-version changed. Longer windows and cold-build progress UI are future stages;
+version changed. 366-day windows remain a future stage;
 timing on Docker does not establish Pi performance.
 
 Deutsch: Der Diagnose-Tagescache speichert Rohsummen je abgeschlossenem Berliner
@@ -705,3 +705,45 @@ Randtage bleiben Rohdatenrechnung. Der Cache ist löschbar und wiederaufbaubar,
 seine Löschung entfernt keine Rohdaten oder Herkunftsnachweise. Die bisherige
 30-Tage-Grenze bleibt bestehen. Vollständig verarbeitet bedeutet weiterhin
 nicht lückenlos gemessen.
+
+
+### 90-day analysis, progress and cancellation / 90-Tage-Auswertung, Fortschritt und Abbruch
+
+The period balance, outdoor profile and both A/B windows support 90 days.
+Their optional `/stream` GET variants use authenticated, request-owned NDJSON:
+`progress` frames contain completed/total Berlin day fragments and a stage;
+exactly one `result` frame ends a successful calculation. Error frames contain
+sanitized codes, never database details. The original JSON endpoints remain
+available. Completed work counts processed sections, not valid measurement
+coverage. Partial edge days and periods without readings remain visible.
+
+The UI shows preparation, cache validation, processed sections and finalization.
+Progress is emitted after validated cache reuse or completed cold chunks; raw
+fallback advances at observed day boundaries. A bounded latest-update channel
+runs concurrently with calculation, including synchronous SQLite operations.
+The progress bar remains indeterminate during preparation and finalization.
+Only the final result is displayed. The Cancel button aborts the same fetch and
+passes request cancellation through reader waits, SQL and chunk loops. Navigating
+away or applying another range also cancels old work. Retry starts a new request.
+Server work is awaited during cleanup, with a 120-second calculation deadline
+and a 125-second overall stream deadline. No background job or device command
+is created. Cancelled calculations do not persist pending cache states.
+
+Across multi-day gaps, one original successor timestamp distinguishes a broken
+energy pair from the dataset's final unpaired sample. It is included in cache
+validity; day-state format version 2 rebuilds older entries. Source provenance
+is read in bounded five-day sections even on the uncached reference path.
+Sources and energies remain separate, missing energy is never filled in, and
+AZ/flow means are computed only from merged unrounded sums.
+
+Deutsch: Zeitraumbilanz, Außentemperaturprofil und beide A/B-Zeiträume sind bis
+90 Tage auswählbar. Das Temperaturprofil verwendet abgeschlossene Berliner
+Kalendertage; die UTC-Zeitraumbilanz erlaubt zusätzlich eine Stunde für die
+Zeitumstellung. Fortschritt bedeutet verarbeitete Tagesabschnitte, ausdrücklich
+keine Aussage zur Messdatenabdeckung. Vorbereitung, Prüfung gespeicherter Tage,
+Verarbeitung und Ergebnisaufbereitung werden getrennt angezeigt. „Berechnung
+abbrechen“ beendet auch die laufende Serverberechnung; es erscheint kein
+Teilergebnis. „Neu laden“ startet erneut. Bereichswechsel und das Verlassen der
+Ansicht brechen alte Anfragen ebenfalls ab. Die Berechnung bleibt auf 120 Sekunden
+begrenzt. Messkonfigurationen bleiben getrennt, Datenlücken und unbekannte
+Energie bleiben sichtbar. Jahreszeiträume mit 366 Tagen sind noch nicht umgesetzt.

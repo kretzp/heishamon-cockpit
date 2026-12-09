@@ -287,7 +287,7 @@ public sealed partial class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWi
             var unknown = Math.Max(0, day.Window.To - day.Window.From - day.Recorded) + day.Unknown;
             rows.Add(new(day.Window.Date, day.Window.From, day.Window.To, mean, temperature,
                 day.TemperatureIntervals, qualified, day.Heating, unknown, day.Outage, groups,
-                day.Excluded.Where(e => e.Value > 0).Select(e => new EfficiencyExclusion(e.Key, e.Value)).ToArray()) {
+                day.Excluded.Where(e => e.Value > 0).OrderBy(e => e.Key, StringComparer.Ordinal).Select(e => new EfficiencyExclusion(e.Key, e.Value)).ToArray()) {
                     UnassignedIncomplete = day.UnassignedIncomplete.Intervals > 0 ? day.UnassignedIncomplete.Result() with { Complete = false } : null });
         }
         return result = new(From, To, To - From, rows.Sum(d => d.TemperatureSeconds), rows.Sum(d => d.ObservedHeatingSeconds),

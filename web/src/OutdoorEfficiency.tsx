@@ -1,7 +1,7 @@
 import { SourcePages, useSourcePage } from './SourcePages';
 import { SourceProvenance } from './SourceProvenance';
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { sessionFetch } from './Access';
+import { lazy, Suspense, useState } from 'react';
+import { DiagnosticRequestStatus, useDiagnosticRequest } from './DiagnosticRequest';
 import { Button } from './components/ui/button';
 import { chartNumber, chartTime } from './charts/chartFormat';
 import { diagnosticDuration as duration } from './diagnosticDuration';
@@ -52,18 +52,10 @@ function SingleOutdoorEfficiency({ initialRange, onRangeChange }: { initialRange
   const recent = (days: number) => ({ from: shiftDay(today, -days), to: today });
   const [range, setRange] = useState(() => initialRange);
   const [from, setFrom] = useState(range.from); const [through, setThrough] = useState(shiftDay(range.to,-1));
-  const [result, setResult] = useState<OutdoorResult | null>(null);
-  const [failed, setFailed] = useState(false); const [timedOut, setTimedOut] = useState(false); const [invalid, setInvalid] = useState(false);
+  const request = useDiagnosticRequest<OutdoorResult>('/api/v1/diagnostics/outdoor-efficiency/stream?' + new URLSearchParams(range));
+  const { result, setResult, failed, setFailed, timedOut } = request; const [invalid, setInvalid] = useState(false);
 
-  function choose(next: { from: string; to: string }) { onRangeChange(next); setInvalid(false); setResult(null); setFailed(false); setRange(next); setFrom(next.from); setThrough(shiftDay(next.to,-1)); }
-  useEffect(() => {
-    const request = new AbortController(); setTimedOut(false);
-    void sessionFetch('/api/v1/diagnostics/outdoor-efficiency?' + new URLSearchParams(range), { signal: request.signal, cache: 'no-store' })
-      .then(async response => { const data = await response.json(); if (!response.ok) { if (!request.signal.aborted) setTimedOut(data.errorCode === 'outdoor_analysis_timeout'); throw new Error(); }
-        if (!request.signal.aborted) setResult(data as OutdoorResult); })
-      .catch(() => { if (!request.signal.aborted) setFailed(true); });
-    return () => request.abort();
-  }, [range]);
+  function choose(next: { from: string; to: string }) { onRangeChange(next); setInvalid(false); setResult(null); setFailed(false); setRange(next); request.reload(); setFrom(next.from); setThrough(shiftDay(next.to,-1)); }
   return <div className="diagnostics">
     <section className="panel diagnostics-panel" aria-label={t('Außentemperaturvergleich')}>
       <h2>{t('Außentemperaturvergleich')}</h2>
@@ -71,17 +63,17 @@ function SingleOutdoorEfficiency({ initialRange, onRangeChange }: { initialRange
       <p className="settings-help">{t('Nur abgeschlossene Kalendertage in Europe/Berlin. Weniger als sieben Heiztage bleiben mit Einschränkung sichtbar. Keine automatische Störungsbewertung.')}</p>
       <form className="diagnostics-range" onSubmit={event => {
         event.preventDefault(); const a=Date.parse(from+'T00:00:00Z'), b=Date.parse(through+'T00:00:00Z');
-        if (!Number.isFinite(a) || !Number.isFinite(b) || a < 0 || b < a || b-a >= 30*86400000 || through >= today) { setInvalid(true); return; }
+        if (!Number.isFinite(a) || !Number.isFinite(b) || a < 0 || b < a || b-a >= 90*86400000 || through >= today) { setInvalid(true); return; }
         choose({ from, to: shiftDay(through,1) });
       }}>
-        <div className="diagnostics-links"><Button type="button" onClick={() => choose(recent(7))}>{t('Letzte 7 abgeschlossene Tage')}</Button><Button type="button" onClick={() => choose(recent(30))}>{t('Letzte 30 abgeschlossene Tage')}</Button></div>
+        <div className="diagnostics-links"><Button type="button" onClick={() => choose(recent(7))}>{t('Letzte 7 abgeschlossene Tage')}</Button><Button type="button" onClick={() => choose(recent(30))}>{t('Letzte 30 abgeschlossene Tage')}</Button><Button type="button" onClick={() => choose(recent(90))}>{t('Letzte 90 abgeschlossene Tage')}</Button></div>
         <div className="diagnostics-links"><label>{t('Von · Berlin')}<input type="date" value={from} min="1970-01-01" max={shiftDay(today,-1)} required onChange={e=>setFrom(e.target.value)} /></label>
           <label>{t('Bis einschließlich · Berlin')}<input type="date" value={through} min="1970-01-01" max={shiftDay(today,-1)} required onChange={e=>setThrough(e.target.value)} /></label>
           <Button type="submit">{t('Zeitraum anwenden')}</Button></div>
       </form>
-      {invalid && <p role="alert">{t('Wähle 1 bis 30 abgeschlossene Kalendertage.')}</p>}
+      {invalid && <p role="alert">{t('Wähle 1 bis 90 abgeschlossene Kalendertage.')}</p>}
       {failed && <p role="alert">{t(timedOut ? 'Temperaturprofil benötigt zu lange. Bitte Zeitraum verkürzen.' : 'Temperaturprofil konnte nicht geladen werden.')} <Button onClick={() => choose({ ...range })}>{t('Neu laden')}</Button></p>}
-      {!result && !failed && <p role="status">{t('Temperaturprofil wird geladen.')}</p>}
+      {!result && !failed && <DiagnosticRequestStatus request={request} />}
       {result && <OutdoorProfileEvidence result={result} />}
     </section><WaermewachtCredits />
 

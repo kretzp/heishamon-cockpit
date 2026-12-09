@@ -44,7 +44,7 @@ public sealed partial class DiagnosticEfficiencyTests
     public async Task ComparisonValidatesBothWindowsAndCancellation()
     {
         using var store=Open();await store.InitializeAsync(default);
-        await Assert.ThrowsAsync<HistoryRequestException>(()=>store.OutdoorComparisonAsync(new(2026,1,1),new(2026,1,2),new(2026,1,1),new(2026,2,1),default));
+        await Assert.ThrowsAsync<HistoryRequestException>(()=>store.OutdoorComparisonAsync(new(2026,1,1),new(2026,1,2),new(2026,1,1),new(2026,4,2),default));
         using var c=new CancellationTokenSource();c.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(()=>store.OutdoorComparisonAsync(new(2026,1,1),new(2026,1,2),new(2026,1,2),new(2026,1,3),c.Token));
     }
@@ -78,7 +78,7 @@ public sealed partial class DiagnosticEfficiencyTests
     public async Task OutdoorRangeIsBoundedToCompletedLocalDaysAndHonorsCancellation()
     {
         using var store = Open(); await store.InitializeAsync(default);
-        await Assert.ThrowsAsync<HistoryRequestException>(() => store.OutdoorEfficiencyAsync(new(2026,1,1),new(2026,2,1),default));
+        await Assert.ThrowsAsync<HistoryRequestException>(() => store.OutdoorEfficiencyAsync(new(2026,1,1),new(2026,4,2),default));
         await Assert.ThrowsAsync<HistoryRequestException>(() => store.OutdoorEfficiencyAsync(new(2026,1,2),new(2026,1,1),default));
         await Assert.ThrowsAsync<HistoryRequestException>(() => store.OutdoorEfficiencyAsync(new(1969,1,1),new(1969,1,2),default));
         await Assert.ThrowsAsync<HistoryRequestException>(() => store.OutdoorEfficiencyAsync(new(2099,1,1),new(2099,1,2),default));

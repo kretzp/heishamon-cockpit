@@ -381,7 +381,7 @@ public sealed partial class DiagnosticEfficiencyTests : IDisposable
     public async Task RangeIsBoundedAndCancellationIsHonored()
     {
         using var store = Open(); await store.InitializeAsync(default);
-        await Assert.ThrowsAsync<HistoryRequestException>(() => store.DiagnosticEfficiencyAsync(Start, Start.AddDays(32), new(0), default));
+        await Assert.ThrowsAsync<HistoryRequestException>(() => store.DiagnosticEfficiencyAsync(Start, Start.AddDays(91), new(0), default));
         using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.DiagnosticEfficiencyAsync(Start, Start.AddHours(1), new(0), cancellation.Token));
     }

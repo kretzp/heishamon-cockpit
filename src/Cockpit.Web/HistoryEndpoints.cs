@@ -9,6 +9,17 @@ public static class HistoryEndpoints
 
     public static void MapHistory(this WebApplication app)
     {
+        app.MapGet("/api/v1/diagnostics/efficiency/stream", (HttpContext context, IHistoryStore store, HistoryWorker recorder, IConfiguration configuration) =>
+            Stream(context, recorder, async (progress, token) => await store.DiagnosticEfficiencyAsync(
+                Date(context, "from"), Date(context, "to"),
+                new(configuration.GetValue<double?>("Analysis:MinimumElectricalKwh") ?? .5), token, progress)));
+        app.MapGet("/api/v1/diagnostics/outdoor-efficiency/stream", (HttpContext context, IHistoryStore store, HistoryWorker recorder) =>
+            Stream(context, recorder, async (progress, token) => await store.OutdoorEfficiencyAsync(
+                CalendarDate(context, "from"), CalendarDate(context, "to"), token, progress)));
+        app.MapGet("/api/v1/diagnostics/outdoor-comparison/stream", (HttpContext context, IHistoryStore store, HistoryWorker recorder) =>
+            Stream(context, recorder, async (progress, token) => await store.OutdoorComparisonAsync(
+                CalendarDate(context, "fromA"), CalendarDate(context, "toA"),
+                CalendarDate(context, "fromB"), CalendarDate(context, "toB"), token, progress)));
         app.MapGet("/api/v1/diagnostics/outdoor-comparison", async (HttpContext context, IHistoryStore store, HistoryWorker recorder) =>
             await Handle(context, recorder, async () => {
                 try { return Results.Ok(await store.OutdoorComparisonAsync(CalendarDate(context, "fromA"), CalendarDate(context, "toA"),
@@ -86,6 +97,11 @@ public static class HistoryEndpoints
         app.MapGet("/api/v1/export.csv", async (HttpContext context, IHistoryStore store, HistoryWorker recorder) =>
             await Handle(context, recorder, () => Task.FromResult<IResult>(new CsvExportResult(store, Parse(context, store)))));
     }
+    private static IResult Stream(HttpContext context, HistoryWorker recorder,
+        Func<IProgress<DiagnosticProgress>, CancellationToken, Task<object>> calculate) => recorder.Status.State != "ready"
+        ? Results.Problem(statusCode: 503, title: "Aufzeichnung nicht verfügbar.")
+        : new DiagnosticStreamResult(calculate);
+
     private static HistoryQuery Parse(HttpContext context, IHistoryStore store)
     {
         var input = context.Request.Query;

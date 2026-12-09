@@ -7,7 +7,7 @@ namespace Cockpit.Infrastructure.Persistence;
 // replaces data, identity, revisions and cached entries together.
 internal static class DiagnosticCacheSchema
 {
-    internal const string Version = "diagnostic-days-v1;normalization-v2;source-slot-v1;flow-v1";
+    internal const string Version = "diagnostic-days-v2;normalization-v2;source-slot-v1;flow-v1";
     internal const string Tables = """
         CREATE TABLE DiagnosticDataset (Id INTEGER PRIMARY KEY CHECK(Id=1), Identity TEXT NOT NULL);
         INSERT INTO DiagnosticDataset VALUES(1,lower(hex(randomblob(16))));

@@ -104,3 +104,5 @@
 .outdoor-comparison-grid input, .outdoor-comparison-grid select { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
 .outdoor-window .diagnostics-metrics { grid-template-columns: 1fr; }
 @media (max-width: 760px) { .outdoor-comparison-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.diagnostic-progress progress { display: block; width: min(100%, 32rem); margin-block: .5rem; }

@@ -12,6 +12,16 @@ namespace Cockpit.Infrastructure.Persistence;
 
 public sealed partial class SqliteHistoryStore
 {
+    private sealed class RawDiagnosticProgress(long from, long to, IProgress<DiagnosticProgress>? target)
+    {
+        private readonly CachePart[] parts = DiagnosticParts(from, to);
+        private int completed;
+        public void Observe(long time) {
+            var previous = completed;
+            while (completed < parts.Length && parts[completed].To <= time) completed++;
+            if (completed != previous) target?.Report(new(completed, parts.Length, "processing"));
+        }
+    }
     private const int MaximumCachePayload = 2 * 1024 * 1024;
     private sealed record DayPayload(DiagnosticPeriodState? Period, DiagnosticOutdoorState? Outdoor);
     private sealed class CachePart(string date, long from, long to, bool whole)
@@ -55,13 +65,18 @@ public sealed partial class SqliteHistoryStore
             || s.Key == "alternativeHeatpumpPower" || s.Key == "alternativeHeaterPower").MinAsync(s => (long?)s.Time, token);
         return JsonSerializer.Serialize(new { dataset, global, schema, marker, schedule.Periods, Method = DiagnosticCacheSchema.Version });
     }
-    private static async Task<string> DayStamp(HistoryDb db, CachePart part, string context, SamplingTimeline schedule, CancellationToken token)
+    private static Task<long?> DiagnosticSuccessor(HistoryDb db, string[] keys, long horizon, CancellationToken token) =>
+        db.Samples.Where(s => keys.Contains(s.Key) && s.Time > horizon).MinAsync(s => (long?)s.Time, token);
+
+    private static async Task<string> DayStamp(HistoryDb db, CachePart part, string context, SamplingTimeline schedule, string kind, CancellationToken token)
     {
         var first = Math.Max(0, part.From - CompressorRunTracker.GapToleranceSeconds - schedule.MaximumSeconds);
         var end = part.To + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds;
         var seed = await DiagnosticSeed(db, first, token);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         void Add(string s) => hash.AppendData(Encoding.UTF8.GetBytes(s + "\n"));
+        var keys = kind == "period" ? CopKeys : [.. CopKeys, "dhwTemperature", "sterilizationState", "outsideTemperature"];
+        Add((await DiagnosticSuccessor(db, keys, end, token))?.ToString(CultureInfo.InvariantCulture) ?? "no-successor");
         Add(context); Add(JsonSerializer.Serialize(seed)); Add(part.From.ToString(CultureInfo.InvariantCulture)); Add(part.To.ToString(CultureInfo.InvariantCulture));
         using var c = db.Database.GetDbConnection().CreateCommand(); c.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
         c.CommandText = """
@@ -75,9 +90,10 @@ public sealed partial class SqliteHistoryStore
         while (await r.ReadAsync(token)) { token.ThrowIfCancellationRequested(); Add(r.GetInt64(0) + ":" + r.GetInt64(1) + ":" + r.GetString(2)); }
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
-    private async Task<DayPlan> DiagnosticDays(HistoryDb db, long from, long to, string kind, SamplingTimeline schedule, CancellationToken token)
+    private async Task<DayPlan> DiagnosticDays(HistoryDb db, long from, long to, string kind, SamplingTimeline schedule, CancellationToken token, IProgress<DiagnosticProgress>? progress = null)
     {
         var parts = DiagnosticParts(from, to);
+        progress?.Report(new(0, parts.Length, "checking"));
         var context = await CacheContext(db, schedule, token);
         var latest = await db.Samples.MaxAsync(s => (long?)s.Time, token) ?? 0;
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -90,7 +106,7 @@ public sealed partial class SqliteHistoryStore
         foreach (var part in parts) {
             var settled = part.To + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds;
             if (!part.Whole || settled > now || settled > latest || retainFrom is not null && string.CompareOrdinal(part.Date, retainFrom) < 0) continue;
-            part.Stamp = await DayStamp(db, part, context, schedule, token);
+            part.Stamp = await DayStamp(db, part, context, schedule, kind, token);
             using var c = db.Database.GetDbConnection().CreateCommand(); c.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
             c.CommandText = "SELECT Payload,Hash FROM DiagnosticDays WHERE Date=$date AND Kind=$kind AND Stamp=$stamp";
             foreach (var (name, value) in new[] { ("$date", part.Date), ("$kind", kind), ("$stamp", part.Stamp) }) {
@@ -108,6 +124,8 @@ public sealed partial class SqliteHistoryStore
             }
             catch (JsonException) { /* Disposable or obsolete cache: rebuild from original measurements. */ }
         }
+        var completed = parts.Count(p => p.Hit);
+        progress?.Report(new(completed, parts.Length, "processing"));
         var pending = new List<CacheWrite>();
         for (var i = 0; i < parts.Length;) {
             if (parts[i].State is not null) { i++; continue; }
@@ -129,6 +147,10 @@ public sealed partial class SqliteHistoryStore
                     foreach (var analysis in analyses) analysis.Observe(row);
                 for (var n = 0; n < chunk.Length; n++) chunk[n].State = new(null, analyses[n].ExportDay());
             }
+            token.ThrowIfCancellationRequested();
+            completed += chunk.Length;
+            progress?.Report(new(completed, parts.Length, "processing"));
+            token.ThrowIfCancellationRequested();
             foreach (var part in chunk) {
                 if (part.Stamp is null) continue;
                 var payload = JsonSerializer.Serialize(part.State);

@@ -9,15 +9,16 @@ namespace Cockpit.Infrastructure.Persistence;
 public sealed partial class SqliteHistoryStore
 {
     public async Task<PeriodEfficiencyResult> DiagnosticEfficiencyAsync(DateTimeOffset from, DateTimeOffset to,
-        PeriodEfficiencyPolicy policy, CancellationToken token)
+        PeriodEfficiencyPolicy policy, CancellationToken token, IProgress<DiagnosticProgress>? progress = null)
     {
-        if (from < DateTimeOffset.UnixEpoch || to <= from || to - from > TimeSpan.FromDays(31)
+        if (from < DateTimeOffset.UnixEpoch || to <= from || to - from > TimeSpan.FromDays(90) + TimeSpan.FromHours(1)
             || from.Ticks % TimeSpan.TicksPerSecond != 0 || to.Ticks % TimeSpan.TicksPerSecond != 0)
-            throw new HistoryRequestException("invalid_efficiency_range", "Effizienz: maximal 31 Tage mit sekundengenauen Grenzen.");
+            throw new HistoryRequestException("invalid_efficiency_range", "Effizienz: maximal 90 Tage (mit Zeitumstellungstoleranz) mit sekundengenauen Grenzen.");
         policy.Validate();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(TimeSpan.FromSeconds(30)); token = deadline.Token;
+        deadline.CancelAfter(TimeSpan.FromSeconds(120)); token = deadline.Token;
         var start = from.ToUnixTimeSeconds(); var end = to.ToUnixTimeSeconds();
+        progress?.Report(new(0, DiagnosticParts(start, end).Length, "waiting"));
         await readers.WaitAsync(token);
         try
         {
@@ -30,17 +31,22 @@ public sealed partial class SqliteHistoryStore
                 var schedule = await DiagnosticSchedule(db, token);
                 var analysis = new PeriodEfficiencyAnalysis(start, end, policy.MinimumElectricalKwh);
                 if (diagnosticCacheEnabled && await DiagnosticCacheSchema.Valid(db, token)) {
-                    var plan = await DiagnosticDays(db, start, end, "period", schedule, token);
+                    var plan = await DiagnosticDays(db, start, end, "period", schedule, token, progress);
                     foreach (var part in plan.Parts) analysis.MergeState(part.State!.Period!);
                     result = analysis.Finish() with { Cache = plan.Usage };
                     pending.AddRange(plan.Pending);
                 }
                 else {
-                    await foreach (var row in DiagnosticFrames(start, end, false, token, shared: db, resolveSources: true, recordedSchedule: schedule)) analysis.Observe(row.Energy);
+                    progress?.Report(new(0, DiagnosticParts(start, end).Length, "processing"));
+                    var rawProgress = new RawDiagnosticProgress(start, end, progress);
+                    await foreach (var row in DiagnosticFrames(start, end, false, token, shared: db, resolveSources: true, recordedSchedule: schedule)) {
+                        analysis.Observe(row.Energy); rawProgress.Observe(row.Energy.Time);
+                    }
                     result = analysis.Finish();
                 }
                 token.ThrowIfCancellationRequested();
             }
+            progress?.Report(new(DiagnosticParts(start, end).Length, DiagnosticParts(start, end).Length, "finalizing"));
             await SaveDiagnosticDays(pending, token);
             return result;
         }
@@ -54,7 +60,16 @@ public sealed partial class SqliteHistoryStore
         var first = Math.Max(0, start - CompressorRunTracker.GapToleranceSeconds - schedule.MaximumSeconds);
         await using var owned = shared is null ? new HistoryDb(options) : null;
         var db = shared ?? owned!;
-        var provenance = resolveSources ? await LegacyEfficiencySources.Load(db, first, end + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds, token) : null;
+        var keys = heaterChecks ? [.. CopKeys, "dhwTemperature", "sterilizationState", "outsideTemperature"]
+            : details ? [.. CopKeys, "dhwTemperature", "sterilizationState"] : CopKeys;
+        var horizon = end + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds;
+        // One original successor distinguishes an interrupted pair from the
+        // dataset's final unpaired sample, even across a multi-day outage.
+        var successor = await DiagnosticSuccessor(db, keys, horizon, token);
+        var provenanceFrom = first;
+        LegacyEfficiencySources? previousProvenance = null;
+        var provenanceUntil = first + 5 * 86400;
+        var provenance = resolveSources ? await LegacyEfficiencySources.Load(db, first, provenanceUntil, token) : null;
         // Unfiltered source metadata also detects missing leading markers
         // when external powers or a configuration generation were recorded.
         var firstMarker = await db.Samples.Where(s => s.Key == "alternativePowerEnabled"
@@ -79,7 +94,8 @@ public sealed partial class SqliteHistoryStore
                     "defrost" => lastMode ?? "heat", _ => lastMode ?? "heat"
                 };
                 var observation = DiagnosticObservation(frame, firstMarker, energyMode, phase.Phase == "defrost", phase.Phase is "unknown" or "gap" or "outage") with { DerivedMode = phase.Derived };
-                if (provenance is not null) observation = provenance.Resolve(observation, frame);
+                var evidence = frame.Time < provenanceFrom ? previousProvenance : provenance;
+                if (evidence is not null) observation = evidence.Resolve(observation, frame);
                 if (phase.Phase is "heating" or "hotWater" or "cooling") lastMode = energyMode;
                 bool? Flag(int index) => frame.Values[index] is 0 or 1 ? frame.Values[index] == 1 : null;
                 var temperature = details && frame.Values[15] is { } temp && double.IsFinite(temp) ? temp : (double?)null;
@@ -94,10 +110,16 @@ public sealed partial class SqliteHistoryStore
             phases.Clear();
             if (last is not null) phases.Add(last);
         }
-        var keys = heaterChecks ? [.. CopKeys, "dhwTemperature", "sterilizationState", "outsideTemperature"]
-            : details ? [.. CopKeys, "dhwTemperature", "sterilizationState"] : CopKeys;
-        await foreach (var frame in PowerFrames(keys, first, end + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds, token, db, schedule))
+        await foreach (var frame in PowerFrames(keys, first, successor ?? horizon, token, db, schedule))
         {
+            if (resolveSources && frame.Time >= provenanceUntil) {
+                // Keep old pending evidence separately across arbitrarily long
+                // outages; never materialize the missing months between them.
+                previousProvenance = provenance;
+                provenanceFrom = Math.Max(0, frame.Time - CompressorRunTracker.GapToleranceSeconds - schedule.MaximumSeconds);
+                provenanceUntil = frame.Time + 5 * 86400;
+                provenance = await LegacyEfficiencySources.Load(db, provenanceFrom, provenanceUntil, token);
+            }
             if (previousFrame is { } previous && previous.End < frame.Time)
                 phases.Add(new(previous.End, frame.Time, "gap"));
             // Standby still has an energy mode; missing compressor data is a gap.

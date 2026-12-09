@@ -25,6 +25,67 @@ public sealed partial class DiagnosticEfficiencyTests
         else Assert.Equal(expected?.ToJsonString(), actual?.ToJsonString());
     }
 
+    private sealed class InlineProgress(Action<DiagnosticProgress> action) : IProgress<DiagnosticProgress>
+    {
+        public void Report(DiagnosticProgress value) => action(value);
+    }
+
+    [Fact]
+    public async Task NinetyDaysMatchRawAndReportProgressAndCanBeCancelled()
+    {
+        using var store = Open(); await store.InitializeAsync(default);
+        var first = new DateOnly(2026, 8, 1); var last = first.AddDays(90);
+        var from = EnergyCalendar.Midnight(first); var to = EnergyCalendar.Midnight(last);
+        await Seed(4, (_, v) => { Alternative(v); v["outsideTemperature"] = 4; v["flowTemperature"] = 32; v["mainTargetTemperature"] = 31; }, from);
+        await Seed(4, (_, v) => Alternative(v, 2), to.AddDays(-1));
+        await Seed(2, start: to.AddMinutes(10)); // Settle all historical days.
+        using var raw = Raw();
+        var updates = new List<DiagnosticProgress>();
+        var sink = new InlineProgress(updates.Add);
+        var expected = await raw.DiagnosticEfficiencyAsync(from, to, new(.5), default);
+        var cold = await store.DiagnosticEfficiencyAsync(from, to, new(.5), default, sink);
+        SameCalculation(expected, cold);
+        Assert.Equal(90, cold.Cache!.BuiltDays);
+        Assert.Equal(90, updates[^1].CompletedDays);
+        Assert.All(updates, p => Assert.InRange(p.CompletedDays, 0, p.TotalDays));
+        Assert.True(updates.Zip(updates.Skip(1)).All(p => p.First.CompletedDays <= p.Second.CompletedDays));
+        var warm = await store.DiagnosticEfficiencyAsync(from, to, new(.5), default, sink);
+        SameCalculation(expected, warm); Assert.Equal(90, warm.Cache!.HitDays);
+        var rawOutdoor = await raw.OutdoorComparisonAsync(first, last, first, last, default);
+        var cachedOutdoor = await store.OutdoorComparisonAsync(first, last, first, last, default, sink);
+        for (var n = 0; n < rawOutdoor.A.Days.Count; n++)
+            Assert.Equal(JsonSerializer.Serialize(rawOutdoor.A.Days[n].Exclusions), JsonSerializer.Serialize(cachedOutdoor.A.Days[n].Exclusions));
+        SameCalculation(rawOutdoor, cachedOutdoor);
+        updates.Clear();
+        var shifted = await store.OutdoorComparisonAsync(first, last, first.AddDays(1), last, default, sink);
+        SameCalculation(await raw.OutdoorComparisonAsync(first, last, first.AddDays(1), last, default), shifted);
+        Assert.Equal(179, updates[^1].TotalDays);
+        Assert.Equal(179, updates[^1].CompletedDays);
+        Assert.True(updates.Zip(updates.Skip(1)).All(p => p.First.CompletedDays <= p.Second.CompletedDays));
+        await Assert.ThrowsAsync<HistoryRequestException>(() => store.OutdoorEfficiencyAsync(first, last.AddDays(1), default));
+        await store.ClearDiagnosticCacheAsync(default);
+        using var cancel = new CancellationTokenSource();
+        var stop = new InlineProgress(p => { if (p.CompletedDays > 0) cancel.Cancel(); });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.DiagnosticEfficiencyAsync(from, to, new(.5), cancel.Token, stop));
+        SameCalculation(expected, await store.DiagnosticEfficiencyAsync(from, to, new(.5), default));
+    }
+
+    [Fact]
+    public async Task PendingUnknownAcrossLongOutageKeepsSourceEvidenceReadsBounded()
+    {
+        using var store = Open(); await store.InitializeAsync(default);
+        var first = new DateOnly(2026, 8, 1); var from = EnergyCalendar.Midnight(first); var to = EnergyCalendar.Midnight(first.AddDays(90));
+        await Seed(1, (_, v) => { Alternative(v); v.Remove("compressorFrequency"); }, from);
+        await Seed(2, (_, v) => Alternative(v), to.AddDays(-1));
+        await Sql("CREATE TABLE ShellySamples(Id TEXT,Time INTEGER,Generation TEXT,DeviceId TEXT,Heater REAL,HeaterReceived INTEGER,Heatpump REAL,HeatpumpReceived INTEGER)");
+        var stamp = from.ToUnixTimeMilliseconds();
+        await Sql($"WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<100005) INSERT INTO ShellySamples SELECT CAST(i AS TEXT),{stamp}+i*30000,'00000000-0000-0000-0000-000000000001','fixture-device',800,{stamp}+i*30000,0,{stamp}+i*30000 FROM n");
+        await Sql("CREATE INDEX IX_ShellySamples_Time ON ShellySamples(Time)");
+        using var raw = Raw();
+        SameCalculation(await raw.DiagnosticEfficiencyAsync(from, to, new(.5), default),
+            await store.DiagnosticEfficiencyAsync(from, to, new(.5), default));
+    }
+
     [Theory]
     [InlineData("2026-03-28")]
     [InlineData("2026-10-24")]

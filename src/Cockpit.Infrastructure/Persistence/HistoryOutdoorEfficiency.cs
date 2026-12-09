@@ -8,12 +8,13 @@ namespace Cockpit.Infrastructure.Persistence;
 
 public sealed partial class SqliteHistoryStore
 {
-    public async Task<OutdoorEfficiencyResult> OutdoorEfficiencyAsync(DateOnly from, DateOnly to, CancellationToken token)
+    public async Task<OutdoorEfficiencyResult> OutdoorEfficiencyAsync(DateOnly from, DateOnly to, CancellationToken token, IProgress<DiagnosticProgress>? progress = null)
     {
         var windows = OutdoorWindows(from, to);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        deadline.CancelAfter(TimeSpan.FromSeconds(120));
         token = deadline.Token;
+        progress?.Report(new(0, windows.Length, "waiting"));
         await readers.WaitAsync(token);
         try {
             var pending = new List<CacheWrite>();
@@ -23,8 +24,9 @@ public sealed partial class SqliteHistoryStore
                 await using var transaction = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: true);
                 await db.Database.UseTransactionAsync(transaction, token);
                 var schedule = await DiagnosticSchedule(db, token);
-                result = await DiagnosticOutdoorProfile(db, windows, false, schedule, pending, token);
+                result = await DiagnosticOutdoorProfile(db, windows, false, schedule, pending, token, progress);
             }
+            progress?.Report(new(windows.Length, windows.Length, "finalizing"));
             await SaveDiagnosticDays(pending, token);
             return result;
         }
@@ -33,8 +35,8 @@ public sealed partial class SqliteHistoryStore
     private static OutdoorDayWindow[] OutdoorWindows(DateOnly from, DateOnly to)
     {
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, EnergyCalendar.Berlin).DateTime);
-        if (from < new DateOnly(1970, 1, 1) || to <= from || to.DayNumber - from.DayNumber > 30 || to > today)
-            throw new HistoryRequestException("invalid_outdoor_range", "Temperaturprofil: 1 bis 30 abgeschlossene Kalendertage in Europe/Berlin erforderlich; Bis ist ausschließlich.");
+        if (from < new DateOnly(1970, 1, 1) || to <= from || to.DayNumber - from.DayNumber > 90 || to > today)
+            throw new HistoryRequestException("invalid_outdoor_range", "Temperaturprofil: 1 bis 90 abgeschlossene Kalendertage in Europe/Berlin erforderlich; Bis ist ausschließlich.");
         return Enumerable.Range(0, to.DayNumber - from.DayNumber).Select(offset => {
             var day = from.AddDays(offset);
             return new OutdoorDayWindow(day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -42,12 +44,15 @@ public sealed partial class SqliteHistoryStore
         }).ToArray();
     }
 
-    public async Task<OutdoorComparisonResult> OutdoorComparisonAsync(DateOnly fromA, DateOnly toA, DateOnly fromB, DateOnly toB, CancellationToken token)
+    public async Task<OutdoorComparisonResult> OutdoorComparisonAsync(DateOnly fromA, DateOnly toA, DateOnly fromB, DateOnly toB, CancellationToken token, IProgress<DiagnosticProgress>? progress = null)
     {
         var windowsA = OutdoorWindows(fromA, toA); var windowsB = OutdoorWindows(fromB, toB);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        deadline.CancelAfter(TimeSpan.FromSeconds(120));
         token = deadline.Token;
+        var identical = fromA == fromB && toA == toB;
+        var total = windowsA.Length + (identical ? 0 : windowsB.Length);
+        progress?.Report(new(0, total, "waiting"));
         await readers.WaitAsync(token);
         try {
             var pending = new List<CacheWrite>();
@@ -57,31 +62,41 @@ public sealed partial class SqliteHistoryStore
                 await using var transaction = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: true);
                 await db.Database.UseTransactionAsync(transaction, token);
                 var schedule = await DiagnosticSchedule(db, token);
-                var a = await DiagnosticOutdoorProfile(db, windowsA, true, schedule, pending, token);
-                var b = fromA == fromB && toA == toB ? a : await DiagnosticOutdoorProfile(db, windowsB, true, schedule, pending, token);
+                var a = await DiagnosticOutdoorProfile(db, windowsA, true, schedule, pending, token, new MappedProgress(progress, 0, total));
+                var b = fromA == fromB && toA == toB ? a : await DiagnosticOutdoorProfile(db, windowsB, true, schedule, pending, token, new MappedProgress(progress, windowsA.Length, total));
                 token.ThrowIfCancellationRequested();
                 result = OutdoorComparisonResult.Create(a, b);
             }
+            progress?.Report(new(total, total, "finalizing"));
             await SaveDiagnosticDays(pending, token);
             return result;
         }
         finally { readers.Release(); }
     }
 
+    private sealed class MappedProgress(IProgress<DiagnosticProgress>? target, int offset, int total) : IProgress<DiagnosticProgress>
+    {
+        public void Report(DiagnosticProgress value) => target?.Report(value with { CompletedDays = offset + value.CompletedDays, TotalDays = total });
+    }
+
     private async Task<OutdoorEfficiencyResult> DiagnosticOutdoorProfile(HistoryDb db, OutdoorDayWindow[] windows,
-        bool includeFlow, SamplingTimeline schedule, List<CacheWrite> pending, CancellationToken token)
+        bool includeFlow, SamplingTimeline schedule, List<CacheWrite> pending, CancellationToken token, IProgress<DiagnosticProgress>? progress = null)
     {
         if (diagnosticCacheEnabled && await DiagnosticCacheSchema.Valid(db, token)) {
-            var plan = await DiagnosticDays(db, windows[0].From, windows[^1].To, "outdoor", schedule, token);
+            var plan = await DiagnosticDays(db, windows[0].From, windows[^1].To, "outdoor", schedule, token, progress);
             var analysis = new OutdoorEfficiencyAnalysis(windows, includeFlow ? [] : null);
             foreach (var part in plan.Parts) analysis.MergeDay(part.State!.Outdoor!);
             pending.AddRange(plan.Pending);
             return analysis.Finish() with { Cache = plan.Usage };
         }
         else {
+            progress?.Report(new(0, windows.Length, "processing"));
+            var rawProgress = new RawDiagnosticProgress(windows[0].From, windows[^1].To, progress);
             var context = includeFlow ? await OutdoorContext(db, windows[0].From, windows[^1].To, token, schedule) : null;
             var analysis = new OutdoorEfficiencyAnalysis(windows, context);
-            await foreach (var row in DiagnosticFrames(windows[0].From, windows[^1].To, true, token, true, db, true, schedule)) analysis.Observe(row);
+            await foreach (var row in DiagnosticFrames(windows[0].From, windows[^1].To, true, token, true, db, true, schedule)) {
+                analysis.Observe(row); rawProgress.Observe(row.Energy.Time);
+            }
             return analysis.Finish();
         }
     }

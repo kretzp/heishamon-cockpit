@@ -1,8 +1,8 @@
 import { SourcePages, useSourcePage } from './SourcePages';
 import { SourceProvenance } from './SourceProvenance';
 import type { EfficiencyProvenance } from './outdoorTypes';
-import { useEffect, useState } from 'react';
-import { sessionFetch } from './Access';
+import { useState } from 'react';
+import { DiagnosticRequestStatus, useDiagnosticRequest } from './DiagnosticRequest';
 import { Button } from './components/ui/button';
 import { chartNumber, chartTime } from './charts/chartFormat';
 import { diagnosticDuration as duration } from './diagnosticDuration';
@@ -93,24 +93,13 @@ function PeriodEfficiency() {
   const [from, setFrom] = useState(() => input(range.from));
   const [to, setTo] = useState(() => input(range.to));
   const [invalid, setInvalid] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [result, setResult] = useState<Result | null>(null);
+  const request = useDiagnosticRequest<Result>('/api/v1/diagnostics/efficiency/stream?' + new URLSearchParams({ from: new Date(range.from).toISOString(), to: new Date(range.to).toISOString() }));
+  const { result, setResult, failed, setFailed } = request;
   const pages = useSourcePage(result?.sources ?? emptySources);
   function choose(next: typeof range) {
-    setInvalid(false); setFailed(false); setResult(null); setRange(next);
+    setInvalid(false); setFailed(false); setResult(null); setRange(next); request.reload();
     setFrom(input(next.from)); setTo(input(next.to));
   }
-  useEffect(() => {
-    const request = new AbortController();
-    const params = new URLSearchParams({ from: new Date(range.from).toISOString(), to: new Date(range.to).toISOString() });
-    void sessionFetch('/api/v1/diagnostics/efficiency?' + params, { signal: request.signal, cache: 'no-store' })
-      .then(async response => {
-        if (!response.ok) throw new Error();
-        const data = await response.json() as Result;
-        if (!request.signal.aborted) setResult(data);
-      }).catch(() => { if (!request.signal.aborted) setFailed(true); });
-    return () => request.abort();
-  }, [range]);
   return <div className="diagnostics">
     <section className="panel diagnostics-panel" aria-label={t('Effizienzanalyse')}>
       <h2>{t('Effizienzanalyse')}</h2>
@@ -119,7 +108,7 @@ function PeriodEfficiency() {
       <form className="diagnostics-range" onSubmit={event => {
         event.preventDefault();
         const start = Date.parse(from + 'Z'), end = Date.parse(to + 'Z');
-        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end - start > 31 * 24 * hour) {
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end - start > (90 * 24 + 1) * hour) {
           setInvalid(true); return;
         }
         choose({ from: start, to: end });
@@ -129,6 +118,7 @@ function PeriodEfficiency() {
           <Button type="button" onClick={() => choose(recent(24))}>{t('Letzte 24 Stunden')}</Button>
           <Button type="button" onClick={() => choose(recent(168))}>{t('Letzte 7 Tage')}</Button>
           <Button type="button" onClick={() => choose(recent(720))}>{t('Letzte 30 Tage')}</Button>
+          <Button type="button" onClick={() => choose(recent(2160))}>{t('Letzte 90 Tage')}</Button>
         </div>
         <div className="diagnostics-links">
           <label>{t('Von (UTC)')}<input type="datetime-local" step="1" value={from} required onChange={event => setFrom(event.target.value)} /></label>
@@ -136,9 +126,9 @@ function PeriodEfficiency() {
           <Button type="submit">{t('Zeitraum anwenden')}</Button>
         </div>
       </form>
-      {invalid && <p role="alert" className="warning">{t('Wähle einen gültigen Zeitraum von höchstens 31 Tagen.')}</p>}
+      {invalid && <p role="alert" className="warning">{t('Wähle einen gültigen Zeitraum von höchstens 90 Tagen.')}</p>}
       {failed && <p role="alert" className="warning">{t('Diagnosedaten konnten nicht geladen werden.')} <Button onClick={() => choose({ ...range })}>{t('Neu laden')}</Button></p>}
-      {!failed && !result && <p role="status">{t('Diagnosedaten werden geladen.')}</p>}
+      {!failed && !result && <DiagnosticRequestStatus request={request} />}
       {result && <>
         {result.analysisComplete && <p>{t('Alle vorhandenen Messdaten verarbeitet. Fehlende Messwerte bleiben ausgeschlossen.')}</p>}
         <p>{chartTime(result.from * 1000)} – {chartTime(result.to * 1000)}</p>

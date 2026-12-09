@@ -1,3 +1,4 @@
+import { fulfillDiagnostic } from './diagnostic-stream-fixture';
 import { test, expect } from './coverage-fixture';
 
 test('outdoor profile accepts one bounded calendar period and exposes no invented energy', async ({ request }) => {
@@ -36,7 +37,7 @@ async function openProfile(page: import('./coverage-fixture').Page) {
 }
 
 test('outdoor view separates source profiles, measured classes, unknown energy and daily links',async({page},info)=>{
-  await page.route('**/api/v1/diagnostics/outdoor-efficiency?*',route=>route.fulfill({json:profile()}));
+  await page.route('**/api/v1/diagnostics/outdoor-efficiency/stream?*',route=>fulfillDiagnostic(route, {json:profile()}));
   await openProfile(page);
   const panel=page.getByRole('region',{name:'Außentemperaturvergleich',exact:true});
   const one=panel.getByRole('region',{name:'Messkonfiguration 1',exact:true});
@@ -61,19 +62,19 @@ test('outdoor view separates source profiles, measured classes, unknown energy a
 
 test('outdoor view selects visible completed days, retries failures and preserves balance view',async({page})=>{
   let first=true;
-  await page.route('**/api/v1/diagnostics/outdoor-efficiency?*',route=>{if(first){first=false;return route.fulfill({status:503,json:{errorCode:'outdoor_analysis_timeout'}});}return route.fulfill({json:profile()});});
+  await page.route('**/api/v1/diagnostics/outdoor-efficiency/stream?*',route=>{if(first){first=false;return fulfillDiagnostic(route, {status:503,json:{errorCode:'outdoor_analysis_timeout'}});}return fulfillDiagnostic(route, {json:profile()});});
   await openProfile(page);await expect(page.getByRole('alert')).toContainText('Temperaturprofil benötigt zu lange');
   await page.getByRole('button',{name:'Neu laden',exact:true}).click();
   await expect(page.getByRole('region',{name:'Messkonfiguration 1',exact:true})).toBeVisible();
-  const request=page.waitForRequest(r=>r.url().includes('/api/v1/diagnostics/outdoor-efficiency?'));
+  const request=page.waitForRequest(r=>r.url().includes('/api/v1/diagnostics/outdoor-efficiency/stream?'));
   await page.getByRole('button',{name:'Letzte 7 abgeschlossene Tage',exact:true}).click();
   const url=new URL((await request).url());expect(Date.parse(url.searchParams.get('to')!)-Date.parse(url.searchParams.get('from')!)).toBe(7*86400000);
-  const balance=page.waitForResponse(r=>r.url().includes('/api/v1/diagnostics/efficiency?'));
+  const balance=page.waitForResponse(r=>r.url().includes('/api/v1/diagnostics/efficiency/stream?'));
   await page.getByRole('button',{name:'Zeitraumbilanz',exact:true}).click();expect((await balance).ok()).toBeTruthy();
 });
 
-test('outdoor API rejects malformed dates, future days and more than thirty days',async({request})=>{
-  for(const query of ['from=2026-01-01&to=2026-02-01','from=2026-01-02&to=2026-01-01','from=2099-01-01&to=2099-01-02','from=2026-01-01T00:00:00Z&to=2026-01-02','from=2026-02-30&to=2026-03-01']){
+test('outdoor API rejects malformed dates, future days and more than ninety days',async({request})=>{
+  for(const query of ['from=2026-01-01&to=2026-04-02','from=2026-01-02&to=2026-01-01','from=2099-01-01&to=2099-01-02','from=2026-01-01T00:00:00Z&to=2026-01-02','from=2026-02-30&to=2026-03-01']){
     const response=await request.get('/api/v1/diagnostics/outdoor-efficiency?'+query);expect(response.status()).toBe(400);expect((await response.json()).errorCode).toBe('invalid_outdoor_range');
   }
 });
@@ -93,8 +94,8 @@ function comparison(): OutdoorComparisonResult {
 }
 
 test('outdoor comparison selects semantic sources and presents paired flow coverage without mobile overflow',async({page},info)=>{
-  await page.route('**/api/v1/diagnostics/outdoor-efficiency?*',route=>route.fulfill({json:profile()}));
-  await page.route('**/api/v1/diagnostics/outdoor-comparison?*',route=>route.fulfill({json:comparison()}));
+  await page.route('**/api/v1/diagnostics/outdoor-efficiency/stream?*',route=>fulfillDiagnostic(route, {json:profile()}));
+  await page.route('**/api/v1/diagnostics/outdoor-comparison/stream?*',route=>fulfillDiagnostic(route, {json:comparison()}));
   await openProfile(page);await page.getByRole('checkbox',{name:'Zweiten Zeitraum vergleichen'}).check();
   await page.getByRole('button',{name:'Vergleich laden',exact:true}).click();
   const panel=page.getByRole('region',{name:'Vergleich zweier Zeiträume',exact:true});
@@ -113,7 +114,7 @@ test('outdoor comparison selects semantic sources and presents paired flow cover
 
 test('outdoor comparison validates both windows and never substitutes energy for an empty period',async({request})=>{
   const url='/api/v1/diagnostics/outdoor-comparison?fromA=2026-01-01&toA=2026-01-08&fromB=2026-01-08&toB=';
-  const invalid=await request.get(url+'2026-02-08');expect(invalid.status()).toBe(400);
+  const invalid=await request.get(url+'2026-04-10');expect(invalid.status()).toBe(400);
   const response=await request.get(url+'2026-01-15');expect(response.ok()).toBeTruthy();
   const data=await response.json();expect(data.methodVersion).toBe('outdoor-comparison-v1');
   expect(data.a.days).toHaveLength(7);expect(data.b.days).toHaveLength(7);expect(data.overlapDays).toBe(0);
@@ -122,8 +123,8 @@ test('outdoor comparison validates both windows and never substitutes energy for
 
 test('outdoor comparison retries as a whole after timeout and retains explicit applied dates',async({page})=>{
   let calls=0;
-  await page.route('**/api/v1/diagnostics/outdoor-efficiency?*',route=>route.fulfill({json:profile()}));
-  await page.route('**/api/v1/diagnostics/outdoor-comparison?*',route=>++calls===1?route.fulfill({status:503,json:{errorCode:'outdoor_comparison_timeout'}}):route.fulfill({json:comparison()}));
+  await page.route('**/api/v1/diagnostics/outdoor-efficiency/stream?*',route=>fulfillDiagnostic(route, {json:profile()}));
+  await page.route('**/api/v1/diagnostics/outdoor-comparison/stream?*',route=>++calls===1?fulfillDiagnostic(route, {status:503,json:{errorCode:'outdoor_comparison_timeout'}}):fulfillDiagnostic(route, {json:comparison()}));
   await openProfile(page);await page.getByRole('checkbox',{name:'Zweiten Zeitraum vergleichen'}).check();
   await page.getByRole('button',{name:'Vergleich laden',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Zeiträume verkürzen');
   await page.getByRole('button',{name:'Neu laden',exact:true}).click();
@@ -133,8 +134,8 @@ test('outdoor comparison retries as a whole after timeout and retains explicit a
 
 test('outdoor comparison exposes a source-limit restriction directly in the period summary',async({page})=>{
   const data=comparison();data.b.sourceLimitSeconds=1093260;data.b.days[0].exclusions=[{reason:'sourceLimit',seconds:1093260}];
-  await page.route('**/api/v1/diagnostics/outdoor-efficiency?*',route=>route.fulfill({json:profile()}));
-  await page.route('**/api/v1/diagnostics/outdoor-comparison?*',route=>route.fulfill({json:data}));
+  await page.route('**/api/v1/diagnostics/outdoor-efficiency/stream?*',route=>fulfillDiagnostic(route, {json:profile()}));
+  await page.route('**/api/v1/diagnostics/outdoor-comparison/stream?*',route=>fulfillDiagnostic(route, {json:data}));
   await openProfile(page);await page.getByRole('checkbox',{name:'Zweiten Zeitraum vergleichen'}).check();
   await page.getByRole('button',{name:'Vergleich laden',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('Unvollständige Heizbilanz');
@@ -151,8 +152,8 @@ for (const scenario of ['unknownActivity','flowTooShort','flowCoverage','noActiv
       scenario==='flowTooShort'?{activeSeconds:2070,actualSeconds:2070,targetSeconds:2070,pairedSeconds:2070}:
       scenario==='flowCoverage'?{pairedSeconds:4000}:
       {activeSeconds:0,actualSeconds:0,targetSeconds:0,pairedSeconds:0,actualMeanC:null,targetMeanC:null,pairedActualMeanC:null,pairedTargetMeanC:null,differenceK:null});
-    await page.route('**/api/v1/diagnostics/outdoor-efficiency?*',route=>route.fulfill({json:profile()}));
-    await page.route('**/api/v1/diagnostics/outdoor-comparison?*',route=>route.fulfill({json:data}));
+    await page.route('**/api/v1/diagnostics/outdoor-efficiency/stream?*',route=>fulfillDiagnostic(route, {json:profile()}));
+    await page.route('**/api/v1/diagnostics/outdoor-comparison/stream?*',route=>fulfillDiagnostic(route, {json:data}));
     await openProfile(page);await page.getByRole('checkbox',{name:'Zweiten Zeitraum vergleichen'}).check();
     await page.getByRole('button',{name:'Vergleich laden',exact:true}).click();
     const panel=page.getByRole('region',{name:'Vergleich zweier Zeiträume',exact:true});
@@ -174,7 +175,7 @@ test('all configurations are paged without changing complete energy totals', asy
   data.bins = []; data.days = [];
   data.sources[64].provenance = { profile: {id:'legacy-test',method:'shelly-import-slot-v1',channels:'C/A'},
     sessions: [{generation:'old-one',from:data.from,to:data.from+30},{generation:'old-two',from:data.from+30,to:data.from+60}] };
-  await page.route('**/api/v1/diagnostics/outdoor-efficiency?*', route => route.fulfill({json:data}));
+  await page.route('**/api/v1/diagnostics/outdoor-efficiency/stream?*', route => fulfillDiagnostic(route, {json:data}));
   await openProfile(page);
   const panel = page.getByRole('region',{name:'Außentemperaturvergleich',exact:true});
   await expect(panel.getByText('Alle vorhandenen Messdaten verarbeitet. Fehlende Messwerte bleiben ausgeschlossen.')).toBeVisible();
@@ -197,7 +198,7 @@ test('verified historical sessions have their own bounded evidence pages', async
   const data = profile();
   data.sources[0].provenance = { profile: {id:'legacy-test',method:'shelly-import-slot-v1',channels:'C/A'},
     sessions: Array.from({length: 66}, (_, i) => ({generation:`epoch-${i+1}`,from:data.from+i*30,to:data.from+(i+1)*30})) };
-  await page.route('**/api/v1/diagnostics/outdoor-efficiency?*', route => route.fulfill({json:data}));
+  await page.route('**/api/v1/diagnostics/outdoor-efficiency/stream?*', route => fulfillDiagnostic(route, {json:data}));
   await openProfile(page);
   const source = page.getByRole('region',{name:'Messkonfiguration 1',exact:true});
   await expect(source.getByText('66 belegte Messsitzungen')).toBeVisible();
@@ -210,3 +211,33 @@ test('verified historical sessions have their own bounded evidence pages', async
   await expect(source.getByText(/^epoch-65 ·/)).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
 });
+
+
+for (const comparisonView of [false, true]) {
+  test(`outdoor ${comparisonView ? 'comparison' : 'profile'} cancels live work and can retry`, async ({page}) => {
+    await page.addInitScript(({comparisonView}) => {
+      const original = window.fetch;
+      window.fetch = async (...args) => {
+        const path = comparisonView ? '/diagnostics/outdoor-comparison/stream?' : '/diagnostics/outdoor-efficiency/stream?';
+        if (String(args[0]).includes(path)) {
+          const signal = args[1]?.signal;
+          return new Response(new ReadableStream({ start(controller) {
+            controller.enqueue(new TextEncoder().encode(JSON.stringify({type:'progress',progress:{completedDays:5,totalDays:90,stage:'processing'}})+'\n'));
+            signal?.addEventListener('abort',()=>controller.error(new DOMException('Aborted','AbortError')));
+          } }),{headers:{'Content-Type':'application/x-ndjson'}});
+        }
+        return original(...args);
+      };
+    },{comparisonView});
+    await openProfile(page);
+    if (comparisonView) {
+      await page.getByRole('checkbox',{name:'Zweiten Zeitraum vergleichen'}).check();
+      await page.getByRole('button',{name:'Vergleich laden',exact:true}).click();
+    } else await page.getByRole('button',{name:'Letzte 90 abgeschlossene Tage',exact:true}).click();
+    await expect(page.getByText('Zeitabschnitte verarbeitet: 5 von 90.')).toBeVisible();
+    await page.getByRole('button',{name:'Berechnung abbrechen'}).click();
+    await expect(page.getByText('Berechnung abgebrochen. Es wird kein Teilergebnis angezeigt.')).toBeVisible();
+    await page.getByRole('button',{name:'Neu laden',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Berechnung abbrechen'})).toBeVisible();
+  });
+}

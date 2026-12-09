@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { sessionFetch } from './Access';
+import { DiagnosticRequestStatus, useDiagnosticRequest } from './DiagnosticRequest';
 import { Button } from './components/ui/button';
 import { chartNumber, chartTime } from './charts/chartFormat';
 import { diagnosticDuration as duration } from './diagnosticDuration';
@@ -28,7 +28,7 @@ function initialRanges(range: {from:string;to:string}): Ranges {
 }
 function valid(range: Range): boolean {
   const start = Date.parse(range.from+'T00:00:00Z'); const end = Date.parse(range.through+'T00:00:00Z');
-  return Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end >= start && end-start < 30*86400000 && range.through < berlinToday();
+  return Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end >= start && end-start < 90*86400000 && range.through < berlinToday();
 }
 function WindowSummary({ label, result }: { label: string; result: OutdoorResult }) {
   return <section className="outdoor-window" aria-label={label}><h3>{label}</h3>
@@ -66,23 +66,15 @@ export default function OutdoorComparison({ initialRange }: { initialRange: {fro
   useLanguage();
   const [draft,setDraft]=useState<Ranges>(()=>initialRanges(initialRange));
   const [applied,setApplied]=useState<Ranges|null>(null);
-  const [result,setResult]=useState<OutdoorComparisonResult|null>(null);
-  const [failed,setFailed]=useState(false);const [timeout,setTimeoutError]=useState(false);const [invalid,setInvalid]=useState(false);
+  const query = applied ? new URLSearchParams({fromA:applied.a.from,toA:shiftDay(applied.a.through,1),fromB:applied.b.from,toB:shiftDay(applied.b.through,1)}) : null;
+  const request = useDiagnosticRequest<OutdoorComparisonResult>(query ? '/api/v1/diagnostics/outdoor-comparison/stream?' + query : null);
+  const { result, setResult, failed, timedOut: timeout } = request;const [invalid,setInvalid]=useState(false);
   const [selectedA,setA]=useState('');const [selectedB,setB]=useState('');
   useEffect(()=>{
-    if (!applied) return;
-    const request=new AbortController();setFailed(false);setTimeoutError(false);setResult(null);
-    const query=new URLSearchParams({fromA:applied.a.from,toA:shiftDay(applied.a.through,1),fromB:applied.b.from,toB:shiftDay(applied.b.through,1)});
-    void sessionFetch('/api/v1/diagnostics/outdoor-comparison?'+query,{signal:request.signal,cache:'no-store'})
-      .then(async response=>{
-        const data=await response.json();if(!response.ok){if(!request.signal.aborted)setTimeoutError(data.errorCode==='outdoor_comparison_timeout');throw new Error();}
-        if(request.signal.aborted)return;
-        const comparison=data as OutdoorComparisonResult;setResult(comparison);
-        const a=comparison.sources.filter(s=>s.aId);const b=comparison.sources.filter(s=>s.bId);
-        setA(a.length===1?a[0].id:'');setB(b.length===1?b[0].id:'');
-      }).catch(()=>{if(!request.signal.aborted)setFailed(true);});
-    return ()=>request.abort();
-  },[applied]);
+    if (!result) return;
+    const a=result.sources.filter(s=>s.aId); const b=result.sources.filter(s=>s.bId);
+    setA(a.length===1?a[0].id:''); setB(b.length===1?b[0].id:'');
+  },[result]);
   const sourceA=result?.sources.find(s=>s.id===selectedA);const sourceB=result?.sources.find(s=>s.id===selectedB);
   const same=!!sourceA && !!sourceB && sourceA.id===sourceB.id;
   const rows=result?.classes.map(row=>({lowerC:row.lowerC,upperC:row.upperC,a:row.a.find(o=>o.bin.sourceId===sourceA?.aId),b:row.b.find(o=>o.bin.sourceId===sourceB?.bId)})).filter(row=>row.a||row.b)??[];
@@ -91,17 +83,17 @@ export default function OutdoorComparison({ initialRange }: { initialRange: {fro
   return <div className="diagnostics"><section className="panel diagnostics-panel" aria-label={t('Vergleich zweier Zeiträume')}>
     <h2>{t('Vergleich zweier Zeiträume')}</h2>
     <p>{t('Heiz-Arbeitszahlen bei ähnlichem Tageswetter, mit Vorlauf-Ist und Vorlauf-Soll. Beobachtete Unterschiede belegen keine Ursache oder Einsparung.')}</p>
-    <form onSubmit={event=>{event.preventDefault();if(!valid(draft.a)||!valid(draft.b)){setInvalid(true);return;}setInvalid(false);setResult(null);setApplied({...draft});}}>
+    <form onSubmit={event=>{event.preventDefault();if(!valid(draft.a)||!valid(draft.b)){setInvalid(true);return;}setInvalid(false);setResult(null);setApplied({...draft});request.reload();}}>
       <div className="outdoor-comparison-grid">{(['a','b'] as const).map(side=><fieldset key={side}><legend>{t(side==='a'?'Zeitraum A':'Zeitraum B')}</legend>
         <label>{t('Von · Berlin')}<input type="date" required min="1970-01-01" max={shiftDay(berlinToday(),-1)} value={draft[side].from} onChange={event=>setDraft({...draft,[side]:{...draft[side],from:event.target.value}})} /></label>
         <label>{t('Bis einschließlich · Berlin')}<input type="date" required min="1970-01-01" max={shiftDay(berlinToday(),-1)} value={draft[side].through} onChange={event=>setDraft({...draft,[side]:{...draft[side],through:event.target.value}})} /></label>
       </fieldset>)}</div>
       <div className="diagnostics-links"><Button type="button" onClick={()=>setDraft({a:draft.b,b:draft.a})}>{t('Zeiträume tauschen')}</Button><Button type="submit">{t('Vergleich laden')}</Button></div>
     </form>
-    {invalid&&<p role="alert">{t('Wähle je Zeitraum 1 bis 30 abgeschlossene Kalendertage.')}</p>}
+    {invalid&&<p role="alert">{t('Wähle je Zeitraum 1 bis 90 abgeschlossene Kalendertage.')}</p>}
     {!applied&&<p>{t('Datumsbereiche prüfen und Vergleich laden. Zeitraum B ist zunächst der vorherige gleich lange Bereich.')}</p>}
-    {applied&&!result&&!failed&&<p role="status">{t('Vergleich wird geladen.')}</p>}
-    {failed&&<p role="alert">{t(timeout?'Vergleich benötigt zu lange. Bitte Zeiträume verkürzen.':'Vergleich konnte nicht geladen werden.')} <Button onClick={()=>setApplied(applied?{...applied}:null)}>{t('Neu laden')}</Button></p>}
+    {applied&&!result&&!failed&&<DiagnosticRequestStatus request={request} />}
+    {failed&&<p role="alert">{t(timeout?'Vergleich benötigt zu lange. Bitte Zeiträume verkürzen.':'Vergleich konnte nicht geladen werden.')} <Button onClick={request.reload}>{t('Neu laden')}</Button></p>}
     {result&&<>
       <div className="outdoor-comparison-grid"><WindowSummary label={t('Zeitraum A')} result={result.a}/><WindowSummary label={t('Zeitraum B')} result={result.b}/></div>
       {result.overlapDays>0&&<p>{t('Die Zeiträume teilen {0} Tage. Die Beobachtungen sind nicht unabhängig.',[result.overlapDays])}</p>}

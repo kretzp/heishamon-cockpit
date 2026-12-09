@@ -72,11 +72,11 @@ public interface IHistoryStore
     Task<TemperaturePairResult> PairsAsync(HistoryQuery query, int maxPairSeconds, CancellationToken token);
     Task<StateIntervalResult> IntervalsAsync(HistoryQuery query, CancellationToken token);
     Task<CopResult> CopAsync(HistoryQuery query, int windowMinutes, CopPolicy policy, CancellationToken token);
-    Task<PeriodEfficiencyResult> DiagnosticEfficiencyAsync(DateTimeOffset from, DateTimeOffset to, PeriodEfficiencyPolicy policy, CancellationToken token);
+    Task<PeriodEfficiencyResult> DiagnosticEfficiencyAsync(DateTimeOffset from, DateTimeOffset to, PeriodEfficiencyPolicy policy, CancellationToken token, IProgress<DiagnosticProgress>? progress = null);
     Task<DhwDiaryResult> DhwChargesAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken token);
     Task<PlantCheckResult> PlantCheckAsync(DateTimeOffset from, DateTimeOffset to, PeriodEfficiencyPolicy policy, CancellationToken token);
-    Task<OutdoorEfficiencyResult> OutdoorEfficiencyAsync(DateOnly from, DateOnly to, CancellationToken token);
-    Task<OutdoorComparisonResult> OutdoorComparisonAsync(DateOnly fromA, DateOnly toA, DateOnly fromB, DateOnly toB, CancellationToken token);
+    Task<OutdoorEfficiencyResult> OutdoorEfficiencyAsync(DateOnly from, DateOnly to, CancellationToken token, IProgress<DiagnosticProgress>? progress = null);
+    Task<OutdoorComparisonResult> OutdoorComparisonAsync(DateOnly fromA, DateOnly toA, DateOnly fromB, DateOnly toB, CancellationToken token, IProgress<DiagnosticProgress>? progress = null);
     Task<HeaterChecksResult> HeaterChecksAsync(DateTimeOffset to, CancellationToken token);
     Task<CycleResult> CyclesAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken token, int minimumRunMinutes = 10);
     Task<EnergyResult> EnergyAsync(int year, int maxPairSeconds, DateTimeOffset now, CancellationToken token);
