@@ -4,6 +4,9 @@ public sealed record EfficiencyObservation(long Time, long ExpectedNext, string 
     string? ElectricalSource, string? Generation, double? ElectricalWatts, double? ThermalWatts,
     double ValidUntil, string? ExclusionReason)
 {
+    public EfficiencyProfile? Profile { get; init; }
+    public bool MissingSourceFrame { get; init; }
+    public string? SourceIdentity => Profile?.Id ?? Generation;
     public bool Running { get; init; } = true;
     public bool IsDefrost { get; init; }
     public bool DerivedMode { get; init; }
@@ -21,13 +24,17 @@ public sealed record EfficiencyModeResult(string Mode, double? ElectricalKwh, do
     public long DerivedModeSeconds { get; init; }
 }
 public sealed record EfficiencySourceResult(string ElectricalSource, string Generation, long From, long To,
-    IReadOnlyList<EfficiencyModeResult> Modes);
+    IReadOnlyList<EfficiencyModeResult> Modes)
+{
+    public EfficiencyProvenance? Provenance { get; init; }
+}
 public sealed record EfficiencyExclusion(string Reason, long Seconds);
 public sealed record PeriodEfficiencyResult(long From, long To, long ExpectedSeconds, long ValidSeconds,
     IReadOnlyList<EfficiencyModeResult> Modes, IReadOnlyList<EfficiencySourceResult> Sources,
     IReadOnlyList<EfficiencyExclusion> Exclusions)
 {
-    public string MethodVersion => "waermewacht-energy-v3";
+    public bool AnalysisComplete => true;
+    public string MethodVersion => "waermewacht-energy-v4";
     public double MinimumElectricalKwh { get; init; }
     public EfficiencyModeResult? Combined { get; init; }
 }
@@ -36,7 +43,6 @@ public sealed record PeriodEfficiencyResult(long From, long To, long ExpectedSec
 // No point COP or daily ratio is averaged to obtain a period performance factor.
 public sealed class PeriodEfficiencyAnalysis(long from, long to, double minimumElectricalKwh = 0.5)
 {
-    private const int SourceLimit = 64;
     private readonly Dictionary<(string Source, string Generation), SourceTotals> sources = new();
     private readonly Dictionary<string, long> excluded = new();
     private readonly Dictionary<string, long> observed = new() { ["heat"] = 0, ["dhw"] = 0, ["cooling"] = 0 };
@@ -53,6 +59,7 @@ public sealed class PeriodEfficiencyAnalysis(long from, long to, double minimumE
     private sealed class SourceTotals(long start)
     {
         public long From = start, To = start;
+        public readonly EfficiencySourceLedger Ledger = new();
         public readonly Dictionary<string, ModeTotals> Modes = new() { ["heat"] = new(), ["dhw"] = new(), ["cooling"] = new() };
     }
 
@@ -79,13 +86,15 @@ public sealed class PeriodEfficiencyAnalysis(long from, long to, double minimumE
         observed[a.Phase] += seconds;
         if (a.ElectricalSource is null || a.Generation is null)
         { Exclude("invalidSource", start, end); return; }
-        var key = (a.ElectricalSource, a.Generation);
+        if (a.MissingSourceFrame) { Exclude("invalidPower", start, end); return; }
+        var key = (a.ElectricalSource, a.SourceIdentity!);
         if (!sources.TryGetValue(key, out var group))
         {
-            if (sources.Count == SourceLimit) { Exclude("sourceLimit", start, end); return; }
+            if (sources.Count >= EfficiencySourceLedger.MaximumSources) throw new EfficiencyResourceLimitException();
             sources[key] = group = new(start);
         }
         group.To = end;
+        group.Ledger.Observe(a, start, end);
         var mode = group.Modes[a.Phase];
         mode.Observed += seconds;
         // Unknown activity at the right boundary does not invalidate the preceding
@@ -114,7 +123,7 @@ public sealed class PeriodEfficiencyAnalysis(long from, long to, double minimumE
         Exclude("dataGap", cursor ?? from, until);
         var uncertain = excluded.Any(pair => pair.Value > 0 && pair.Key is not ("standby" or "cooling" or "defrost" or "heater"));
         var groups = sources.Select(pair => new EfficiencySourceResult(pair.Key.Source, pair.Key.Generation,
-            pair.Value.From, pair.Value.To, pair.Value.Modes.Where(m => m.Key != "cooling").Select(m => Result(m.Key, m.Value, m.Value.Observed, false)).ToArray())).ToArray();
+            pair.Value.From, pair.Value.To, pair.Value.Modes.Where(m => m.Key != "cooling").Select(m => Result(m.Key, m.Value, m.Value.Observed, false)).ToArray()) { Provenance = pair.Value.Ledger.Result() }).ToArray();
         var modes = observed.Where(pair => pair.Key != "cooling").Select(pair => {
             var measured = sources.Values.Select(g => g.Modes[pair.Key]).Where(m => m.Seconds > 0).ToArray();
             var sum = Sum(measured);
@@ -128,7 +137,7 @@ public sealed class PeriodEfficiencyAnalysis(long from, long to, double minimumE
         return new(from, until, until - from, all.Seconds, modes, groups,
             excluded.Where(pair => pair.Value > 0).Select(pair => new EfficiencyExclusion(pair.Key, pair.Value)).ToArray()) {
                 MinimumElectricalKwh = minimumElectricalKwh,
-                Combined = Result("combined", all, observed.Values.Sum(), sources.Count > 1, uncertain, true)
+                Combined = Result("combined", all, observed.Values.Sum(), sources.Values.Count(g => g.Modes.Values.Any(m => m.Seconds > 0)) > 1, uncertain, true)
             };
     }
 
@@ -145,11 +154,11 @@ public sealed class PeriodEfficiencyAnalysis(long from, long to, double minimumE
     {
         var valid = totals.Seconds > 0;
         var electric = totals.ElectricalWattSeconds + totals.AuxiliaryWattSeconds + (withStandby ? totals.StandbyWattSeconds : 0);
-        var ratio = valid && totals.ThermalWattSeconds > 0 && electric > 0 && electric / 3600000 >= minimumElectricalKwh
+        var ratio = !mixed && valid && totals.ThermalWattSeconds > 0 && electric > 0 && electric / 3600000 >= minimumElectricalKwh
             ? totals.ThermalWattSeconds / electric : (double?)null;
         return new(mode, valid ? electric / 3600000 : null,
             valid ? totals.ThermalWattSeconds / 3600000 : null, ratio.HasValue && double.IsFinite(ratio.Value) ? ratio : null,
-            totals.Seconds, expected, !valid ? "noData" : ratio is null ? "insufficientEnergy"
+            totals.Seconds, expected, !valid ? "noData" : mixed ? "mixedSources" : ratio is null ? "insufficientEnergy"
                 : uncertain || totals.Seconds < expected || totals.UnmeasuredAuxiliarySeconds > 0 ? "partial" : "available") {
                 RunningElectricalKwh = valid ? totals.ElectricalWattSeconds / 3600000 : null,
                 StandbyElectricalKwh = valid ? totals.StandbyWattSeconds / 3600000 : null,

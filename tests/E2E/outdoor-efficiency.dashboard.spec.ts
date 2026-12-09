@@ -3,7 +3,7 @@ import { test, expect } from './coverage-fixture';
 test('outdoor profile accepts one bounded calendar period and exposes no invented energy', async ({ request }) => {
   const response = await request.get('/api/v1/diagnostics/outdoor-efficiency?from=2026-01-01&to=2026-01-08');
   expect(response.ok()).toBeTruthy();
-  const data = await response.json(); expect(data.methodVersion).toBe('outdoor-efficiency-v1');
+  const data = await response.json(); expect(data.methodVersion).toBe('outdoor-efficiency-v2');
   expect(data.days).toHaveLength(7); expect(data.timeZone).toBe('Europe/Berlin');
   expect(data.bins).toHaveLength(0);
 });
@@ -17,7 +17,7 @@ function profile(): OutdoorResult {
   const from=Date.parse('2026-01-01T00:00:00+01:00')/1000;
   const empty=energy(null,null,0,null);
   return { sourceLimitSeconds:0,from,to:from+7*86400,expectedSeconds:7*86400,temperatureSeconds:7*86400,observedHeatingSeconds:10800,
-    unknownStateSeconds:600,systemOutageSeconds:360,standbyKwh:.2,methodVersion:'outdoor-efficiency-v1',timeZone:'Europe/Berlin',
+    unknownStateSeconds:600,systemOutageSeconds:360,standbyKwh:.2,methodVersion:'outdoor-efficiency-v2',timeZone:'Europe/Berlin',
     sources:[{id:'one',electricalSource:'alternative-mqtt',generation:'12345',from,to:from+2*86400},
       {id:'two',electricalSource:'alternative-mqtt',generation:'67890',from:from+2*86400,to:from+3*86400}],
     classed:energy(42,16,10800,null),unclassified:energy(9,3,3600,null),incomplete:{...energy(null,1,1800,null),complete:false,auxiliaryKwh:null},
@@ -166,3 +166,47 @@ for (const scenario of ['unknownActivity','flowTooShort','flowCoverage','noActiv
     await expect(card.getByText(/Unterschied der gepaarten Vorlaufmittel B/)).not.toBeVisible();
   });
 }
+
+
+test('all configurations are paged without changing complete energy totals', async ({page}) => {
+  const data = profile(); data.analysisComplete = true;
+  data.sources = Array.from({length: 66}, (_, i) => ({...data.sources[0], id: `source-${i+1}`, generation: String(i+1)}));
+  data.bins = []; data.days = [];
+  data.sources[64].provenance = { profile: {id:'legacy-test',method:'shelly-import-slot-v1',channels:'C/A'},
+    sessions: [{generation:'old-one',from:data.from,to:data.from+30},{generation:'old-two',from:data.from+30,to:data.from+60}] };
+  await page.route('**/api/v1/diagnostics/outdoor-efficiency?*', route => route.fulfill({json:data}));
+  await openProfile(page);
+  const panel = page.getByRole('region',{name:'Außentemperaturvergleich',exact:true});
+  await expect(panel.getByText('Alle vorhandenen Messdaten verarbeitet. Fehlende Messwerte bleiben ausgeschlossen.')).toBeVisible();
+  await expect(panel.locator('.outdoor-source')).toHaveCount(64);
+  await panel.getByText('Vollständig gemessene Klassenenergien',{exact:true}).click();
+  await expect(panel.getByText('42 kWh',{exact:true})).toBeVisible();
+  await panel.getByRole('button',{name:'Nächste Seite',exact:true}).click();
+  await expect(panel.locator('.outdoor-source')).toHaveCount(2);
+  const source = panel.getByRole('region',{name:'Messkonfiguration 65',exact:true});
+  await expect(source).toBeVisible(); await expect(source.getByText('2 belegte Messsitzungen')).toBeVisible();
+  await expect(panel.getByText('42 kWh',{exact:true})).toBeVisible();
+  await expect(panel.getByRole('button',{name:'Nächste Seite',exact:true})).toBeDisabled();
+  await panel.getByRole('button',{name:'Vorherige Seite',exact:true}).click();
+  await expect(panel.locator('.outdoor-source')).toHaveCount(64);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+});
+
+
+test('verified historical sessions have their own bounded evidence pages', async ({page}) => {
+  const data = profile();
+  data.sources[0].provenance = { profile: {id:'legacy-test',method:'shelly-import-slot-v1',channels:'C/A'},
+    sessions: Array.from({length: 66}, (_, i) => ({generation:`epoch-${i+1}`,from:data.from+i*30,to:data.from+(i+1)*30})) };
+  await page.route('**/api/v1/diagnostics/outdoor-efficiency?*', route => route.fulfill({json:data}));
+  await openProfile(page);
+  const source = page.getByRole('region',{name:'Messkonfiguration 1',exact:true});
+  await expect(source.getByText('66 belegte Messsitzungen')).toBeVisible();
+  await source.getByText('Herkunft und Messsitzungen',{exact:true}).click();
+  const pager = source.getByRole('group',{name:'Messsitzungen blättern',exact:true});
+  await expect(pager).toContainText('Messsitzungen 1–64 von 66');
+  await expect(source.getByText(/^epoch-65 ·/)).toHaveCount(0);
+  await pager.getByRole('button',{name:'Nächste Seite',exact:true}).click();
+  await expect(pager).toContainText('Messsitzungen 65–66 von 66');
+  await expect(source.getByText(/^epoch-65 ·/)).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+});

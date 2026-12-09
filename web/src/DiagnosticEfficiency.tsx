@@ -1,3 +1,6 @@
+import { SourcePages, useSourcePage } from './SourcePages';
+import { SourceProvenance } from './SourceProvenance';
+import type { EfficiencyProvenance } from './outdoorTypes';
 import { useEffect, useState } from 'react';
 import { sessionFetch } from './Access';
 import { Button } from './components/ui/button';
@@ -16,9 +19,9 @@ type Mode = {
 };
 type Result = {
   from: number; to: number; expectedSeconds: number; validSeconds: number; methodVersion: string;
-  minimumElectricalKwh: number; combined: Mode;
+  minimumElectricalKwh: number; combined: Mode; analysisComplete?: boolean;
   modes: Mode[];
-  sources: { electricalSource: string; generation: string; from: number; to: number; modes: Mode[] }[];
+  sources: { electricalSource: string; generation: string; from: number; to: number; modes: Mode[]; provenance?: EfficiencyProvenance | null }[];
   exclusions: { reason: keyof typeof reasons; seconds: number }[];
 };
 export const diagnosticEnergyReasons = {
@@ -46,8 +49,8 @@ type PeriodCoverage = { validSeconds: number; expectedSeconds: number };
 const coverage = (valid: number, expected: number) => expected > 0
   ? chartNumber(Math.floor(valid * 1000 / expected) / 10) : '—';
 
-function ModeCard({ mode, period }: { mode: Mode; period: PeriodCoverage }) {
-  return <section className="diagnostics-efficiency-card" aria-label={modeName(mode.mode)}>
+function ModeCard({ mode, period, labelPrefix }: { mode: Mode; period: PeriodCoverage; labelPrefix?: string }) {
+  return <section className="diagnostics-efficiency-card" aria-label={labelPrefix ? labelPrefix + ' · ' + modeName(mode.mode) : modeName(mode.mode)}>
     <h3>{modeName(mode.mode)}</h3>
     <p>{t(statusLabels[mode.status])}</p>
     <dl>
@@ -69,7 +72,7 @@ function ModeCard({ mode, period }: { mode: Mode; period: PeriodCoverage }) {
     </dl>
     {mode.unmeasuredAuxiliarySeconds > 0 && <p className="warning">{t('Heizstabstrom ist teilweise nicht gemessen. Die Bilanz enthält nur aufgezeichnete Energie.')}</p>}
     {(mode.derivedModeSeconds ?? 0) > 0 && <p className="settings-help">{t("Davon mit abgeleiteter Betriebsart: {0}. In den Energien und Arbeitszahlen enthalten.", [duration(mode.derivedModeSeconds!)])}</p>}
-    {mode.multipleSources && <p className="settings-help">{t('Historisch ausgewählte Stromquellen sind zeitlich zugeordnet und summiert; Einzelwerte stehen unten.')}</p>}
+    {mode.multipleSources && <p className="settings-help">{t('Energien verschiedener Messkonfigurationen werden als Kontrollsumme gezeigt. Arbeitszahlen bleiben je belegter Konfiguration getrennt.')}</p>}
     <p>{t('Zeit mit gültigen Energiepaaren: {0} von {1} zugeordnetem Betrieb.',
       [duration(mode.validSeconds), duration(mode.observedSeconds)])}</p>
   </section>;
@@ -83,6 +86,7 @@ export function DiagnosticEfficiency() {
     <Button aria-pressed={view === 'outdoor'} onClick={() => setView('outdoor')}>{t('Außentemperaturvergleich')}</Button>
   </div>{view === 'balance' ? <PeriodEfficiency /> : <OutdoorEfficiency />}</div>;
 }
+const emptySources: Result['sources'] = [];
 function PeriodEfficiency() {
   useLanguage();
   const [range, setRange] = useState(() => recent(24));
@@ -91,6 +95,7 @@ function PeriodEfficiency() {
   const [invalid, setInvalid] = useState(false);
   const [failed, setFailed] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const pages = useSourcePage(result?.sources ?? emptySources);
   function choose(next: typeof range) {
     setInvalid(false); setFailed(false); setResult(null); setRange(next);
     setFrom(input(next.from)); setTo(input(next.to));
@@ -135,24 +140,43 @@ function PeriodEfficiency() {
       {failed && <p role="alert" className="warning">{t('Diagnosedaten konnten nicht geladen werden.')} <Button onClick={() => choose({ ...range })}>{t('Neu laden')}</Button></p>}
       {!failed && !result && <p role="status">{t('Diagnosedaten werden geladen.')}</p>}
       {result && <>
+        {result.analysisComplete && <p>{t('Alle vorhandenen Messdaten verarbeitet. Fehlende Messwerte bleiben ausgeschlossen.')}</p>}
         <p>{chartTime(result.from * 1000)} – {chartTime(result.to * 1000)}</p>
         <div className="diagnostics-efficiency-grid">{result.modes.map(mode => <ModeCard key={mode.mode} mode={mode} period={result} />)}</div>
         {result.combined && <ModeCard mode={result.combined} period={result} />}
+        {result.sources.length > 0 && <section aria-label={t('Arbeitszahlen je Messkonfiguration')}>
+          <h3>{t('Arbeitszahlen je Messkonfiguration')}</h3>
+          {(result.modes.some(mode => mode.multipleSources) || result.combined?.multipleSources) && <p className="diagnostics-source-explanation">
+            {t('Keine gemeinsame AZ: Im Zeitraum wurden unterschiedliche Messkonfigurationen verwendet. Ob ihre Strommessungen dieselben Verbraucher erfassen, ist nicht für alle belegt. Eine gemeinsame Arbeitszahl könnte deshalb irreführend sein. Die Energiesummen oben bleiben als Kontrollsumme sichtbar.')}
+          </p>}
+          <SourcePages page={pages.page} total={result.sources.length} onChange={pages.setPage} />
+          {pages.visible.map((group, index) => {
+            const label = t('Messkonfiguration {0}', [pages.offset + index + 1]);
+            const name = group.provenance ? t('Historischer Shelly-Messpfad · C/A') : group.electricalSource === 'heishamon-extra' ? 'HeishaMon Extra' : t('Externer Wärmepumpen-Stromzähler');
+            return <section key={group.electricalSource + ':' + group.generation} className="diagnostics-source" aria-label={label}>
+              <h4>{label} · {name}</h4>
+              <p>{chartTime(group.from * 1000)} – {chartTime(group.to * 1000)}</p>
+              <div className="diagnostics-efficiency-grid">{group.modes.map(mode => <section key={mode.mode} className="diagnostics-efficiency-card" aria-label={label + ' · ' + modeName(mode.mode)}>
+                <h4>{modeName(mode.mode)}</h4>
+                <dl><div><dt>{t('Arbeitszahl (AZ)')}</dt><dd className="diagnostics-az">{number(mode.performanceFactor)}</dd></div></dl>
+                <p>{t(statusLabels[mode.status])}</p>
+                {mode.performanceFactor === null && mode.status === 'insufficientEnergy' && <p>{t('Eine AZ erscheint ab {0} kWh zugehörigem Strom und positiver Wärmeenergie. Gemessene Energien bleiben darunter sichtbar.', [chartNumber(result.minimumElectricalKwh)])}</p>}
+                <p>{t('Zeit mit gültigen Energiepaaren: {0} von {1} zugeordnetem Betrieb.', [duration(mode.validSeconds), duration(mode.observedSeconds)])}</p>
+              </section>)}</div>
+              <details><summary>{t('Energiedetails dieser Messkonfiguration')}</summary>
+                <SourceProvenance value={group.provenance} />
+                <div className="diagnostics-efficiency-grid">{group.modes.map(mode => <ModeCard key={mode.mode} mode={mode} period={result} labelPrefix={label + ' · ' + t('Energiedetails dieser Messkonfiguration')} />)}</div>
+                <details><summary>{t('Technische Details')}</summary><p>{group.electricalSource}:{group.generation}</p></details>
+              </details>
+            </section>;
+          })}
+        </section>}
         <p>{t('Zeit mit gültigen Energiepaaren: {0} von {1} im gewählten Zeitraum.',
           [duration(result.validSeconds), duration(result.expectedSeconds)])}</p>
         <p className="settings-help">{t('Wie Wärmewacht: AZ je Betriebsart mit Lauf- und Heizstabstrom, ohne Bereitschaft. Die Gesamtbilanz enthält zusätzlich Bereitschaftsstrom. Abtauung gehört zur vorherigen Betriebsart. Kühlung bleibt getrennt.')}</p>
         <p className="settings-help">{t('Bereitschaftsstrom aller Betriebsarten zählt zur Gesamtbilanz; Kühllaufstrom und Kühlwärme nicht.')}</p>
         <p className="settings-help">{t("Betriebsarten werden wie bei Takte & Abtauung zugeordnet: unbekannte Abschnitte bis 5 Minuten zwischen gleichen Betriebsarten; neben Abtauen gilt die andere Betriebsart. Nur vorhandene gültige Leistungsdaten gehen in Energie und AZ ein. Fehlende Energie wird nicht ergänzt.")}</p>
         <p className="settings-help">{t("Bei unklaren kurzen Abschnitten gilt zuerst ein eindeutiger gültiger Wärmekanal, sonst die nachfolgende Betriebsart. Das gilt gemeinsam für Laufzeiten und vorhandene Energiedaten. Bekannte Betriebsarten, Abtauübergänge und Systemausfälle werden dadurch nicht überschrieben.")}</p>
-        {result.sources.length > 0 && <details>
-          <summary>{t('Energie nach Stromquelle und Konfiguration')}</summary>
-          <p>{t('Historisch ausgewählte Stromquellen sind zeitlich zugeordnet und summiert; Einzelwerte stehen unten.')}</p>
-          {result.sources.map(group => <section key={group.electricalSource + ':' + group.generation} className="diagnostics-source">
-            <h3>{group.electricalSource === 'heishamon-extra' ? 'HeishaMon Extra' : t('Externer Wärmepumpen-Stromzähler')}</h3>
-            <p>{t('Konfiguration {0}', [group.generation])} · {chartTime(group.from * 1000)} – {chartTime(group.to * 1000)}</p>
-            <div className="diagnostics-efficiency-grid">{group.modes.map(mode => <ModeCard key={mode.mode} mode={mode} period={result} />)}</div>
-          </section>)}
-        </details>}
         <details>
           <summary>{t('Technische Details')}</summary>
           <p>{t('Es zählt die aufgezeichnete Messqualität. Keine zusätzliche 200-W-, 120-s- oder 60-s-COP-Grenze. Datenlücken und unbekannte Energie werden nicht aufgefüllt.')}</p>

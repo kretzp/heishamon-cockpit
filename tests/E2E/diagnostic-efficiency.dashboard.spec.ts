@@ -35,14 +35,14 @@ for (const state of ['available', 'mixedSources', 'noData'] as const) {
         runningElectricalKwh: 6, standbyElectricalKwh: 0.2, auxiliaryElectricalKwh: 1, defrostElectricalKwh: 0.1, unmeasuredAuxiliarySeconds: 0, multipleSources: false, validSeconds: 3600, observedSeconds: 3600, status: 'available' };
       const dhw = { mode: 'dhw', electricalKwh: 1, thermalKwh: 3, performanceFactor: 3,
         runningElectricalKwh: 1, standbyElectricalKwh: 0, auxiliaryElectricalKwh: 0, defrostElectricalKwh: 0, unmeasuredAuxiliarySeconds: 0, multipleSources: false, validSeconds: 1200, observedSeconds: 1200, status: 'available' };
-      const modes = [heat, dhw].map(mode => state !== 'noData' ? { ...mode, multipleSources: state === 'mixedSources' } : { ...mode, status: state,
+      const modes = [heat, dhw].map(mode => state !== 'noData' ? { ...mode, multipleSources: state === 'mixedSources', status: state === 'mixedSources' ? state : mode.status, performanceFactor: state === 'mixedSources' ? null : mode.performanceFactor } : { ...mode, status: state,
         electricalKwh: null, thermalKwh: null, performanceFactor: null, runningElectricalKwh: null, standbyElectricalKwh: null, auxiliaryElectricalKwh: null, defrostElectricalKwh: null, validSeconds: 0 });
       return route.fulfill({ json: {
         from, to, expectedSeconds: to - from, validSeconds: state === 'noData' ? 0 : 4800,
-        methodVersion: 'waermewacht-energy-v2', minimumElectricalKwh: 0.5, modes, combined: state === 'noData' ? { ...modes[0], mode: 'combined' } : { ...heat, mode: 'combined', electricalKwh: 8.2, thermalKwh: 18, performanceFactor: 18 / 8.2 },
+        methodVersion: 'waermewacht-energy-v2', minimumElectricalKwh: 0.5, modes, combined: state === 'noData' ? { ...modes[0], mode: 'combined' } : { ...heat, mode: 'combined', electricalKwh: 8.2, thermalKwh: 18, multipleSources: state === 'mixedSources', status: state === 'mixedSources' ? state : 'available', performanceFactor: state === 'mixedSources' ? null : 18 / 8.2 },
         sources: state === 'noData' ? [] : [
           { electricalSource: 'heishamon-extra', generation: 'legacy', from, to: from + 4800, modes: [heat, dhw] },
-          ...(state === 'mixedSources' ? [{ electricalSource: 'alternative-mqtt', generation: '2', from: from + 4800, to, modes: [heat, dhw] }] : []),
+          ...(state === 'mixedSources' ? [{ electricalSource: 'alternative-mqtt', generation: '2', from: from + 4800, to, modes: [{ ...heat, electricalKwh: 3, performanceFactor: 5 }, { ...dhw, electricalKwh: .2, thermalKwh: .6, performanceFactor: null, status: 'insufficientEnergy' }] }] : []),
         ],
         exclusions: [{ reason: state === 'mixedSources' ? 'sourceChange' : 'dataGap', seconds: to - from - (state === 'noData' ? 0 : 4800) }],
       } });
@@ -53,22 +53,36 @@ for (const state of ['available', 'mixedSources', 'noData'] as const) {
     const heat = page.getByRole('region', { name: 'Heizen', exact: true });
     const dhw = page.getByRole('region', { name: 'Warmwasser', exact: true });
     if (state !== 'noData') {
-      await expect(heat.locator('.diagnostics-az')).toHaveText('2,14');
-      await expect(dhw.locator('.diagnostics-az')).toHaveText('3');
+      await expect(heat.locator('.diagnostics-az')).toHaveText(state === 'mixedSources' ? '—' : '2,14');
+      await expect(dhw.locator('.diagnostics-az')).toHaveText(state === 'mixedSources' ? '—' : '3');
       await expect(heat.getByText('15 kWh', { exact: true })).toBeVisible();
       await expect(heat.getByText('7 kWh', { exact: true })).toBeVisible();
     } else {
+      await expect(page.getByRole('region', { name: 'Arbeitszahlen je Messkonfiguration', exact: true })).toHaveCount(0);
       await expect(heat.locator('.diagnostics-az')).toHaveText('—');
       await expect(dhw.locator('.diagnostics-az')).toHaveText('—');
       await expect(heat.getByText(state === 'noData' ? 'Nicht beurteilbar' : 'Getrennte Quellen: siehe Einzelwerte', { exact: true })).toBeVisible();
     }
-    await expect(page.getByRole('region', { name: 'Gesamtbilanz mit Bereitschaft' }).locator('.diagnostics-az')).toHaveText(state === 'noData' ? '—' : '2,2');
-    await page.getByText('Technische Details', { exact: true }).click();
+    if (state === 'available') {
+      await expect(page.getByRole('region', { name: 'Messkonfiguration 1 · Heizen', exact: true }).locator('.diagnostics-az')).toHaveText('2,14');
+      await expect(page.getByText(/Keine gemeinsame AZ:/)).toHaveCount(0);
+    }
+    await expect(page.getByRole('region', { name: 'Gesamtbilanz mit Bereitschaft' }).locator('.diagnostics-az')).toHaveText(state === 'noData' || state === 'mixedSources' ? '—' : '2,2');
+    await page.getByText('Technische Details', { exact: true }).last().click();
     await expect(page.getByText('Methode: waermewacht-energy-v2.', { exact: true })).toBeVisible();
     await expect(page.getByText(/Keine zusätzliche 200-W-, 120-s- oder 60-s-COP-Grenze/)).toBeVisible();
     if (state === 'mixedSources') {
-      await page.getByText('Energie nach Stromquelle und Konfiguration', { exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'Externer Wärmepumpen-Stromzähler' })).toBeVisible();
+      const sources = page.getByRole('region', { name: 'Arbeitszahlen je Messkonfiguration', exact: true });
+      await expect(sources.getByText(/Keine gemeinsame AZ:/)).toBeVisible();
+      const first = sources.getByRole('region', { name: 'Messkonfiguration 1', exact: true });
+      const second = sources.getByRole('region', { name: 'Messkonfiguration 2', exact: true });
+      await expect(first.getByRole('region', { name: 'Messkonfiguration 1 · Heizen', exact: true }).locator('.diagnostics-az')).toHaveText('2,14');
+      await expect(second.getByRole('region', { name: 'Messkonfiguration 2 · Heizen', exact: true }).locator('.diagnostics-az')).toHaveText('5');
+      await expect(second.getByRole('region', { name: 'Messkonfiguration 2 · Warmwasser', exact: true }).locator('.diagnostics-az')).toHaveText('—');
+      await expect(second.getByText(/Eine AZ erscheint ab 0,5 kWh/)).toBeVisible();
+      await expect(second.getByRole('heading', { name: /Externer Wärmepumpen-Stromzähler/ })).toBeVisible();
+      await second.getByText('Energiedetails dieser Messkonfiguration', { exact: true }).click();
+      await expect(second.getByText('15 kWh', {exact:true})).toBeVisible();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   });

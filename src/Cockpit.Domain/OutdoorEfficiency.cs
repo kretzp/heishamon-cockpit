@@ -9,7 +9,10 @@ public sealed record OutdoorEnergy(double? ThermalKwh, double? ElectricalKwh, do
     public double? PerformanceFactor => Complete && RatioAllowed && ThermalKwh > 0 && ElectricalKwh > 0 && ElectricalKwh + 1e-9 >= 0.5
         ? ThermalKwh / ElectricalKwh : null;
 }
-public sealed record OutdoorSource(string Id, string ElectricalSource, string Generation, long From, long To);
+public sealed record OutdoorSource(string Id, string ElectricalSource, string Generation, long From, long To)
+{
+    public EfficiencyProvenance? Provenance { get; init; }
+}
 public sealed record OutdoorSourceDay(string SourceId, long ObservedHeatingSeconds, OutdoorEnergy Classed,
     OutdoorEnergy Unclassified, OutdoorEnergy Incomplete)
 {
@@ -18,7 +21,10 @@ public sealed record OutdoorSourceDay(string SourceId, long ObservedHeatingSecon
 public sealed record OutdoorDay(string Date, long From, long To, double? MeanTemperatureC,
     long TemperatureSeconds, int TemperatureIntervals, bool QualifiedWeather, long ObservedHeatingSeconds,
     long UnknownStateSeconds, long SystemOutageSeconds, IReadOnlyList<OutdoorSourceDay> Sources,
-    IReadOnlyList<EfficiencyExclusion> Exclusions);
+    IReadOnlyList<EfficiencyExclusion> Exclusions)
+{
+    public OutdoorEnergy? UnassignedIncomplete { get; init; }
+}
 public sealed record OutdoorBin(string SourceId, double LowerC, double UpperC, int HeatingDays,
     long ObservedHeatingSeconds, OutdoorEnergy Energy, IReadOnlyList<string> Dates)
 {
@@ -30,7 +36,8 @@ public sealed record OutdoorEfficiencyResult(long From, long To, long ExpectedSe
     double? StandbyKwh, OutdoorEnergy Classed, OutdoorEnergy Unclassified, OutdoorEnergy Incomplete, IReadOnlyList<OutdoorSource> Sources, IReadOnlyList<OutdoorBin> Bins,
     IReadOnlyList<OutdoorDay> Days)
 {
-    public string MethodVersion => "outdoor-efficiency-v1";
+    public bool AnalysisComplete => true;
+    public string MethodVersion => "outdoor-efficiency-v2";
     public string TimeZone => "Europe/Berlin";
     public double BinWidthC => 2;
     public int MinimumWeatherSeconds => 72000;
@@ -93,6 +100,7 @@ public sealed class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> wi
     private sealed class Day(OutdoorDayWindow window)
     {
         public readonly OutdoorDayWindow Window = window;
+        public readonly Totals UnassignedIncomplete = new();
         public readonly Dictionary<long, (double Sum, long Seconds)> Hours = [];
         public readonly Dictionary<string, Group> Groups = [];
         public readonly Dictionary<string, long> Excluded = [];
@@ -105,6 +113,7 @@ public sealed class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> wi
         public readonly string Id = id, Name = source, Generation = generation;
         public readonly long From = from;
         public long To = from;
+        public readonly EfficiencySourceLedger Ledger = new();
     }
     private readonly Day[] days = windows.Select(w => new Day(w)).ToArray();
     private readonly Dictionary<(string, string), Source> sources = [];
@@ -181,14 +190,15 @@ public sealed class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> wi
     private Source? Identity(EfficiencyObservation a, long at, long end)
     {
         if (a.ElectricalSource is null || a.Generation is null) return null;
-        var key = (a.ElectricalSource, a.Generation);
+        var key = (a.ElectricalSource, a.SourceIdentity!);
         if (!sources.TryGetValue(key, out var source))
         {
-            if (sources.Count >= 64) return null;
+            if (sources.Count >= EfficiencySourceLedger.MaximumSources) throw new EfficiencyResourceLimitException();
             source = new("source-" + (sources.Count + 1), key.Item1, key.Item2, at);
             sources.Add(key, source);
         }
         source.To = Math.Max(source.To, end);
+        source.Ledger.Observe(a, at, end);
         return source;
     }
     private void Energy(DiagnosticFrame frame, DiagnosticFrame right, long until, string? forcedReason = null)
@@ -206,6 +216,12 @@ public sealed class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> wi
         Pieces(a.Time, until, (day, start, end) => {
             if (a.Phase != "heat") return;
             var seconds = end - start;
+            if (a.MissingSourceFrame) {
+                day.Exclude("invalidPower", seconds);
+                if (adjacent && !restart && forcedReason is null && dataReason is "invalidPower" or "unknownAuxiliary")
+                    day.UnassignedIncomplete.Add(a, b, seconds);
+                return;
+            }
             var source = Identity(a, start, end);
             if (source is null) { day.Exclude(a.ElectricalSource is null || a.Generation is null ? "invalidSource" : "sourceLimit", seconds); return; }
             if (!day.Groups.TryGetValue(source.Id, out var group)) day.Groups[source.Id] = group = new();
@@ -249,6 +265,7 @@ public sealed class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> wi
             var mean = day.Hours.Count > 0 ? day.Hours.Values.Average(h => h.Sum / h.Seconds) : (double?)null;
             var qualified = temperature >= 72000;
             var groups = new List<OutdoorSourceDay>();
+            allIncomplete.Merge(day.UnassignedIncomplete);
             foreach (var (id, g) in day.Groups)
             {
                 var classed = qualified ? g.Weather : new Totals();
@@ -268,12 +285,13 @@ public sealed class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> wi
             var unknown = Math.Max(0, day.Window.To - day.Window.From - day.Recorded) + day.Unknown;
             rows.Add(new(day.Window.Date, day.Window.From, day.Window.To, mean, temperature,
                 day.TemperatureIntervals, qualified, day.Heating, unknown, day.Outage, groups,
-                day.Excluded.Where(e => e.Value > 0).Select(e => new EfficiencyExclusion(e.Key, e.Value)).ToArray()));
+                day.Excluded.Where(e => e.Value > 0).Select(e => new EfficiencyExclusion(e.Key, e.Value)).ToArray()) {
+                    UnassignedIncomplete = day.UnassignedIncomplete.Intervals > 0 ? day.UnassignedIncomplete.Result() with { Complete = false } : null });
         }
         return result = new(From, To, To - From, rows.Sum(d => d.TemperatureSeconds), rows.Sum(d => d.ObservedHeatingSeconds),
             rows.Sum(d => d.UnknownStateSeconds), rows.Sum(d => d.SystemOutageSeconds), standbyKnown ? standby : null, allClassed.Result() with { RatioAllowed = false },
             allUnclassified.Result() with { RatioAllowed = false }, allIncomplete.Result() with { Complete = false },
-            sources.Values.Select(s => new OutdoorSource(s.Id, s.Name, s.Generation, s.From, s.To)).ToArray(),
+            sources.Values.Select(s => new OutdoorSource(s.Id, s.Name, s.Generation, s.From, s.To) { Provenance = s.Ledger.Result() }).ToArray(),
             bins.OrderBy(b => b.Key.Lower).ThenBy(b => b.Key.Source).Select(b => new OutdoorBin(b.Key.Source,
                 b.Key.Lower, b.Key.Lower + 2, b.Value.Dates.Count, b.Value.Observed, b.Value.Energy.Result(), b.Value.Dates.Order().ToArray()) {
                     Flow = context is null ? null : b.Value.Energy.Flow.Result() }).ToArray(), rows);

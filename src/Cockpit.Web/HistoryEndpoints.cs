@@ -116,6 +116,7 @@ public static class HistoryEndpoints
             extensions: new Dictionary<string, object?> { ["errorCode"] = code, ["traceId"] = context.TraceIdentifier });
         if (recorder.Status.State != "ready") return Problem(503, "storage_unavailable", "Aufzeichnung nicht verfügbar; Livewerte bleiben lesbar.");
         try { return await action(); }
+        catch (Cockpit.Domain.EfficiencyResourceLimitException) { return Problem(503, "efficiency_resource_limit", "Keine vollständige Auswertung: Ressourcenbudget für Messkonfigurationen überschritten. Zeitraum verkürzen."); }
         catch (HistoryRequestException e) { return Problem(400, e.Code, e.Message); }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { return Results.StatusCode(499); }
         catch (Exception) { return Problem(503, "storage_unavailable", "Gespeicherte Daten derzeit nicht verfügbar."); }

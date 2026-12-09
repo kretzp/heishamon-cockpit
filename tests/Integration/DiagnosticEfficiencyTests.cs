@@ -282,7 +282,8 @@ public sealed partial class DiagnosticEfficiencyTests : IDisposable
         await Seed(6, (i, v) => { if (i >= 2) Alternative(v, i >= 4 ? 2 : 1); });
         var result = await store.DiagnosticEfficiencyAsync(Start, Start.AddSeconds(150), new(0), default);
         Assert.Equal(3, result.Sources.Count);
-        Assert.True(result.Modes[0].MultipleSources); Assert.Equal(50d / 11, result.Modes[0].PerformanceFactor!.Value, 10);
+        Assert.True(result.Modes[0].MultipleSources); Assert.Null(result.Modes[0].PerformanceFactor);
+        Assert.Equal("mixedSources", result.Modes[0].Status);
         Assert.Equal(new double?[] { 4, 5, 5 }, result.Sources.Select(s => s.Modes[0].PerformanceFactor));
         Assert.Empty(result.Exclusions);
     }

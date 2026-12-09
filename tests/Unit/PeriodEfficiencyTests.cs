@@ -6,6 +6,28 @@ namespace Cockpit.Unit;
 public sealed class PeriodEfficiencyTests
 {
     [Fact]
+    public void ExhaustedSourceBudgetFailsRatherThanReturningTruncatedSuccess()
+    {
+        var analysis = new PeriodEfficiencyAnalysis(0, 200000, 0);
+        Assert.Throws<EfficiencyResourceLimitException>(() => {
+            for (var n = 0; n <= 4097; n++) analysis.Observe(F(n * 30) with { Generation = n.ToString() });
+        });
+    }
+
+    [Fact]
+    public void MoreThan64SourcesRetainEveryOriginalIntervalWithoutBlending()
+    {
+        var analysis = new PeriodEfficiencyAnalysis(0, 6000, 0);
+        for (var i = 0; i <= 200; i++) analysis.Observe(F(i * 30) with { Generation = i.ToString() });
+        var result = analysis.Finish();
+        Assert.Equal(200, result.Sources.Count);
+        Assert.Equal(6000, result.ValidSeconds);
+        Assert.Equal(1000d * 6000 / 3600000, result.Modes[0].ElectricalKwh!.Value, 10);
+        Assert.Null(result.Modes[0].PerformanceFactor);
+        Assert.Empty(result.Exclusions);
+    }
+
+    [Fact]
     public void CoolingStandbyEntersCombinedButCoolingRuntimeDoesNot()
     {
         var result = Analyze(F(0, 1000, 3000), F(30, 50, 0) with { Phase = "cooling", Running = false },
@@ -78,7 +100,9 @@ public sealed class PeriodEfficiencyTests
         var result = Analyze(F(0), F(30), F(60) with { ElectricalSource = "alternative-mqtt", Generation = "1" },
             F(90) with { ElectricalSource = "alternative-mqtt", Generation = "1" });
         Assert.Equal(2, result.Sources.Count);
-        Assert.Equal(4, result.Modes[0].PerformanceFactor);
+        Assert.Null(result.Modes[0].PerformanceFactor);
+        Assert.Equal("mixedSources", result.Modes[0].Status);
+        Assert.Null(result.Combined!.PerformanceFactor);
         Assert.True(result.Modes[0].MultipleSources);
         Assert.All(result.Sources, group => Assert.Equal(4, group.Modes[0].PerformanceFactor));
         Assert.Empty(result.Exclusions);

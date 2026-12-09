@@ -104,7 +104,8 @@ public sealed partial class DiagnosticEfficiencyTests
         Assert.Equal("sterilization", charge.Kind); Assert.True(charge.HeaterReported);
         Assert.Equal(2, charge.Sources.Count); Assert.True(charge.Energy.MultipleSources);
         Assert.Equal(0.05, charge.Energy.AuxiliaryElectricalKwh!.Value, 10);
-        Assert.Equal(3.2, charge.Energy.PerformanceFactor!.Value, 10);
+        Assert.Null(charge.Energy.PerformanceFactor);
+        Assert.Equal("mixedSources", charge.Energy.Status);
     }
 
     [Fact]

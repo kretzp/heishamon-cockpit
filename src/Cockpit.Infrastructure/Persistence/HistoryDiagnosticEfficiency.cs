@@ -2,6 +2,7 @@ using System.Globalization;
 using Cockpit.Application;
 using Cockpit.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
 
 namespace Cockpit.Infrastructure.Persistence;
 
@@ -21,19 +22,24 @@ public sealed partial class SqliteHistoryStore
         await readers.WaitAsync(token);
         try
         {
-            await foreach (var row in DiagnosticFrames(start, end, false, token)) analysis.Observe(row.Energy);
+            await using var db = new HistoryDb(options);
+            await db.Database.OpenConnectionAsync(token);
+            await using var transaction = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: true);
+            await db.Database.UseTransactionAsync(transaction, token);
+            await foreach (var row in DiagnosticFrames(start, end, false, token, shared: db, resolveSources: true)) analysis.Observe(row.Energy);
             return analysis.Finish();
         }
         finally { readers.Release(); }
     }
 
     private async IAsyncEnumerable<DiagnosticFrame> DiagnosticFrames(long start, long end, bool details,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token, bool heaterChecks = false, HistoryDb? shared = null)
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token, bool heaterChecks = false, HistoryDb? shared = null, bool resolveSources = false)
     {
         var schedule = Volatile.Read(ref timeline);
         var first = Math.Max(0, start - CompressorRunTracker.GapToleranceSeconds - schedule.MaximumSeconds);
         await using var owned = shared is null ? new HistoryDb(options) : null;
         var db = shared ?? owned!;
+        var provenance = resolveSources ? await LegacyEfficiencySources.Load(db, first, end + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds, token) : null;
         // Unfiltered source metadata also detects missing leading markers
         // when external powers or a configuration generation were recorded.
         var firstMarker = await db.Samples.Where(s => s.Key == "alternativePowerEnabled"
@@ -67,6 +73,7 @@ public sealed partial class SqliteHistoryStore
                     "defrost" => lastMode ?? "heat", _ => lastMode ?? "heat"
                 };
                 var observation = DiagnosticObservation(frame, firstMarker, energyMode, phase.Phase == "defrost", phase.Phase is "unknown" or "gap" or "outage") with { DerivedMode = phase.Derived };
+                if (provenance is not null) observation = provenance.Resolve(observation, frame);
                 if (phase.Phase is "heating" or "hotWater" or "cooling") lastMode = energyMode;
                 bool? Flag(int index) => frame.Values[index] is 0 or 1 ? frame.Values[index] == 1 : null;
                 var temperature = details && frame.Values[15] is { } temp && double.IsFinite(temp) ? temp : (double?)null;
@@ -83,7 +90,7 @@ public sealed partial class SqliteHistoryStore
         }
         var keys = heaterChecks ? [.. CopKeys, "dhwTemperature", "sterilizationState", "outsideTemperature"]
             : details ? [.. CopKeys, "dhwTemperature", "sterilizationState"] : CopKeys;
-        await foreach (var frame in PowerFrames(keys, first, end + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds, token, shared))
+        await foreach (var frame in PowerFrames(keys, first, end + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds, token, db))
         {
             if (previousFrame is { } previous && previous.End < frame.Time)
                 phases.Add(new(previous.End, frame.Time, "gap"));

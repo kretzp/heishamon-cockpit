@@ -17,7 +17,11 @@ public sealed partial class SqliteHistoryStore
         await readers.WaitAsync(deadline.Token);
         try
         {
-            await foreach (var row in DiagnosticFrames(windows[0].From, windows[^1].To, true, deadline.Token, true)) analysis.Observe(row);
+            await using var db = new HistoryDb(options);
+            await db.Database.OpenConnectionAsync(deadline.Token);
+            await using var transaction = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: true);
+            await db.Database.UseTransactionAsync(transaction, deadline.Token);
+            await foreach (var row in DiagnosticFrames(windows[0].From, windows[^1].To, true, deadline.Token, true, db, true)) analysis.Observe(row);
             return analysis.Finish();
         }
         finally { readers.Release(); }
@@ -50,7 +54,7 @@ public sealed partial class SqliteHistoryStore
             {
                 var context = await OutdoorContext(db, windows[0].From, windows[^1].To, deadline.Token);
                 var analysis = new OutdoorEfficiencyAnalysis(windows, context);
-                await foreach (var row in DiagnosticFrames(windows[0].From, windows[^1].To, true, deadline.Token, true, db)) analysis.Observe(row);
+                await foreach (var row in DiagnosticFrames(windows[0].From, windows[^1].To, true, deadline.Token, true, db, true)) analysis.Observe(row);
                 return analysis.Finish();
             }
             var a = await Profile(windowsA);

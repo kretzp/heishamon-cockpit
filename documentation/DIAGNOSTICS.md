@@ -193,7 +193,7 @@ labels for measured, derived and total values.
 
 ## Energy accounting and performance factors
 
-Method **waermewacht-energy-v3** integrates recorded watts using a left-hand sum
+Method **waermewacht-energy-v4** integrates recorded watts using a left-hand sum
 over consecutive compatible sampling slots. Period AZ is total measured heat
 divided by total associated electricity, never an average of point or daily COP.
 It uses recorded quality without adding live COP's 200 W, 120-second receipt-age
@@ -449,9 +449,9 @@ inspectable, with six UI languages and the existing themes.
 accepts complete Berlin calendar dates, exclusive end, at most 30 days, no
 current/future day. It uses existing history authentication/readiness/error
 handling, request cancellation, a 30-second analysis deadline, the existing
-reader semaphore and at most 64 source groups. Data is streamed from original
+reader semaphore and a bounded source budget; 64 is a UI page size, not a calculation limit. Data is streamed from original
 history; no DailyEnergy cache, sample or device setting is written. The method
-is **outdoor-efficiency-v1**. Weather normalization, seasonal alerts and causal
+is **outdoor-efficiency-v2**. Weather normalization, seasonal alerts and causal
 efficiency judgments remain future work. The view does not change current period AZ, live COP or device
 control behavior. There are no new dependencies or measurement schema changes.
 
@@ -508,20 +508,17 @@ explains that coverage only refers to confirmed active operation. Simultaneous
 limitations remain visible. `comparisonIssues` and class `reasons` carry these
 annotations; the thresholds and AZ calculation are unchanged.
 
-`sourceLimitSeconds` is the sum of daily `sourceLimit` exclusions only. A source
-limit produces a prominent **Unvollständige Heizbilanz** notice in both the
-single profile and A/B period evidence, with the excluded duration as hh:mm:ss
-(including more than 24 hours) and an explicit statement that heating energies
-cover only part of the period. The A/B energy heading then says **Teilbilanz**.
-This assigned-mode duration is not measured compressor runtime; no excluded
-energy is estimated or added, and primary standby remains separately defined.
+New analyses no longer omit energy at 64 configurations. `analysisComplete=true`
+means that all available original observations in the requested range were
+processed; it does not certify complete measurements. `sourceLimitSeconds` is
+retained for older result compatibility and is zero for newly completed analyses.
+Timeouts and exhausted resource budgets fail the entire request, never return a
+successful truncated month. Real quality, weather and state gaps remain visible.
 
-Deutsch: Statt pauschal „Vorlaufkontext lückenhaft“ wird der konkrete Grund
-genannt: unbekannte Aktivitätsdauer, zu kurze gemeinsame Messzeit, unzureichende
-gemeinsame Abdeckung oder kein belegter aktiver Heizbetrieb. Beim Quellenlimit
-steht die nicht ausgewertete Dauer direkt vor den Heizenergiesummen. Diese sind
-ausdrücklich eine unvollständige Teilbilanz; der Hinweis empfiehlt einen kürzeren
-Zeitraum. Aus der ausgeschlossenen Dauer wird keine Verdichterlaufzeit abgeleitet.
+Deutsch: Alle vorhandenen Daten werden verarbeitet; fehlende Messwerte werden
+weiterhin ausgeschlossen. Die Zahl 64 begrenzt nur die Anzeigeseite. Ein technischer
+Abbruch liefert keine vollständigen Monatssummen. Echte Messlücken bleiben mit
+Dauer und bekannten Teilenergien sichtbar.
 
 Class cards show each period's energy, distinct days, mean/range of daily weather,
 energy coverage, defrost share, derived duration and flow coverage. Day details
@@ -535,7 +532,7 @@ method **outdoor-comparison-v1**. It uses existing history auth/readiness/error
 handling, a single reader slot and a common 30-second budget including waiting.
 Both profiles and their context read one deferred SQLite snapshot, sequentially;
 identical ranges reuse one profile. Context reads are bounded at 1,100,000 rows
-per period; each profile retains the 64-source bound. No energy/cache/device
+per period. Every configuration is processed; 64 configurations are shown per UI page. No energy/cache/device
 writes occur. A timeout asks for shorter ranges and never reports partial data
 as a complete comparison. The responsive UI stacks A/B cards on narrow screens;
 all six languages and existing themes are supported.
@@ -572,3 +569,72 @@ assessment. See [third-party notices](../THIRD-PARTY-NOTICES.md) and the bundled
 Two-period/weather-normalized and season comparisons, and release qualification, remain future work in the
 [product proposal](WAERMEWACHT-RELEASE-SPEC.md). This document does not announce a
 new release or change the current installed version.
+
+### Complete 30-day source accounting / Vollständige 30-Tage-Bilanz
+
+Period efficiency (`waermewacht-energy-v4`) and outdoor profiles
+(`outdoor-efficiency-v2`, including A/B) use the same read-only provenance resolver.
+It reproduces the retained historical Shelly import's last-frame-per-30-second-slot
+selection (Time descending, Id descending), SHA256-derived epoch identifier,
+marker receipt timestamp and both migrated power channels with the original
+120-second raw quality rule. The historical import contract is C → heat pump
+(old Heater column), A → internal heater (old Heatpump column), watts, scale 1.
+Only exact matches share a stable hashed device/channel profile. Similar powers,
+large generation numbers, missing raw evidence or different devices do not prove
+compatibility. Current MQTT generation 1 stays separate. Original Samples and
+original generation identifiers remain unchanged.
+
+`provenance` describes the resolution method, channel roles and original sessions
+with observed date ranges. The preserved ShellySamples table is the durable proof;
+it is not a cache and is not modified. Without that proof observations keep their
+original separate identities. Do not remove the raw evidence without first
+persisting an equivalent versioned provenance record. No new sample schema,
+dependencies, cache or wider date range is introduced in this stage.
+
+The proven missing-frame sentinel is not a meter or a session. It contributes no
+source AZ, no fallback electricity and no invented zero. Its valid paired thermal
+components remain in global incomplete energy and daily `unassignedIncomplete`,
+separate from attributed sources. Regular original left-pair boundaries, defrost,
+standby, zero heat, weather classes and flow weighting remain unchanged. A source
+change at the right boundary does not discard the recorded left interval. Unique
+heating dates are counted once even across many sessions of a verified profile.
+
+Cross-configuration energy and duration totals are check sums. Period mode and
+combined AZ are withheld (`mixedSources`) if more than one configuration has
+contributing energy intervals. Individual verified source ratios remain available.
+No daily or session ratios are averaged. Empty configurations do not block later
+valid energy or alone suppress its AZ. Source cards and the single-profile chart
+page through 64 identities; pagination never changes totals. A/B matches stable
+semantic identities, not local display numbers.
+
+Requests retain the common 30-second budget and consistent deferred SQLite read
+snapshot for provenance, energy and A/B flow context. Source results have an
+explicit 4096-configuration safety budget and provenance loading at most 100,000
+slots per requested window. Exceeding a resource budget fails rather than silently
+excluding any later energy. This is a bounded direct 30-day implementation;
+90/366-day windows and revision-aware daily caching remain future work.
+
+Deutsch: Historische Shelly-Neustartsitzungen werden nur bei exakt belegter
+Geräte- und Kanalherkunft als ein Messpfad ausgewertet. Aktuelle oder ungeprüfte
+Konfigurationen bleiben getrennt. Sitzungen, Herkunft und technische Kennungen
+stehen in Details. Quellenübergreifende Energiesummen sind Kontrollsummen, keine
+gemeinsame Arbeitszahl. Fehlende Stromwerte bleiben unbekannt; vorhandene
+Teilwärme bleibt separat sichtbar. Die Quellenwahl beziehungsweise Anzeigeseite
+ändert weder Energien noch Laufzeiten. Vollständig verarbeitet bedeutet nicht
+lückenlos gemessen.
+
+### Direct period source ratios / Quellen-AZ direkt in der Zeitraumbilanz
+
+The period balance shows **Arbeitszahlen je Messkonfiguration** directly below
+the overall energy cards. Each configuration has its recorded range and visible
+heating/DHW ratios, status and valid-pair duration. Energy components and provenance
+remain expandable details; browsing source pages never changes totals. For mixed
+configurations a visible explanation states that the same measured consumers are
+not verified for all configurations, so a combined ratio could mislead. The overall
+energies remain check totals. Missing ratios still distinguish no data from the
+minimum 0.5-kWh/positive-heat rule. No accounting or API behavior changes.
+
+Deutsch: Die einzelnen Arbeitszahlen stehen unmittelbar unter der Zeitraumbilanz,
+ohne einen Quellenbereich aufklappen zu müssen. Bei unterschiedlichen Messkonfigurationen
+steht dort auch der Grund für die fehlende gemeinsame AZ. Energiekomponenten und
+Herkunft lassen sich je Konfiguration aufklappen; Berechnung und Summen bleiben gleich.

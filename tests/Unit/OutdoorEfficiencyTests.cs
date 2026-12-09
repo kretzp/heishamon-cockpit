@@ -160,11 +160,13 @@ public sealed class OutdoorEfficiencyTests
     }
 
     [Fact]
-    public void SourceLimitAppliesAcrossTheWholeProfile()
+    public void AllSourcesAreProcessedAcrossTheWholeProfile()
     {
         var a=A(2);Fill(a,t=>F(t,generation:(t/900).ToString()),172800);
-        var r=a.Finish();Assert.Equal(64,r.Sources.Count);Assert.Empty(r.Days[1].Sources);
-        Assert.Equal(115200,r.Days.Sum(d=>d.Exclusions.Where(e=>e.Reason=="sourceLimit").Sum(e=>e.Seconds)));
+        var r=a.Finish();Assert.Equal(192,r.Sources.Count);Assert.NotEmpty(r.Days[1].Sources);
+        Assert.Equal(172800, r.Classed.Seconds);
+        Assert.Equal(172800, r.Bins.Sum(b => b.Energy.Seconds));
+        Assert.Equal(0,r.Days.Sum(d=>d.Exclusions.Where(e=>e.Reason=="sourceLimit").Sum(e=>e.Seconds)));
         Assert.Null(r.Classed.PerformanceFactor);
     }
 

@@ -1,3 +1,5 @@
+import { SourcePages, useSourcePage } from './SourcePages';
+import { SourceProvenance } from './SourceProvenance';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { sessionFetch } from './Access';
 import { Button } from './components/ui/button';
@@ -88,8 +90,12 @@ function SingleOutdoorEfficiency({ initialRange, onRangeChange }: { initialRange
 
 export function OutdoorProfileEvidence({ result, sourceLabels }: { result: OutdoorResult; sourceLabels?: Record<string, string> }) {
   const [detail, setDetail] = useState<{ day: OutdoorDay; key: string; label: string } | null>(null);
+  const pages = useSourcePage(result.sources);
+  const visibleIds = new Set(pages.visible.map(s => s.id));
+  const labels = sourceLabels ?? Object.fromEntries(result.sources.map((s, i) => [s.id, t('Messkonfiguration {0}', [i + 1])]));
   return <>
     <>
+        {result.analysisComplete && <p>{t('Alle vorhandenen Messdaten verarbeitet. Fehlende Messwerte bleiben ausgeschlossen.')}</p>}
         <p>{t('Ausgewerteter Zeitraum')}: {chartTime(result.from*1000)} – {chartTime(result.to*1000)} ({t('Ende ausschließlich')})</p>
         <OutdoorSourceLimitNotice seconds={result.sourceLimitSeconds} />
         <dl className="diagnostics-metrics">
@@ -101,9 +107,11 @@ export function OutdoorProfileEvidence({ result, sourceLabels }: { result: Outdo
         </dl>
         <p>{t('Wetterdauer, zugeordnete Betriebsart und Verdichterlaufzeit sind unterschiedliche Größen. Unbekannte Zeiten können sich überschneiden und werden nicht addiert.')}</p>
         <p>{t('Messkonfigurationen bleiben getrennt. Ihre Kennungen belegen keinen physischen Zählerwechsel. Es gibt keine gemeinsame Arbeitszahl über unbestätigt verträgliche Quellen.')}</p>
-        {result.bins.length === 0 ? <p>{t('Keine Heizenergieklasse mit ausreichender Temperaturzuordnung vorhanden.')}</p> : <Suspense fallback={<p role="status">{t('Diagramm wird geöffnet …')}</p>}><ProfileChart result={result} sourceLabels={sourceLabels} /></Suspense>}
-        <div className="outdoor-sources">{result.sources.map((source,index) => <section key={source.id} className="outdoor-source" aria-label={sourceLabels?.[source.id] ?? t('Messkonfiguration {0}',[index+1])}>
-          <h3>{sourceLabels?.[source.id] ?? t('Messkonfiguration {0}',[index+1])} · {source.electricalSource==='alternative-mqtt'?t('Externer Wärmepumpen-Stromzähler'):'HeishaMon Extra'}</h3>
+        {result.bins.length === 0 ? <p>{t('Keine Heizenergieklasse mit ausreichender Temperaturzuordnung vorhanden.')}</p> : <Suspense fallback={<p role="status">{t('Diagramm wird geöffnet …')}</p>}><ProfileChart result={{ ...result, sources: pages.visible, bins: result.bins.filter(b => visibleIds.has(b.sourceId)) }} sourceLabels={labels} /></Suspense>}
+        <SourcePages page={pages.page} total={result.sources.length} onChange={pages.setPage} />
+        <div className="outdoor-sources">{pages.visible.map((source,index) => <section key={source.id} className="outdoor-source" aria-label={sourceLabels?.[source.id] ?? t('Messkonfiguration {0}',[pages.offset+index+1])}>
+          <h3>{sourceLabels?.[source.id] ?? t('Messkonfiguration {0}',[pages.offset+index+1])} · {source.electricalSource==='alternative-mqtt'?t('Externer Wärmepumpen-Stromzähler'):'HeishaMon Extra'}</h3>
+          <SourceProvenance value={source.provenance} />
           <p>{chartTime(source.from*1000)} – {chartTime(source.to*1000)}</p>
           {!result.bins.some(b=>b.sourceId===source.id) && <p>{t('Für diese Messkonfiguration ist keine Heizenergieklasse verfügbar. Teilmengen und Gründe stehen unter „Alle Tage und Ausschlussgründe“.')}</p>}
           {result.bins.filter(b=>b.sourceId===source.id).map(bin => <article key={bin.lowerC} className="outdoor-bin">
@@ -125,7 +133,8 @@ export function OutdoorProfileEvidence({ result, sourceLabels }: { result: Outdo
           <h4>{day.date} · {number(day.meanTemperatureC)} °C</h4>
           <p>{t(day.qualifiedWeather?'Tageswetter ausreichend aufgezeichnet':'Tageswetter nicht ausreichend aufgezeichnet')} · {duration(day.temperatureSeconds)}</p>
           <DayEvidence day={day} />
-          {day.sources.map(s=><details key={s.sourceId}><summary>{sourceLabels?.[s.sourceId] ?? t('Messkonfiguration {0}',[result.sources.findIndex(g=>g.id===s.sourceId)+1])}</summary>
+          {day.unassignedIncomplete && <details><summary>{t('Bekannte Teilenergie ohne belegte Strommessung')}</summary><EnergyValues value={day.unassignedIncomplete} /></details>}
+          {day.sources.filter(s=>visibleIds.has(s.sourceId)).map(s=><details key={s.sourceId}><summary>{sourceLabels?.[s.sourceId] ?? t('Messkonfiguration {0}',[result.sources.findIndex(g=>g.id===s.sourceId)+1])}</summary>
             <h5>{t('Vollständig gemessene Klassenenergien')}</h5><EnergyValues value={s.classed} />
             <h5>{t('Vollständige Energie ohne Temperaturklasse')}</h5><EnergyValues value={s.unclassified} />
             <h5>{t('Bekannte Teilenergie unvollständiger Messungen')}</h5><EnergyValues value={s.incomplete} />
