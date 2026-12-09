@@ -49,9 +49,9 @@ public sealed partial class SqliteHistoryStore
 
     // A bounded-output stream avoids retaining a year of raw power samples in memory.
     private async IAsyncEnumerable<PowerFrame> PowerFrames(string[] keys, long from, long to,
-        [EnumeratorCancellation] CancellationToken token, HistoryDb? shared = null)
+        [EnumeratorCancellation] CancellationToken token, HistoryDb? shared = null, SamplingTimeline? recordedSchedule = null)
     {
-        var schedule = Volatile.Read(ref timeline);
+        var schedule = recordedSchedule ?? Volatile.Read(ref timeline);
         await using var owned = shared is null ? new HistoryDb(options) : null;
         var db = shared ?? owned!;
         await db.Database.OpenConnectionAsync(token);

@@ -35,13 +35,14 @@ public sealed record PeriodEfficiencyResult(long From, long To, long ExpectedSec
 {
     public bool AnalysisComplete => true;
     public string MethodVersion => "waermewacht-energy-v4";
+    public DiagnosticCacheUsage? Cache { get; init; }
     public double MinimumElectricalKwh { get; init; }
     public EfficiencyModeResult? Combined { get; init; }
 }
 
 // Integrate left-endpoint watts only between compatible, observed neighbours.
 // No point COP or daily ratio is averaged to obtain a period performance factor.
-public sealed class PeriodEfficiencyAnalysis(long from, long to, double minimumElectricalKwh = 0.5)
+public sealed partial class PeriodEfficiencyAnalysis(long from, long to, double minimumElectricalKwh = 0.5)
 {
     private readonly Dictionary<(string Source, string Generation), SourceTotals> sources = new();
     private readonly Dictionary<string, long> excluded = new();
@@ -120,6 +121,7 @@ public sealed class PeriodEfficiencyAnalysis(long from, long to, double minimumE
     public PeriodEfficiencyResult Finish(long end)
     {
         var until = Math.Clamp(end, from, to);
+        if (restoredStates && cursor != until) throw new InvalidOperationException("Incomplete diagnostic day aggregation.");
         Exclude("dataGap", cursor ?? from, until);
         var uncertain = excluded.Any(pair => pair.Value > 0 && pair.Key is not ("standby" or "cooling" or "defrost" or "heater"));
         var groups = sources.Select(pair => new EfficiencySourceResult(pair.Key.Source, pair.Key.Generation,

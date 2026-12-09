@@ -612,7 +612,7 @@ snapshot for provenance, energy and A/B flow context. Source results have an
 explicit 4096-configuration safety budget and provenance loading at most 100,000
 slots per requested window. Exceeding a resource budget fails rather than silently
 excluding any later energy. This is a bounded direct 30-day implementation;
-90/366-day windows and revision-aware daily caching remain future work.
+90/366-day windows remain future work; revision-aware diagnostic day caching is described below.
 
 Deutsch: Historische Shelly-Neustartsitzungen werden nur bei exakt belegter
 Geräte- und Kanalherkunft als ein Messpfad ausgewertet. Aktuelle oder ungeprüfte
@@ -638,3 +638,70 @@ Deutsch: Die einzelnen Arbeitszahlen stehen unmittelbar unter der Zeitraumbilanz
 ohne einen Quellenbereich aufklappen zu müssen. Bei unterschiedlichen Messkonfigurationen
 steht dort auch der Grund für die fehlende gemeinsame AZ. Energiekomponenten und
 Herkunft lassen sich je Konfiguration aufklappen; Berechnung und Summen bleiben gleich.
+
+### Diagnostic day cache / Diagnose-Tagescache
+
+The period balance, outdoor profile and A/B comparison now use a separate,
+rebuildable diagnostic cache. Existing 30/31-day request bounds remain unchanged.
+`DiagnosticDays` stores unrounded additive states per Berlin day and semantic
+source/profile, including original sessions, complete/incomplete energy, mode
+and defrost durations, exclusions, known-component counts, UTC weather-hour
+sums and exact flow-temperature×seconds sums. Period state retains cooling
+standby and known auxiliary components even when other auxiliary intervals are
+unknown. Ratios, means, thresholds and statuses are calculated after merging;
+daily ratios or rounded averages are never averaged. Original source and power
+pair rules remain distinct for period and outdoor integration. In particular,
+context-only timestamps must not create period energy pairs.
+
+The measurement database holds a durable random dataset identity, random
+per-timestamp revision tokens and the disposable cache in three separate SQL
+tables. SQLite triggers track INSERT/UPDATE/DELETE of relevant sample and
+preserved Shelly rows, old and new timestamps, sampling periods and metadata.
+Deletion tombstones are retained through the context boundary. Stamps include
+the method/provenance version, schema, recorded sampling plan, earliest source
+marker, actual historical mode seed and original lookback/lookahead revisions.
+A changed value with unchanged count/latest timestamp therefore invalidates its
+cache. Whole-file imports atomically replace identity, revisions and cache with
+the imported measurements; older source databases receive empty cache tables
+on migration. Missing or altered tracking triggers cause raw fallback, never
+unchecked cache reuse. Bad payload hashes/JSON are rebuilt from measurements.
+
+Only complete settled days with recorded lookahead are persisted. Partial UTC
+boundary days and unsettled days are calculated from original neighbours. Cold
+work is bounded to chunks of five days inside the existing common 30-second
+read deadline, cancellation and reader slot. Both A/B profiles see one deferred
+SQLite snapshot. Cache writes occur only afterwards through a separate short
+transaction; if the recorder owns the writer slot, persistence is skipped and
+the complete calculation is still returned. Each payload is limited to 2 MiB;
+oversized states remain raw rather than losing energy. Warm reads also verify
+inputs in a shared snapshot. The response's technical `cache` metadata counts
+hit days, newly calculated cacheable days and uncached fragments. A technically
+incomplete request fails rather than asserting complete processing.
+
+The raw defrost-origin seed now matches the stream's known phases: valid valve,
+recorded valid compressor value and no valid defrost-on flag. Valve values
+inside a long compressor outage cannot change the later defrost origin merely
+because a window/day/chunk boundary moved. This correction is shared by raw and
+cached calculation and covered by an outside-context historical edit test.
+
+Cache clearing deletes only `DiagnosticDays`; it never deletes the preserved
+Shelly provenance evidence or dataset identity. Retention removes expired day
+entries before obsolete revision tombstones. A monotonic persisted retention
+fence is checked on cache lookup and persistence, so in-flight older readers
+cannot restore usable expired entries after pruning. Retained days do not need
+a global cache reset. Raw measurements, known gaps and
+quality judgments are not repaired or extrapolated by cache construction. The
+calendar `DailyEnergy` cache remains independent. No dependencies or product
+version changed. Longer windows and cold-build progress UI are future stages;
+timing on Docker does not establish Pi performance.
+
+Deutsch: Der Diagnose-Tagescache speichert Rohsummen je abgeschlossenem Berliner
+Tag und Messkonfiguration. Arbeitszahlen und Vorlaufmittel entstehen erst beim
+Zusammenführen. Sommerzeit, unbekannte Energie, Quellenwechsel und Abtauung
+behalten ihre bisherigen Regeln. Korrekturen, Löschungen, Samplingänderungen und
+Pi-Importe werden über Herkunft und Datenrevisionen erkannt; gewöhnliche neue
+Messungen in späteren Tagen verändern alte Tagesrevisionen nicht. Unvollständige
+Randtage bleiben Rohdatenrechnung. Der Cache ist löschbar und wiederaufbaubar,
+seine Löschung entfernt keine Rohdaten oder Herkunftsnachweise. Die bisherige
+30-Tage-Grenze bleibt bestehen. Vollständig verarbeitet bedeutet weiterhin
+nicht lückenlos gemessen.

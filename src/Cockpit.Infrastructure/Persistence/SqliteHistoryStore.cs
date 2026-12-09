@@ -10,6 +10,7 @@ namespace Cockpit.Infrastructure.Persistence;
 public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
 {
     private readonly string path;
+    private readonly bool diagnosticCacheEnabled;
     private readonly SourceKind source;
     private readonly DbContextOptions<HistoryDb> options;
     private readonly SemaphoreSlim writer = new(1, 1);
@@ -21,9 +22,10 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
     public int CsvMaxRows => csvMaxRows();
     public IReadOnlyList<SamplingPeriod> SamplingPeriods => Volatile.Read(ref timeline).Periods;
     public HistoryPolicy Policy { get; }
-    public SqliteHistoryStore(string path, SourceKind source, HistoryPolicy policy, Func<int>? csvMaxRows = null)
+    public SqliteHistoryStore(string path, SourceKind source, HistoryPolicy policy, Func<int>? csvMaxRows = null, bool diagnosticCache = true)
     {
         policy.Validate();
+        diagnosticCacheEnabled = diagnosticCache;
         this.path = Path.GetFullPath(path);
         this.source = source;
         Policy = policy;
@@ -51,6 +53,7 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
             if ((await db.Database.GetPendingMigrationsAsync(token)).Any())
                 await db.Database.MigrateAsync(token);
             await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", token);
+            await DiagnosticCacheSchema.InstallLegacyTracking(db, token);
             var metadata = await db.Metadata.SingleOrDefaultAsync(token);
             if (metadata is null)
             {
@@ -170,6 +173,18 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
             // Bound each maintenance batch; freed SQLite pages are reused, not vacuumed on every pass.
             var count = await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM Samples WHERE rowid IN (SELECT rowid FROM Samples WHERE Time < {cutoff} LIMIT 10000)", token);
             count += await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM Events WHERE Id IN (SELECT Id FROM Events WHERE Time < {cutoff} LIMIT 10000)", token);
+            if (await DiagnosticCacheSchema.Valid(db, token)) {
+                var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeSeconds(cutoff), EnergyCalendar.Berlin).DateTime)
+                    .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                // Persist a monotonic fence: an in-flight older snapshot must
+                // neither restore expired entries nor reuse an empty-token ABA.
+                await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DiagnosticRevisions(Kind,Time,Token) VALUES(4,0,{date}) ON CONFLICT(Kind,Time) DO UPDATE SET Token=MAX(DiagnosticRevisions.Token,excluded.Token)", token);
+                await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM DiagnosticDays WHERE Date < {date}", token);
+                // Keep tombstones beyond the entire retained boundary/context.
+                // Expired cache entries are removed before their revisions.
+                var revisionCutoff = cutoff - 2 * 86400L;
+                await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM DiagnosticRevisions WHERE Kind IN (1,2) AND Time < {revisionCutoff}", token);
+            }
             return count;
         }
         finally { writer.Release(); }

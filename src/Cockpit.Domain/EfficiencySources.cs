@@ -24,5 +24,18 @@ internal sealed class EfficiencySourceLedger
             sessions.Add(epoch, new(epoch, from, to));
         }
     }
+    public void Merge(EfficiencyProvenance? value)
+    {
+        if (value is null) return;
+        if (profile is not null && profile != value.Profile) throw new InvalidOperationException("Incompatible source provenance.");
+        profile = value.Profile;
+        foreach (var session in value.Sessions) {
+            if (sessions.TryGetValue(session.Generation, out var old)) sessions[session.Generation] = old with { From = Math.Min(old.From, session.From), To = Math.Max(old.To, session.To) };
+            else {
+                if (sessions.Count >= MaximumSessions) throw new EfficiencyResourceLimitException();
+                sessions.Add(session.Generation, session);
+            }
+        }
+    }
     public EfficiencyProvenance? Result() => profile is null ? null : new(profile, sessions.Values.OrderBy(s => s.From).ToArray());
 }

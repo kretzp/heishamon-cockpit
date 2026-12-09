@@ -18,24 +18,39 @@ public sealed partial class SqliteHistoryStore
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(30)); token = deadline.Token;
         var start = from.ToUnixTimeSeconds(); var end = to.ToUnixTimeSeconds();
-        var analysis = new PeriodEfficiencyAnalysis(start, end, policy.MinimumElectricalKwh);
         await readers.WaitAsync(token);
         try
         {
-            await using var db = new HistoryDb(options);
-            await db.Database.OpenConnectionAsync(token);
-            await using var transaction = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: true);
-            await db.Database.UseTransactionAsync(transaction, token);
-            await foreach (var row in DiagnosticFrames(start, end, false, token, shared: db, resolveSources: true)) analysis.Observe(row.Energy);
-            return analysis.Finish();
+            var pending = new List<CacheWrite>();
+            PeriodEfficiencyResult result;
+            await using (var db = new HistoryDb(options)) {
+                await db.Database.OpenConnectionAsync(token);
+                await using var transaction = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: true);
+                await db.Database.UseTransactionAsync(transaction, token);
+                var schedule = await DiagnosticSchedule(db, token);
+                var analysis = new PeriodEfficiencyAnalysis(start, end, policy.MinimumElectricalKwh);
+                if (diagnosticCacheEnabled && await DiagnosticCacheSchema.Valid(db, token)) {
+                    var plan = await DiagnosticDays(db, start, end, "period", schedule, token);
+                    foreach (var part in plan.Parts) analysis.MergeState(part.State!.Period!);
+                    result = analysis.Finish() with { Cache = plan.Usage };
+                    pending.AddRange(plan.Pending);
+                }
+                else {
+                    await foreach (var row in DiagnosticFrames(start, end, false, token, shared: db, resolveSources: true, recordedSchedule: schedule)) analysis.Observe(row.Energy);
+                    result = analysis.Finish();
+                }
+                token.ThrowIfCancellationRequested();
+            }
+            await SaveDiagnosticDays(pending, token);
+            return result;
         }
         finally { readers.Release(); }
     }
 
     private async IAsyncEnumerable<DiagnosticFrame> DiagnosticFrames(long start, long end, bool details,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token, bool heaterChecks = false, HistoryDb? shared = null, bool resolveSources = false)
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token, bool heaterChecks = false, HistoryDb? shared = null, bool resolveSources = false, SamplingTimeline? recordedSchedule = null)
     {
-        var schedule = Volatile.Read(ref timeline);
+        var schedule = recordedSchedule ?? Volatile.Read(ref timeline);
         var first = Math.Max(0, start - CompressorRunTracker.GapToleranceSeconds - schedule.MaximumSeconds);
         await using var owned = shared is null ? new HistoryDb(options) : null;
         var db = shared ?? owned!;
@@ -47,17 +62,8 @@ public sealed partial class SqliteHistoryStore
             .Select(s => (long?)s.Time).MinAsync(token);
         // Seed persisted historical context so selecting a window inside a
         // DHW-origin defrost cannot silently relabel that defrost as heat.
-        var prior = await (from valve in db.Samples
-            join thaw in db.Samples on valve.Time equals thaw.Time
-            where valve.Key == "threeWayValveState" && thaw.Key == "defrostState"
-                && valve.Time < first && valve.Quality == 1 && !valve.Retained && (valve.Value == 0 || valve.Value == 1)
-                && thaw.Quality == 1 && !thaw.Retained && thaw.Value == 0
-            orderby valve.Time descending
-            select new { Valve = valve.Value, Mode = db.Samples
-                .Where(mode => mode.Time == valve.Time && mode.Key == "operatingMode"
-                    && mode.Quality == 1 && !mode.Retained && mode.Value >= 0 && mode.Value <= 8)
-                .Select(mode => mode.Value).FirstOrDefault() }).FirstOrDefaultAsync(token);
-        string? lastMode = prior is null ? null : prior.Valve == 1 ? "dhw" : prior.Mode is 1 or 5 or 7 ? "cooling" : "heat";
+        var seed = await DiagnosticSeed(db, first, token);
+        string? lastMode = seed.Time is null ? null : seed.Valve == 1 ? "dhw" : seed.Mode is 1 or 5 or 7 ? "cooling" : "heat";
         // Keep at most a short unresolved block, rather than a month of power frames.
         var frames = new List<PowerFrame>();
         var phases = new List<CyclePhase>();
@@ -90,7 +96,7 @@ public sealed partial class SqliteHistoryStore
         }
         var keys = heaterChecks ? [.. CopKeys, "dhwTemperature", "sterilizationState", "outsideTemperature"]
             : details ? [.. CopKeys, "dhwTemperature", "sterilizationState"] : CopKeys;
-        await foreach (var frame in PowerFrames(keys, first, end + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds, token, db))
+        await foreach (var frame in PowerFrames(keys, first, end + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds, token, db, schedule))
         {
             if (previousFrame is { } previous && previous.End < frame.Time)
                 phases.Add(new(previous.End, frame.Time, "gap"));
@@ -105,6 +111,27 @@ public sealed partial class SqliteHistoryStore
                 foreach (var row in Flush()) yield return row;
         }
         foreach (var row in Flush()) yield return row;
+    }
+
+    private sealed record ModeSeed(long? Time, double? Valve, double? Mode);
+    private static async Task<ModeSeed> DiagnosticSeed(HistoryDb db, long first, CancellationToken token)
+    {
+        // Match a phase that actually updates lastMode in the stream. A valve
+        // recorded inside a compressor outage must not change a later defrost's
+        // origin merely because a day/window boundary was selected.
+        var prior = await (from valve in db.Samples
+            join compressor in db.Samples on valve.Time equals compressor.Time
+            where valve.Key == "threeWayValveState" && compressor.Key == "compressorFrequency"
+                && valve.Time < first && valve.Quality == 1 && !valve.Retained && (valve.Value == 0 || valve.Value == 1)
+                && compressor.Quality == 1 && !compressor.Retained && compressor.Value != null
+                && !db.Samples.Any(thaw => thaw.Time == valve.Time && thaw.Key == "defrostState"
+                    && thaw.Quality == 1 && !thaw.Retained && thaw.Value == 1)
+            orderby valve.Time descending
+            select new { valve.Time, Valve = valve.Value, Mode = db.Samples
+                .Where(mode => mode.Time == valve.Time && mode.Key == "operatingMode"
+                    && mode.Quality == 1 && !mode.Retained && mode.Value >= 0 && mode.Value <= 8)
+                .Select(mode => mode.Value).FirstOrDefault() }).FirstOrDefaultAsync(token);
+        return prior is null ? new(null, null, null) : new(prior.Time, prior.Valve, prior.Mode);
     }
 
     private static EfficiencyObservation DiagnosticObservation(PowerFrame frame, long? firstMarker, string phase, bool defrost, bool unknown)

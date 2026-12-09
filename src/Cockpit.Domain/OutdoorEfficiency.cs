@@ -38,6 +38,7 @@ public sealed record OutdoorEfficiencyResult(long From, long To, long ExpectedSe
 {
     public bool AnalysisComplete => true;
     public string MethodVersion => "outdoor-efficiency-v2";
+    public DiagnosticCacheUsage? Cache { get; init; }
     public string TimeZone => "Europe/Berlin";
     public double BinWidthC => 2;
     public int MinimumWeatherSeconds => 72000;
@@ -48,7 +49,7 @@ public sealed record OutdoorEfficiencyResult(long From, long To, long ExpectedSe
 
 // Daily mean chooses a fixed class. Only jointly observed, complete heating
 // energy enters that class; known incomplete components remain separate.
-public sealed class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> windows, IReadOnlyList<FlowContextSegment>? context = null)
+public sealed partial class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> windows, IReadOnlyList<FlowContextSegment>? context = null)
 {
     private sealed class Totals
     {
@@ -111,7 +112,7 @@ public sealed class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> wi
     private sealed class Source(string id, string source, string generation, long from)
     {
         public readonly string Id = id, Name = source, Generation = generation;
-        public readonly long From = from;
+        public long From = from;
         public long To = from;
         public readonly EfficiencySourceLedger Ledger = new();
     }
@@ -247,14 +248,15 @@ public sealed class OutdoorEfficiencyAnalysis(IReadOnlyList<OutdoorDayWindow> wi
     public OutdoorEfficiencyResult Finish()
     {
         if (result is not null) return result;
-        if (previous is { } last)
+        if (restored && restoredDays.Count != days.Length) throw new InvalidOperationException("Incomplete diagnostic day aggregation.");
+        if (!restored && previous is { } last)
         {
             var until = Math.Min(To, last.Energy.ExpectedNext);
             Metadata(last, until);
             Energy(last, last, until, "unpairedSample");
             Gap(last.Energy.ExpectedNext, To);
         }
-        else Gap(From, To);
+        else if (!restored) Gap(From, To);
         FlushUnknown();
         var bins = new Dictionary<(string Source, double Lower), (Totals Energy, HashSet<string> Dates, long Observed)>();
         var rows = new List<OutdoorDay>();

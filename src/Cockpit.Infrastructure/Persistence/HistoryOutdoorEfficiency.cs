@@ -11,18 +11,22 @@ public sealed partial class SqliteHistoryStore
     public async Task<OutdoorEfficiencyResult> OutdoorEfficiencyAsync(DateOnly from, DateOnly to, CancellationToken token)
     {
         var windows = OutdoorWindows(from, to);
-        var analysis = new OutdoorEfficiencyAnalysis(windows);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
-        await readers.WaitAsync(deadline.Token);
-        try
-        {
-            await using var db = new HistoryDb(options);
-            await db.Database.OpenConnectionAsync(deadline.Token);
-            await using var transaction = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: true);
-            await db.Database.UseTransactionAsync(transaction, deadline.Token);
-            await foreach (var row in DiagnosticFrames(windows[0].From, windows[^1].To, true, deadline.Token, true, db, true)) analysis.Observe(row);
-            return analysis.Finish();
+        token = deadline.Token;
+        await readers.WaitAsync(token);
+        try {
+            var pending = new List<CacheWrite>();
+            OutdoorEfficiencyResult result;
+            await using (var db = new HistoryDb(options)) {
+                await db.Database.OpenConnectionAsync(token);
+                await using var transaction = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: true);
+                await db.Database.UseTransactionAsync(transaction, token);
+                var schedule = await DiagnosticSchedule(db, token);
+                result = await DiagnosticOutdoorProfile(db, windows, false, schedule, pending, token);
+            }
+            await SaveDiagnosticDays(pending, token);
+            return result;
         }
         finally { readers.Release(); }
     }
@@ -43,31 +47,48 @@ public sealed partial class SqliteHistoryStore
         var windowsA = OutdoorWindows(fromA, toA); var windowsB = OutdoorWindows(fromB, toB);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
-        await readers.WaitAsync(deadline.Token);
-        try
-        {
-            await using var db = new HistoryDb(options);
-            await db.Database.OpenConnectionAsync(deadline.Token);
-            await using var transaction = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: true);
-            await db.Database.UseTransactionAsync(transaction, deadline.Token);
-            async Task<OutdoorEfficiencyResult> Profile(OutdoorDayWindow[] windows)
-            {
-                var context = await OutdoorContext(db, windows[0].From, windows[^1].To, deadline.Token);
-                var analysis = new OutdoorEfficiencyAnalysis(windows, context);
-                await foreach (var row in DiagnosticFrames(windows[0].From, windows[^1].To, true, deadline.Token, true, db, true)) analysis.Observe(row);
-                return analysis.Finish();
+        token = deadline.Token;
+        await readers.WaitAsync(token);
+        try {
+            var pending = new List<CacheWrite>();
+            OutdoorComparisonResult result;
+            await using (var db = new HistoryDb(options)) {
+                await db.Database.OpenConnectionAsync(token);
+                await using var transaction = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: true);
+                await db.Database.UseTransactionAsync(transaction, token);
+                var schedule = await DiagnosticSchedule(db, token);
+                var a = await DiagnosticOutdoorProfile(db, windowsA, true, schedule, pending, token);
+                var b = fromA == fromB && toA == toB ? a : await DiagnosticOutdoorProfile(db, windowsB, true, schedule, pending, token);
+                token.ThrowIfCancellationRequested();
+                result = OutdoorComparisonResult.Create(a, b);
             }
-            var a = await Profile(windowsA);
-            var b = fromA == fromB && toA == toB ? a : await Profile(windowsB);
-            deadline.Token.ThrowIfCancellationRequested();
-            return OutdoorComparisonResult.Create(a, b);
+            await SaveDiagnosticDays(pending, token);
+            return result;
         }
         finally { readers.Release(); }
     }
 
-    private async Task<IReadOnlyList<FlowContextSegment>> OutdoorContext(HistoryDb db, long from, long to, CancellationToken token)
+    private async Task<OutdoorEfficiencyResult> DiagnosticOutdoorProfile(HistoryDb db, OutdoorDayWindow[] windows,
+        bool includeFlow, SamplingTimeline schedule, List<CacheWrite> pending, CancellationToken token)
     {
-        var schedule = Volatile.Read(ref timeline); var first = Math.Max(0, from - schedule.MaximumSeconds);
+        if (diagnosticCacheEnabled && await DiagnosticCacheSchema.Valid(db, token)) {
+            var plan = await DiagnosticDays(db, windows[0].From, windows[^1].To, "outdoor", schedule, token);
+            var analysis = new OutdoorEfficiencyAnalysis(windows, includeFlow ? [] : null);
+            foreach (var part in plan.Parts) analysis.MergeDay(part.State!.Outdoor!);
+            pending.AddRange(plan.Pending);
+            return analysis.Finish() with { Cache = plan.Usage };
+        }
+        else {
+            var context = includeFlow ? await OutdoorContext(db, windows[0].From, windows[^1].To, token, schedule) : null;
+            var analysis = new OutdoorEfficiencyAnalysis(windows, context);
+            await foreach (var row in DiagnosticFrames(windows[0].From, windows[^1].To, true, token, true, db, true, schedule)) analysis.Observe(row);
+            return analysis.Finish();
+        }
+    }
+
+    private async Task<IReadOnlyList<FlowContextSegment>> OutdoorContext(HistoryDb db, long from, long to, CancellationToken token, SamplingTimeline? recordedSchedule = null)
+    {
+        var schedule = recordedSchedule ?? Volatile.Read(ref timeline); var first = Math.Max(0, from - schedule.MaximumSeconds);
         var rows = await db.Samples.AsNoTracking().Where(s => (s.Key == "flowTemperature" || s.Key == "mainTargetTemperature")
             && s.Time >= first && s.Time < to).OrderBy(s => s.Time).Take(1_100_001).ToArrayAsync(token);
         if (rows.Length > 1_100_000)

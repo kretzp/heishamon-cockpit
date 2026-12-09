@@ -57,6 +57,13 @@ internal sealed class OutdoorFlowTotals
         paired += other.paired; derived += other.derived; actualSum += other.actualSum; targetSum += other.targetSum;
         pairedActual += other.pairedActual; pairedTarget += other.pairedTarget;
     }
+    public FlowTotalsState Export() => new(active, unknown, actual, target, paired, derived, actualSum, targetSum, pairedActual, pairedTarget);
+    public void Restore(FlowTotalsState state)
+    {
+        active += state.Active; unknown += state.Unknown; actual += state.Actual; target += state.Target;
+        paired += state.Paired; derived += state.Derived; actualSum += state.ActualSum; targetSum += state.TargetSum;
+        pairedActual += state.PairedActual; pairedTarget += state.PairedTarget;
+    }
     public OutdoorFlowContext Result() => new(active, unknown, actual, target, paired, derived,
         actual > 0 ? actualSum / actual : null, target > 0 ? targetSum / target : null,
         paired > 0 ? pairedActual / paired : null, paired > 0 ? pairedTarget / paired : null);
