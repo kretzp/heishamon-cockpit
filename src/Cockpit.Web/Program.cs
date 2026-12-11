@@ -196,6 +196,7 @@ object SystemInfo() => new
 };
 var app = builder.Build();
 if (requireControlHttps) app.UseForwardedHeaders();
+app.UseTelemetryOriginProtection();
 if (authenticationEnabled) { await app.InitializeCockpitMcpAsync(); app.UseCockpitMcpGate(requireControlHttps); }
 if (authenticationEnabled) app.MapSimulatorControl(requireControlHttps, dynamicControl is not null || commandsEnabled && (!curveOptions.Enabled || liveControl), loginRequired);
 else app.MapGet("/api/v1/auth/session", () => Results.Ok(new { loginRequired = false, authenticated = false }));

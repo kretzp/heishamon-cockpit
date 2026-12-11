@@ -6195,6 +6195,200 @@
       ],
       "ownerConfirmed": false,
       "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.aspnetcore.app.runtime.linux-arm64",
+      "version": "10.0.16",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.aspnetcore.app.runtime.linux-arm64-10.0.16/LICENSE.txt",
+          "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+        },
+        {
+          "path": "nuget/microsoft.aspnetcore.app.runtime.linux-arm64-10.0.16/microsoft.aspnetcore.app.runtime.linux-arm64.nuspec",
+          "sha256": "f3de336021d899de681d9b6fc7baea1f6efc5fe23fd3b4928c516ebadd66acca"
+        },
+        {
+          "path": "nuget/microsoft.aspnetcore.app.runtime.linux-arm64-10.0.16/THIRD-PARTY-NOTICES.TXT",
+          "sha256": "52af3d603b6d069e635f8afd08ec44ec01559255b5f3afd161ae9e6fe7e7aa54"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.bcl.cryptography",
+      "version": "10.0.16",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.bcl.cryptography-10.0.16/microsoft.bcl.cryptography.nuspec",
+          "sha256": "e7382d37870abf43810c0152028fa947347d2de3bcbdf39631468247aa7394ff"
+        },
+        {
+          "path": "nuget/microsoft.bcl.cryptography-10.0.16/THIRD-PARTY-NOTICES.TXT",
+          "sha256": "3f444ebe8821cd7f1ed6c574ac29fff8c5b13424da97f9b72894812b5c390d46"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.netcore.app.host.linux-arm64",
+      "version": "10.0.16",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.netcore.app.host.linux-arm64-10.0.16/LICENSE.TXT",
+          "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+        },
+        {
+          "path": "nuget/microsoft.netcore.app.host.linux-arm64-10.0.16/microsoft.netcore.app.host.linux-arm64.nuspec",
+          "sha256": "30f07ccd2a313d3b00bb154040775b18c261061496d6d8e4ef9c9308d47668f7"
+        },
+        {
+          "path": "nuget/microsoft.netcore.app.host.linux-arm64-10.0.16/THIRD-PARTY-NOTICES.TXT",
+          "sha256": "3f444ebe8821cd7f1ed6c574ac29fff8c5b13424da97f9b72894812b5c390d46"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.netcore.app.host.win-x64",
+      "version": "10.0.16",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.netcore.app.host.win-x64-10.0.16/LICENSE.TXT",
+          "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+        },
+        {
+          "path": "nuget/microsoft.netcore.app.host.win-x64-10.0.16/microsoft.netcore.app.host.win-x64.nuspec",
+          "sha256": "b2770eafbfecac8c275400ed84e68e1e69615a285bd50fb466272abaee5e24cc"
+        },
+        {
+          "path": "nuget/microsoft.netcore.app.host.win-x64-10.0.16/THIRD-PARTY-NOTICES.TXT",
+          "sha256": "3f444ebe8821cd7f1ed6c574ac29fff8c5b13424da97f9b72894812b5c390d46"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.netcore.app.runtime.linux-arm64",
+      "version": "10.0.16",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.netcore.app.runtime.linux-arm64-10.0.16/LICENSE.TXT",
+          "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+        },
+        {
+          "path": "nuget/microsoft.netcore.app.runtime.linux-arm64-10.0.16/microsoft.netcore.app.runtime.linux-arm64.nuspec",
+          "sha256": "2e53cc31acb31225deaa5d3b3c75a5182a7134bbc2fd2f61d2de7e69819cbd41"
+        },
+        {
+          "path": "nuget/microsoft.netcore.app.runtime.linux-arm64-10.0.16/THIRD-PARTY-NOTICES.TXT",
+          "sha256": "3f444ebe8821cd7f1ed6c574ac29fff8c5b13424da97f9b72894812b5c390d46"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.aspnetcore.app.runtime.linux-x64",
+      "version": "10.0.16",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.aspnetcore.app.runtime.linux-x64-10.0.16/LICENSE.txt",
+          "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+        },
+        {
+          "path": "nuget/microsoft.aspnetcore.app.runtime.linux-x64-10.0.16/microsoft.aspnetcore.app.runtime.linux-x64.nuspec",
+          "sha256": "142985a38888da77e64157cf2dece01e8496b6e76861c978ed0624b490c4721c"
+        },
+        {
+          "path": "nuget/microsoft.aspnetcore.app.runtime.linux-x64-10.0.16/THIRD-PARTY-NOTICES.TXT",
+          "sha256": "52af3d603b6d069e635f8afd08ec44ec01559255b5f3afd161ae9e6fe7e7aa54"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.aspnetcore.app.runtime.win-x64",
+      "version": "10.0.16",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.aspnetcore.app.runtime.win-x64-10.0.16/LICENSE.txt",
+          "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+        },
+        {
+          "path": "nuget/microsoft.aspnetcore.app.runtime.win-x64-10.0.16/microsoft.aspnetcore.app.runtime.win-x64.nuspec",
+          "sha256": "f1dc54565c17c536113060469ea5d922842d20cc044beaf9abb89b885d5b6b24"
+        },
+        {
+          "path": "nuget/microsoft.aspnetcore.app.runtime.win-x64-10.0.16/THIRD-PARTY-NOTICES.TXT",
+          "sha256": "52af3d603b6d069e635f8afd08ec44ec01559255b5f3afd161ae9e6fe7e7aa54"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.netcore.app.runtime.linux-x64",
+      "version": "10.0.16",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.netcore.app.runtime.linux-x64-10.0.16/LICENSE.TXT",
+          "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+        },
+        {
+          "path": "nuget/microsoft.netcore.app.runtime.linux-x64-10.0.16/microsoft.netcore.app.runtime.linux-x64.nuspec",
+          "sha256": "fafb43f0be771c333f6d24e95dde4b51b76a06ad4b5ab197365a50bbdc434d28"
+        },
+        {
+          "path": "nuget/microsoft.netcore.app.runtime.linux-x64-10.0.16/THIRD-PARTY-NOTICES.TXT",
+          "sha256": "3f444ebe8821cd7f1ed6c574ac29fff8c5b13424da97f9b72894812b5c390d46"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
+    },
+    {
+      "ecosystem": "nuget",
+      "name": "microsoft.netcore.app.runtime.win-x64",
+      "version": "10.0.16",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "nuget/microsoft.netcore.app.runtime.win-x64-10.0.16/LICENSE.TXT",
+          "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+        },
+        {
+          "path": "nuget/microsoft.netcore.app.runtime.win-x64-10.0.16/microsoft.netcore.app.runtime.win-x64.nuspec",
+          "sha256": "f4d0f90484ee24e2a2f8289fc8a829fa4e259f58c6f2b0e02ea5b3e61ef3fc50"
+        },
+        {
+          "path": "nuget/microsoft.netcore.app.runtime.win-x64-10.0.16/THIRD-PARTY-NOTICES.TXT",
+          "sha256": "3f444ebe8821cd7f1ed6c574ac29fff8c5b13424da97f9b72894812b5c390d46"
+        }
+      ],
+      "ownerConfirmed": false,
+      "requiresReview": false
     }
   ]
 }

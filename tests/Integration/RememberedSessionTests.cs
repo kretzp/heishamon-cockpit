@@ -11,7 +11,7 @@ using Xunit;
 
 namespace Cockpit.Integration;
 
-public sealed class RememberedSessionTests : IDisposable
+public sealed partial class RememberedSessionTests : IDisposable
 {
     private readonly string directory = Path.Combine(Path.GetTempPath(), "remember-login-" + Guid.NewGuid().ToString("N"));
     private string DatabasePath => Path.Combine(directory, "users.db");

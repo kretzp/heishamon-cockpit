@@ -20,10 +20,11 @@ public sealed partial class UserStore
             using var db = Open(); using var tx = db.BeginTransaction(); using var command = db.CreateCommand(); command.Transaction = tx;
             command.CommandText = "DELETE FROM RememberedSessions WHERE ExpiresUtc <= $now OR NOT EXISTS (SELECT 1 FROM Users WHERE Users.Username=RememberedSessions.Username AND Users.Version=RememberedSessions.Version AND Users.Disabled=0)";
             command.Parameters.AddWithValue("$now", now.ToUnixTimeSeconds()); command.ExecuteNonQuery();
-            command.CommandText = "SELECT COUNT(*) FROM RememberedSessions";
-            if ((long)command.ExecuteScalar()! >= 100) throw new CommandRejected(429, "session_limit");
+            command.Parameters.AddWithValue("$name", account.Username);
+            command.CommandText = "SELECT COUNT(*) FROM RememberedSessions WHERE Username=$name";
+            if ((long)command.ExecuteScalar()! >= SimulatorUsers.SessionsPerAccount) throw new CommandRejected(429, "session_limit");
             command.CommandText = "INSERT INTO RememberedSessions (TokenHash,Username,Version,ExpiresUtc) VALUES ($hash,$name,$version,$expires)";
-            command.Parameters.AddWithValue("$hash", SessionHash(token)); command.Parameters.AddWithValue("$name", account.Username);
+            command.Parameters.AddWithValue("$hash", SessionHash(token));
             command.Parameters.AddWithValue("$version", account.Version); command.Parameters.AddWithValue("$expires", expires.ToUnixTimeSeconds());
             command.ExecuteNonQuery(); tx.Commit();
         }

@@ -15,6 +15,7 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
     private readonly DbContextOptions<HistoryDb> options;
     private readonly SemaphoreSlim writer = new(1, 1);
     private readonly SemaphoreSlim readers = new(2, 2);
+    private readonly SemaphoreSlim exportReader = new(1, 1);
     private FileStream? lease;
     private Snapshot? previous;
     private SamplingTimeline timeline;
@@ -283,7 +284,10 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
         ValidateQuery(query, Volatile.Read(ref timeline), export: true);
         var limit = CsvMaxRows;
         if (!CsvExportPolicy.IsValid(limit)) throw new InvalidOperationException("Invalid CSV export limit.");
-        await readers.WaitAsync(token);
+        // A slow download must never occupy the normal history/diagnostic pool.
+        // Do not queue more exports behind a client-controlled read snapshot.
+        if (!await exportReader.WaitAsync(0, token))
+            throw new HistoryRequestException("export_busy", "Ein CSV-Export läuft bereits. Bitte später erneut versuchen.");
         try
         {
             await using var db = new HistoryDb(options);
@@ -306,7 +310,7 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
                 yield return string.Join(';', fields.Select((value, i) => i == 2 && row.Value.HasValue ? value : CsvCell(value))) + "\r\n";
             }
         }
-        finally { readers.Release(); }
+        finally { exportReader.Release(); }
     }
     public async Task BackupAsync(string destination, CancellationToken token)
     {
@@ -322,5 +326,5 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
         }
         finally { writer.Release(); }
     }
-    public void Dispose() { lease?.Dispose(); writer.Dispose(); readers.Dispose(); dailyEnergy.Dispose(); }
+    public void Dispose() { lease?.Dispose(); writer.Dispose(); readers.Dispose(); exportReader.Dispose(); dailyEnergy.Dispose(); }
 }

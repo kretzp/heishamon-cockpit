@@ -46,8 +46,8 @@
       },
       "Microsoft.Bcl.Cryptography": {
         "type": "Transitive",
-        "resolved": "10.0.2",
-        "contentHash": "LG9Yll3B5aNpxv0+D47g6LiOiKBIlodhcHdQwcYzo8VeexFLGqx5ymetmA2aBRyo9cCcWsQWrFsdbsr8LvmWDw=="
+        "resolved": "10.0.16",
+        "contentHash": "RwBTKBhOWE9vu8iX9RQPoEooRSaBwGdQMK+fRRjzan21cmjstnitC5d31xmxzdtXnpxXSFVhw1GZFOIo7NTHkA=="
       },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
@@ -495,6 +495,7 @@
         "dependencies": {
           "Cockpit.Infrastructure": "[1.2.3, )",
           "Cockpit.Simulator": "[1.2.3, )",
+          "Microsoft.Bcl.Cryptography": "[10.0.16, )",
           "ModelContextProtocol.AspNetCore": "[2.4.1, )",
           "OpenIddict.EntityFrameworkCore": "[7.10.1, )",
           "OpenIddict.Server.AspNetCore": "[7.10.1, )",

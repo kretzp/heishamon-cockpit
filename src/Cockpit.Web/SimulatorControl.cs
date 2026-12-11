@@ -17,6 +17,8 @@ public sealed record Confirmation(bool Confirmed);
 public sealed class SimulatorUsers(UserStore users, TimeProvider? timeProvider = null)
 {
     private readonly ConcurrentDictionary<string, (string Username, long Version, DateTimeOffset Expires)> sessions = new();
+    private readonly object sessionGate = new();
+    public const int SessionsPerAccount = 100;
     public UserAccount? Verify(LoginInput input) => users.Verify(input.Username, input.Password);
     private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
     public LoginSession CreateSession(UserAccount account, bool rememberMe = false)
@@ -27,9 +29,14 @@ public sealed class SimulatorUsers(UserStore users, TimeProvider? timeProvider =
         if (rememberMe) users.RememberSession(id, account, expires, now);
         else
         {
-            foreach (var pair in sessions.Where(p => p.Value.Expires <= now)) sessions.TryRemove(pair.Key, out _);
-            if (sessions.Count >= 100) throw new CommandRejected(429, "session_limit");
-            sessions[id] = (account.Username, account.Version, expires);
+            lock (sessionGate)
+            {
+                foreach (var pair in sessions.Where(p => p.Value.Expires <= now
+                    || p.Value.Username == account.Username && p.Value.Version != account.Version)) sessions.TryRemove(pair.Key, out _);
+                if (sessions.Count(p => p.Value.Username == account.Username) >= SessionsPerAccount)
+                    throw new CommandRejected(429, "session_limit");
+                sessions[id] = (account.Username, account.Version, expires);
+            }
         }
         return new(id, expires);
     }
