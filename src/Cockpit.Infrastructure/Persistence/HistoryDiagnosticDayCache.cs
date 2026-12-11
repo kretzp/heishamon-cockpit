@@ -63,7 +63,8 @@ public sealed partial class SqliteHistoryStore
         c.CommandText = "PRAGMA schema_version"; var schema = await c.ExecuteScalarAsync(token);
         var marker = await db.Samples.Where(s => s.Key == "alternativePowerEnabled" || s.Key == "alternativePowerGeneration"
             || s.Key == "alternativeHeatpumpPower" || s.Key == "alternativeHeaterPower").MinAsync(s => (long?)s.Time, token);
-        return JsonSerializer.Serialize(new { dataset, global, schema, marker, schedule.Periods, Method = DiagnosticCacheSchema.Version });
+        var confirmedProfiles = await ConfirmedPowerProfiles.Load(db, token);
+        return JsonSerializer.Serialize(new { dataset, global, schema, marker, schedule.Periods, confirmedProfiles, Method = DiagnosticCacheSchema.Version });
     }
     private static Task<long?> DiagnosticSuccessor(HistoryDb db, string[] keys, long horizon, CancellationToken token) =>
         db.Samples.Where(s => keys.Contains(s.Key) && s.Time > horizon).MinAsync(s => (long?)s.Time, token);

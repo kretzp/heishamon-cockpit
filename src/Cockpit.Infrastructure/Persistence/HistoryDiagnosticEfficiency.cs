@@ -60,6 +60,7 @@ public sealed partial class SqliteHistoryStore
         var first = Math.Max(0, start - CompressorRunTracker.GapToleranceSeconds - schedule.MaximumSeconds);
         await using var owned = shared is null ? new HistoryDb(options) : null;
         var db = shared ?? owned!;
+        var confirmedProfiles = resolveSources ? await ConfirmedPowerProfiles.Load(db, token) : [];
         var keys = heaterChecks ? [.. CopKeys, "dhwTemperature", "sterilizationState", "outsideTemperature"]
             : details ? [.. CopKeys, "dhwTemperature", "sterilizationState"] : CopKeys;
         var horizon = end + CompressorRunTracker.GapToleranceSeconds + schedule.MaximumSeconds;
@@ -96,6 +97,7 @@ public sealed partial class SqliteHistoryStore
                 var observation = DiagnosticObservation(frame, firstMarker, energyMode, phase.Phase == "defrost", phase.Phase is "unknown" or "gap" or "outage") with { DerivedMode = phase.Derived };
                 var evidence = frame.Time < provenanceFrom ? previousProvenance : provenance;
                 if (evidence is not null) observation = evidence.Resolve(observation, frame);
+                observation = ConfirmedPowerProfiles.Resolve(observation, confirmedProfiles);
                 if (phase.Phase is "heating" or "hotWater" or "cooling") lastMode = energyMode;
                 bool? Flag(int index) => frame.Values[index] is 0 or 1 ? frame.Values[index] == 1 : null;
                 var temperature = details && frame.Values[15] is { } temp && double.IsFinite(temp) ? temp : (double?)null;

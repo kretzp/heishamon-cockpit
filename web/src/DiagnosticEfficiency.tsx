@@ -1,5 +1,5 @@
 import { SourcePages, useSourcePage } from './SourcePages';
-import { SourceProvenance } from './SourceProvenance';
+import { powerProfileName, SourceProvenance } from './SourceProvenance';
 import type { EfficiencyProvenance } from './outdoorTypes';
 import { useState } from 'react';
 import { DiagnosticRequestStatus, useDiagnosticRequest } from './DiagnosticRequest';
@@ -142,7 +142,7 @@ function PeriodEfficiency() {
           <SourcePages page={pages.page} total={result.sources.length} onChange={pages.setPage} />
           {pages.visible.map((group, index) => {
             const label = t('Messkonfiguration {0}', [pages.offset + index + 1]);
-            const name = group.provenance ? t('Historischer Shelly-Messpfad · C/A') : group.electricalSource === 'heishamon-extra' ? 'HeishaMon Extra' : t('Externer Wärmepumpen-Stromzähler');
+            const name = group.provenance ? powerProfileName(group.provenance) : group.electricalSource === 'heishamon-extra' ? 'HeishaMon Extra' : t('Externer Wärmepumpen-Stromzähler');
             return <section key={group.electricalSource + ':' + group.generation} className="diagnostics-source" aria-label={label}>
               <h4>{label} · {name}</h4>
               <p>{chartTime(group.from * 1000)} – {chartTime(group.to * 1000)}</p>
