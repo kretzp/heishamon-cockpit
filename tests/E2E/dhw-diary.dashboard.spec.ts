@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
 
 test('DHW diary uses the read-only simulator API and validates bounded periods', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await page.getByRole('button', { name: 'Diagnose - beta', exact: true }).click();
   const pending = page.waitForResponse(r => r.url().includes('/api/v1/diagnostics/dhw?'));
   await page.getByRole('button', { name: 'Warmwasser-Ladetagebuch', exact: true }).click();
   const response = await pending;
@@ -45,7 +45,7 @@ test('DHW diary explains complete and partial charges without inventing heater o
       minimumElectricalKwh: 0.2, charges: [partial, complete] } });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await page.getByRole('button', { name: 'Diagnose - beta', exact: true }).click();
   await page.getByRole('button', { name: 'Warmwasser-Ladetagebuch', exact: true }).click();
   const partial = page.getByRole('article', { name: 'Warmwasserladung 1', exact: true });
   const complete = page.getByRole('article', { name: 'Warmwasserladung 2', exact: true });
@@ -67,7 +67,7 @@ test('empty DHW diary does not present an all-clear claim', async ({ page }) => 
     thermalKwh: null, electricalKwh: null, performanceFactor: null, minimumElectricalKwh: 0.2, methodVersion: 'dhw-charges-v1',
   } }));
   await page.goto('/');
-  await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await page.getByRole('button', { name: 'Diagnose - beta', exact: true }).click();
   await page.getByRole('button', { name: 'Warmwasser-Ladetagebuch', exact: true }).click();
   await expect(page.getByText(/Fehlende Daten beweisen nicht, dass keine Ladung stattgefunden hat/)).toBeVisible();
 });
@@ -75,7 +75,7 @@ test('empty DHW diary does not present an all-clear claim', async ({ page }) => 
 test('DHW diary reports load errors and supports retry', async ({ page }) => {
   await page.route('**/api/v1/diagnostics/dhw?*', route => route.fulfill({ status: 503 }));
   await page.goto('/');
-  await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await page.getByRole('button', { name: 'Diagnose - beta', exact: true }).click();
   await page.getByRole('button', { name: 'Warmwasser-Ladetagebuch', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Diagnosedaten konnten nicht geladen werden.');
   const retry = page.waitForRequest(r => r.url().includes('/api/v1/diagnostics/dhw?'));

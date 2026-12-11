@@ -1,4 +1,5 @@
 import { outdoorEntries } from './outdoorEntries.ts';
+import { standardizationEntries } from './standardizationEntries.ts';
 import { comparisonEntries } from './comparisonEntries.ts';
 import { heaterCheckEntries } from './heaterCheckEntries.ts';
 import { dhwEntries } from './dhwEntries.ts';
@@ -13,6 +14,7 @@ export const catalog: Record<string, readonly [string, string, string, string, s
   ...plantCheckEntries,
   ...heaterCheckEntries,
   ...outdoorEntries,
+  ...standardizationEntries,
   ...comparisonEntries,
   "Maximale CSV-Zeilen": ["Maximum CSV rows", "Nombre maximal de lignes CSV", "Máximo de filas CSV", "Numero massimo di righe CSV", "Máximo de linhas CSV"],
   "Bitte eine ganze Zahl zwischen 1.000 und 100.000.000 eingeben.": ["Enter a whole number between 1,000 and 100,000,000.", "Saisissez un entier entre 1 000 et 100 000 000.", "Introduzca un número entero entre 1.000 y 100.000.000.", "Inserisci un numero intero tra 1.000 e 100.000.000.", "Introduza um número inteiro entre 1.000 e 100.000.000."],

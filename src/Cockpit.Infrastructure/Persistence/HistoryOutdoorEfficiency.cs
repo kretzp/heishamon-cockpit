@@ -65,7 +65,7 @@ public sealed partial class SqliteHistoryStore
                 var a = await DiagnosticOutdoorProfile(db, windowsA, true, schedule, pending, token, new MappedProgress(progress, 0, total));
                 var b = fromA == fromB && toA == toB ? a : await DiagnosticOutdoorProfile(db, windowsB, true, schedule, pending, token, new MappedProgress(progress, windowsA.Length, total));
                 token.ThrowIfCancellationRequested();
-                result = OutdoorComparisonResult.Create(a, b);
+                result = OutdoorComparisonResult.Create(a, b, token);
             }
             progress?.Report(new(total, total, "finalizing"));
             await SaveDiagnosticDays(pending, token);

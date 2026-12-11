@@ -36,7 +36,7 @@ test('diagnostics separates runtime provenance and exposes partial AZ coverage',
     } });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await page.getByRole('button', { name: 'Diagnose - beta', exact: true }).click();
   await page.getByRole('button', { name: 'Takte & Abtauung', exact: true }).click();
   const quality = page.getByRole('region', { name: 'Datenbasis der Laufzeiten', exact: true });
   await expect(quality.locator('dl').getByText('00:50:00', { exact: true })).toBeVisible();

@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 
 test('diagnostic efficiency uses the real read-only simulator API and validates the period', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await page.getByRole('button', { name: 'Diagnose - beta', exact: true }).click();
   const response = page.waitForResponse(r => r.url().includes('/api/v1/diagnostics/efficiency/stream?'));
   await page.getByRole('button', { name: 'Effizienzanalyse', exact: true }).click();
   const result = await response;
@@ -49,7 +49,7 @@ for (const state of ['available', 'mixedSources', 'noData'] as const) {
       } });
     });
     await page.goto('/');
-    await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+    await page.getByRole('button', { name: 'Diagnose - beta', exact: true }).click();
     await page.getByRole('button', { name: 'Effizienzanalyse', exact: true }).click();
     const heat = page.getByRole('region', { name: 'Heizen', exact: true });
     const dhw = page.getByRole('region', { name: 'Warmwasser', exact: true });
@@ -106,7 +106,7 @@ test('ninety-day calculation shows progress, can be cancelled and retried', asyn
     };
   });
   await page.goto('/');
-  await page.getByRole('button',{name:'Diagnose',exact:true}).click();
+  await page.getByRole('button',{name:'Diagnose - beta',exact:true}).click();
   await page.getByRole('button',{name:'Effizienzanalyse',exact:true}).click();
   await page.getByRole('button',{name:'Letzte 90 Tage',exact:true}).click();
   await expect(page.getByRole('progressbar',{name:'Fortschritt der Berechnung'})).toHaveAttribute('value','5');

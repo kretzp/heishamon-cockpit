@@ -9,16 +9,23 @@ public sealed record OutdoorComparisonResult(OutdoorEfficiencyResult A, OutdoorE
     IReadOnlyList<OutdoorComparisonSource> Sources, IReadOnlyList<OutdoorComparisonClass> Classes,
     int OverlapDays, bool DifferentLengths)
 {
-    public string MethodVersion => "outdoor-comparison-v1";
-    public static OutdoorComparisonResult Create(OutdoorEfficiencyResult a, OutdoorEfficiencyResult b)
+    public string MethodVersion => "outdoor-comparison-v2";
+    public IReadOnlyList<OutdoorStandardization> Standardizations { get; init; } = [];
+    public static OutdoorComparisonResult Create(OutdoorEfficiencyResult a, OutdoorEfficiencyResult b, CancellationToken token = default)
     {
+        token.ThrowIfCancellationRequested();
         var identities = a.Sources.Concat(b.Sources).Select(s => (s.ElectricalSource, s.Generation)).Distinct().ToArray();
         var sources = identities.Select((key, index) => new OutdoorComparisonSource("configuration-" + (index + 1), key.ElectricalSource, key.Generation,
             a.Sources.FirstOrDefault(s => (s.ElectricalSource, s.Generation) == key)?.Id,
             b.Sources.FirstOrDefault(s => (s.ElectricalSource, s.Generation) == key)?.Id)).ToArray();
         var classes = a.Bins.Concat(b.Bins).Select(x => x.LowerC).Distinct().Order().Select(lower =>
             new OutdoorComparisonClass(lower, lower + 2, Observations(a, lower), Observations(b, lower))).ToArray();
-        return new(a, b, sources, classes, a.Days.Select(d => d.Date).Intersect(b.Days.Select(d => d.Date)).Count(), a.Days.Count != b.Days.Count);
+        return new(a, b, sources, classes, a.Days.Select(d => d.Date).Intersect(b.Days.Select(d => d.Date)).Count(), a.Days.Count != b.Days.Count) {
+            Standardizations = sources.Select(source => {
+                token.ThrowIfCancellationRequested();
+                return OutdoorStandardizationAnalysis.Create(source, a, b);
+            }).ToArray()
+        };
     }
     private static OutdoorComparisonObservation[] Observations(OutdoorEfficiencyResult profile, double lower) =>
         profile.Bins.Where(b => b.LowerC == lower).Select(bin => {

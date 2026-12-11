@@ -17,7 +17,7 @@ function fixture(): HeaterChecksResult {
 }
 async function open(page: import('./coverage-fixture').Page) {
   await page.addInitScript(() => localStorage.setItem('heishamon-cockpit.diagnostics.v1', 'on'));
-  await page.goto('/'); await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await page.goto('/'); await page.getByRole('button', { name: 'Diagnose - beta', exact: true }).click();
 }
 
 test('heater cards show scoped colored verdicts, partitions and mobile-readable evidence', async ({ page }, info) => {

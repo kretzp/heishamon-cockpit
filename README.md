@@ -284,6 +284,10 @@ methods and documentation.
 
 ## History sampling and CSV export
 
+Version **1.3.0** adds optional **Diagnostics (beta)**, energy balances and
+temperature-standardized A/B comparisons. See the [1.3.0 release guide](documentation/RELEASE-1.3.0.md)
+for interpretation limits, security fixes and upgrade compatibility.
+
 From **1.2.3**, history recording intervals can be changed while keeping the same
 database. The raw CSV limit is configurable up to **100,000,000** data rows
 (default **100,000**) and takes effect immediately. See

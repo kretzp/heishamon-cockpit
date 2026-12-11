@@ -31,7 +31,7 @@ function profile(): OutdoorResult {
 }
 async function openProfile(page: import('./coverage-fixture').Page) {
   await page.addInitScript(()=>localStorage.setItem('heishamon-cockpit.diagnostics.v1','on'));
-  await page.goto('/');await page.getByRole('button',{name:'Diagnose',exact:true}).click();
+  await page.goto('/');await page.getByRole('button',{name:'Diagnose - beta',exact:true}).click();
   await page.getByRole('button',{name:'Effizienzanalyse',exact:true}).click();
   await page.getByRole('button',{name:'Außentemperaturvergleich',exact:true}).click();
 }
@@ -90,7 +90,45 @@ function comparison(): OutdoorComparisonResult {
     {id:'separate',electricalSource:'alternative-mqtt',generation:'67890',aId:'two',bId:null}],
     classes:[{lowerC:0,upperC:2,a:a.bins.map(bin=>({bin,meanWeatherC:1,minimumWeatherC:.5,maximumWeatherC:1.5,reasons:['smallSample']})),
       b:b.bins.map(bin=>({bin,meanWeatherC:1.2,minimumWeatherC:1,maximumWeatherC:1.4,reasons:['smallSample']}))}],
-    overlapDays:7,differentLengths:false,methodVersion:'outdoor-comparison-v1'};
+    overlapDays:7,differentLengths:false,methodVersion:'outdoor-comparison-v2',standardizations:[]};
+}
+
+for (const ready of [true, false]) {
+  test(`standardized comparison ${ready ? 'shows symmetric reference values' : 'explains suppressed values'} without mixing sources`, async ({page}, info) => {
+    const data = comparison();
+    const empty = energy(null, null, 0, null);
+    const side = { measured: energy(400, 125, 14400, 3.2), common: energy(400, 125, 14400, 3.2),
+      excluded: energy(0, 0, 0, null), unclassified: empty, incomplete: {...empty, complete:false},
+      observedHeatingSeconds:14400, heatCoverage:1, electricalCoverage:1,
+      standardizedPerformanceFactor: ready ? 8/3 : null, referenceElectricalKwh: ready ? 37.5 : null };
+    data.standardizations = [{sourceId:'common', a:side, b:{...side, measured:energy(400,175,14400,16/7)},
+      classes:[0,2].map(lowerC=>({lowerC,upperC:lowerC+2,aReasons:[],bReasons:[],referenceWeight:ready?.5:null,eligible:true})),
+      reasons:ready?[]:['zeroHeatA'], limitations:['dataGaps','inferredMode'], ready, referenceThermalKwh:100,
+      referenceElectricalChangePercent:ready?0:null, methodVersion:'outdoor-standardization-v1'},
+      {sourceId:'separate',a:side,b:{...side,measured:empty,common:empty,standardizedPerformanceFactor:null,referenceElectricalKwh:null},
+        classes:[],reasons:['sourceMissing'],limitations:[],ready:false,referenceThermalKwh:100,
+        referenceElectricalChangePercent:null,methodVersion:'outdoor-standardization-v1'}];
+    await page.route('**/api/v1/diagnostics/outdoor-efficiency/stream?*', route=>fulfillDiagnostic(route,{json:profile()}));
+    await page.route('**/api/v1/diagnostics/outdoor-comparison/stream?*', route=>fulfillDiagnostic(route,{json:data}));
+    await openProfile(page); await page.getByRole('checkbox',{name:'Zweiten Zeitraum vergleichen'}).check();
+    await page.getByRole('button',{name:'Vergleich laden',exact:true}).click();
+    const section = page.getByRole('region',{name:'Temperaturstandardisiert',exact:true});
+    const common = section.getByRole('article',{name:'Messkonfiguration 1',exact:true});
+    const a = common.getByRole('region',{name:'Zeitraum A',exact:true});
+    const field = (name:string) => a.getByText(name,{exact:true}).locator('..').locator('dd');
+    await expect(field('Gemessene Heiz-AZ')).toHaveText('3,2');
+    await expect(field('Temperaturstandardisierte Heiz-AZ')).toHaveText(ready?'2,67':'—');
+    await expect(field('Referenzstrom je 100 kWh Wärme')).toHaveText(ready?'37,5 kWh':'— kWh');
+    await expect(field('Strom in gemeinsamen tragfähigen Klassen')).toHaveText('125 / 125 kWh · 100 %');
+    await expect(common.getByRole('heading',{level:4})).toContainText(ready?'Nahezu gleicher Referenzstrom':'Kein standardisierter Gesamtvergleich möglich');
+    await expect(common.getByRole('heading',{level:4})).toContainText(ready?'Nur belegte Abschnitte':'A enthält Klassen mit Stromverbrauch ohne Wärme.');
+    await expect(section.getByRole('article',{name:'Messkonfiguration 2',exact:true})).toContainText('Diese Stromquelle ist nur in einem Zeitraum vorhanden.');
+    await common.getByText('Gemeinsame Temperaturklassen und Referenzgewichte',{exact:true}).click();
+    await expect(common.getByText('Referenz-Wärmeanteil: '+(ready?'50 %':'—'),{exact:true})).toHaveCount(2);
+    await expect(section).toContainText('keine gemessenen Energiemengen oder nachgewiesenen Einsparungen');
+    if(info.project.name==='mobile')await page.setViewportSize({width:320,height:760});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  });
 }
 
 test('outdoor comparison selects semantic sources and presents paired flow coverage without mobile overflow',async({page},info)=>{
@@ -116,7 +154,7 @@ test('outdoor comparison validates both windows and never substitutes energy for
   const url='/api/v1/diagnostics/outdoor-comparison?fromA=2026-01-01&toA=2026-01-08&fromB=2026-01-08&toB=';
   const invalid=await request.get(url+'2026-04-10');expect(invalid.status()).toBe(400);
   const response=await request.get(url+'2026-01-15');expect(response.ok()).toBeTruthy();
-  const data=await response.json();expect(data.methodVersion).toBe('outdoor-comparison-v1');
+  const data=await response.json();expect(data.methodVersion).toBe('outdoor-comparison-v2');
   expect(data.a.days).toHaveLength(7);expect(data.b.days).toHaveLength(7);expect(data.overlapDays).toBe(0);
   expect(data.classes).toEqual([]);expect(data.a.classed.thermalKwh).toBeNull();
 });

@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 
 async function open(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await page.getByRole('button', { name: 'Diagnose - beta', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Anlagencheck', exact: true })).toHaveAttribute('aria-pressed', 'true');
 }
 
@@ -183,11 +183,11 @@ test('every click on Diagnose starts on Anlagencheck', async ({ page }) => {
   await open(page);
   const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });
   await page.getByRole('button', { name: 'Takte & Abtauung', exact: true }).click();
-  await nav.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await nav.getByRole('button', { name: 'Diagnose - beta', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Anlagencheck', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { name: 'Anlagencheck', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Effizienzanalyse', exact: true }).click();
   await nav.getByRole('button', { name: 'Anlagenmodell', exact: true }).click();
-  await nav.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await nav.getByRole('button', { name: 'Diagnose - beta', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Anlagencheck', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });

@@ -24,7 +24,7 @@ test('defrost starts remain visible while their short runs are excluded', async 
     }});
   });
   await page.goto('/');
-  await page.getByRole('button',{name:'Diagnose',exact:true}).click();
+  await page.getByRole('button',{name:'Diagnose - beta',exact:true}).click();
   await page.getByRole('button', { name: 'Takte & Abtauung', exact: true }).click();
   const metrics = page.locator('.diagnostics-metrics > div');
   await expect(metrics.filter({has:page.getByText('Beobachtete Verdichterstarts',{exact:true})}).locator('dd').first()).toHaveText('2');

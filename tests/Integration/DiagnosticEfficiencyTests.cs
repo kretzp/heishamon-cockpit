@@ -225,7 +225,7 @@ public sealed partial class DiagnosticEfficiencyTests : IDisposable
     private static readonly DateTimeOffset Start = DateTimeOffset.Parse("2026-01-01T10:00:00Z");
     private SqliteHistoryStore Open() => new(Database, SourceKind.Simulator, new());
 
-    private async Task Seed(int count, Action<int, Dictionary<string, double>>? change = null, DateTimeOffset? start = null)
+    private async Task Seed(int count, Action<int, Dictionary<string, double>>? change = null, DateTimeOffset? start = null, int sampleSeconds = 30)
     {
         await using var db = new SqliteConnection($"Data Source={Database}"); await db.OpenAsync();
         using var tx = db.BeginTransaction(); using var cmd = db.CreateCommand(); cmd.Transaction = tx;
@@ -238,7 +238,7 @@ public sealed partial class DiagnosticEfficiencyTests : IDisposable
                 ["heatpumpState"] = 1, ["compressorFrequency"] = 35, ["defrostState"] = 0,
                 ["internalHeaterState"] = 0, ["operatingMode"] = 4, ["threeWayValveState"] = 0 };
             change?.Invoke(i, values);
-            var time = (start ?? Start).AddSeconds(i * 30).ToUnixTimeSeconds();
+            var time = (start ?? Start).AddSeconds(i * sampleSeconds).ToUnixTimeSeconds();
             foreach (var (key, value) in values)
             {
                 cmd.Parameters["$key"].Value = key; cmd.Parameters["$time"].Value = time;

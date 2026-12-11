@@ -1,0 +1,65 @@
+{
+  "sourceSha256": "1e59094dfa84c748e3cf7ab276c93f11a3c64b2357c30dfac043ece6ed63b2e9",
+  "translations": {
+    "de": {
+      "title": "Diagnose beta, temperaturstandardisierte Vergleiche und Sicherheitskorrekturen",
+      "items": [
+        "Die optionale Navigation und Seitenüberschrift heißen „Diagnose - beta“. Aktivierung unter Einstellungen > Diagnose gilt für diesen Browser. Die Auswertung aufgezeichneter Daten ist ein Hinweis, keine Gesamtnote und keine automatische Anlagensteuerung.",
+        "Anlagencheck, Takte und Abtauung sowie Warmwasser-Ladetagebuch zeigen belegte Beobachtungen, Zeitbasis, Datenlücken und passende Verlaufslinks. Wärmewacht wird als Inspiration genannt.",
+        "Getrennte Heiz- und Warmwasser-AZ verwenden ungerundete vollständige Wärme-/Strompaare mit Quellenzuordnung, Heizstab und Abtauung. Bereitschaft wird ausdrücklich getrennt bilanziert. Bis zu 90 Tage sind mit Tagescache, Fortschritt und Abbruch auswertbar; fehlende Werte bleiben ausgeschlossen.",
+        "Der Außentemperaturvergleich abgeschlossener Berliner Kalendertage erhält eine symmetrische temperaturstandardisierte A/B-Heizbilanz je nachgewiesener gemeinsamer Stromquelle. Erforderlich sind zwei gemeinsame Klassen mit je sieben Heiztagen und mindestens 80 % der bekannten klassierten Wärme und des Stroms beider Seiten. Referenzstrom je 100 kWh Wärme ist keine gemessene Einsparung oder zertifizierte saisonale Effizienz.",
+        "Ausdrücklich bestätigte gleiche Stromzähler können Erfassungssitzungen und verifizierte ältere Shelly-Importe verbinden, ohne Rohdaten umzuschreiben. Gleiche lokale Zählerstände oder ähnliche Messungen beweisen keine Identität. Ohne datenbezogene Bestätigung bleiben Quellen getrennt. Beim Start entstehen Diagnosecache- und Bestätigungstabellen; ältere Versionen verstehen diese Metadaten nicht. Details stehen in den Diagnose- und Messkonfigurationsanleitungen.",
+        "Sicherheitskorrekturen: Sitzungsgrenzen gelten atomar je Konto, fremde WebSocket- und Verhandlungs-Origins werden abgewiesen. CSV-Exporte erhalten einen eigenen Leseslot und ein Zeitlimit von 120 Sekunden samt Abbruch und Freigabe des SQLite-Lesestands. Microsoft.Bcl.Cryptography sowie mitgelieferte und Container-.NET-Runtimes steigen auf 10.0.16 gegen CVE-2026-128145.",
+        "Abhängigkeitssperrdateien, Lizenzhinweise, Übersetzungen und Simulatorprüfungen sind aktualisiert. SECURITY.md ergänzt 1.3.0 bei unverändertem Support älterer Versionen. Produktionsdatenprüfungen bestätigten Heiz-AZ für 6 Stunden, 24 Stunden und 30 Tage mit gemeinsamer bestätigter Messkonfiguration; dies bestätigt keine Sensorgenauigkeit. Zur Installation sind keine kostenpflichtigen AI-Scans nötig."
+      ]
+    },
+    "fr": {
+      "title": "Diagnostic bêta, comparaisons standardisées en température et sécurité",
+      "items": [
+        "La navigation et le titre Diagnostic portent la mention bêta. Activez cette vue dans Paramètres > Diagnostic pour ce navigateur. Les analyses enregistrées restent indicatives, sans note globale ni commande automatique.",
+        "Le contrôle de l’installation, les cycles et dégivrages et le journal des charges ECS présentent les observations, durées, lacunes et liens vers l’historique. Wärmewacht est crédité comme inspiration.",
+        "Les facteurs chauffage et ECS utilisent les sommes non arrondies des paires chaleur/électricité complètes, avec sources, appoint et dégivrage. La veille est comptabilisée séparément. Analyse sur 90 jours avec cache journalier, progression et annulation ; les mesures absentes restent exclues.",
+        "La comparaison A/B des jours berlinois terminés reçoit une standardisation symétrique par température et source électrique commune prouvée. Il faut deux classes communes de sept jours de chauffage et 80 % de chaleur et d’électricité classées connues des deux côtés. L’électricité de référence pour 100 kWh de chaleur ne constitue ni économie mesurée ni efficacité saisonnière certifiée.",
+        "Une confirmation explicite du même compteur peut réunir sessions et anciens imports Shelly vérifiés sans modifier les mesures. Les compteurs locaux et valeurs similaires ne prouvent pas l’identité ; sans preuve liée aux données, les sources restent séparées. Le démarrage ajoute des tables de cache et de confirmation que les anciennes versions ne comprennent pas. Voir les guides diagnostic et configurations de mesure.",
+        "Les limites de sessions deviennent atomiques par compte ; les origines étrangères du hub et de la négociation sont refusées. Les exports CSV utilisent un accès séparé et un délai de 120 secondes avec annulation et libération SQLite. Microsoft.Bcl.Cryptography et les runtimes .NET fournis et conteneur passent à 10.0.16 contre CVE-2026-128145.",
+        "Verrous, licences, traductions et tests simulateur sont actualisés. SECURITY.md ajoute 1.3.0 sans retirer les versions prises en charge. Des vérifications des données de production confirment les facteurs chauffage sur 6 h, 24 h et 30 jours avec une configuration commune confirmée, sans certifier les capteurs. Aucun scan IA payant requis pour installer."
+      ]
+    },
+    "es": {
+      "title": "Diagnóstico beta, comparaciones por temperatura y seguridad",
+      "items": [
+        "La navegación y el título Diagnóstico se marcan como beta. Actívelo en Ajustes > Diagnóstico para este navegador. El análisis histórico es orientativo, sin nota global ni control automático.",
+        "El chequeo de instalación, ciclos y desescarches y diario ACS muestran observaciones, duraciones, lagunas y enlaces al historial. Se reconoce a Wärmewacht como inspiración.",
+        "Los factores de calefacción y ACS utilizan sumas sin redondear de pares completos calor/electricidad, con fuentes, apoyo y desescarche. La espera se contabiliza aparte. Hasta 90 días con caché diaria, progreso y cancelación; no se rellenan medidas ausentes.",
+        "La comparación A/B de días completos de Berlín añade estandarización simétrica por temperatura y fuente eléctrica común demostrada. Exige dos clases comunes con siete días de calefacción y 80 % del calor y electricidad clasificados conocidos en ambos periodos. La electricidad de referencia por 100 kWh térmicos no es ahorro medido ni eficiencia estacional certificada.",
+        "La confirmación explícita de un mismo contador permite unir sesiones e importaciones Shelly antiguas verificadas sin reescribir medidas. Los contadores locales o valores similares no prueban identidad; sin evidencia del conjunto de datos, las fuentes siguen separadas. Al iniciar se añaden tablas de caché y confirmación que versiones anteriores no interpretan. Consulte las guías de diagnóstico y configuración de medida.",
+        "Los límites de sesiones son atómicos por cuenta; se rechazan orígenes ajenos en WebSocket y negociación. CSV usa una plaza de lectura independiente y un límite de 120 segundos con cancelación y liberación SQLite. Microsoft.Bcl.Cryptography y runtimes .NET incluidos y de contenedor pasan a 10.0.16 por CVE-2026-128145.",
+        "Se actualizan bloqueos, licencias, traducciones y pruebas del simulador. SECURITY.md añade 1.3.0 conservando el soporte previo. Las comprobaciones de producción confirmaron factores de calefacción de 6 h, 24 h y 30 días bajo una configuración común confirmada, sin certificar sensores. No hacen falta escaneos IA de pago para instalar."
+      ]
+    },
+    "it": {
+      "title": "Diagnostica beta, confronti per temperatura e sicurezza",
+      "items": [
+        "Navigazione e titolo Diagnostica sono contrassegnati beta. Attivazione in Impostazioni > Diagnostica per il browser corrente. Analisi storiche indicative, senza voto complessivo né controllo automatico.",
+        "Controllo impianto, cicli e sbrinamento e diario cariche ACS mostrano osservazioni, durate, lacune e collegamenti alla cronologia. Wärmewacht è citato come ispirazione.",
+        "I fattori riscaldamento e ACS usano somme non arrotondate di coppie complete calore/elettricità con fonti, resistenza e sbrinamento. Standby separato. Fino a 90 giorni con cache giornaliera, avanzamento e annullamento; le misure mancanti restano escluse.",
+        "Il confronto A/B di giorni berlinesi conclusi aggiunge standardizzazione simmetrica per temperatura e fonte elettrica comune provata. Occorrono due classi comuni con sette giorni di riscaldamento e 80 % del calore e corrente classificati noti per lato. La corrente di riferimento per 100 kWh termici non è risparmio misurato né efficienza stagionale certificata.",
+        "La conferma esplicita dello stesso contatore può unire sessioni e vecchie importazioni Shelly verificate senza modificare misure. Contatori locali o valori simili non provano identità; senza evidenza specifica le fonti restano separate. Avvio con nuove tabelle cache e conferma non interpretate dalle vecchie versioni. Vedere guide diagnostica e configurazioni di misura.",
+        "Limiti sessioni atomici per account; origini estranee rifiutate per WebSocket e negoziazione. CSV con lettore separato e limite di 120 secondi, annullamento e rilascio SQLite. Microsoft.Bcl.Cryptography e runtime .NET inclusi e container aggiornati a 10.0.16 per CVE-2026-128145.",
+        "Aggiornati lockfile, licenze, traduzioni e test simulatore. SECURITY.md aggiunge 1.3.0 mantenendo il supporto precedente. Verifiche di produzione confermano fattori riscaldamento per 6 ore, 24 ore e 30 giorni sotto configurazione comune confermata, senza certificare sensori. Nessuna scansione IA a pagamento necessaria per installare."
+      ]
+    },
+    "pt": {
+      "title": "Diagnóstico beta, comparações por temperatura e segurança",
+      "items": [
+        "Navegação e título Diagnóstico passam a beta. Ative em Definições > Diagnóstico para este navegador. A análise histórica é indicativa, sem nota global nem controlo automático.",
+        "Verificação da instalação, ciclos e descongelação e diário de cargas AQS apresentam observações, durações, lacunas e ligações ao histórico. Wärmewacht é reconhecido como inspiração.",
+        "Os fatores de aquecimento e AQS usam somas não arredondadas de pares completos calor/eletricidade, com fontes, resistência e descongelação. Espera contabilizada separadamente. Até 90 dias com cache diária, progresso e cancelamento; medidas ausentes ficam excluídas.",
+        "A comparação A/B de dias completos de Berlim recebe padronização simétrica por temperatura e fonte elétrica comum comprovada. Exige duas classes comuns com sete dias de aquecimento e 80 % do calor e eletricidade classificados conhecidos em cada lado. Eletricidade de referência por 100 kWh térmicos não é poupança medida nem eficiência sazonal certificada.",
+        "A confirmação explícita do mesmo contador pode unir sessões e importações Shelly antigas verificadas sem alterar medidas. Contadores locais ou valores semelhantes não provam identidade; sem prova específica as fontes continuam separadas. O arranque acrescenta tabelas de cache e confirmação não interpretadas por versões anteriores. Consulte os guias de diagnóstico e configurações de medição.",
+        "Limites de sessões atómicos por conta; origens externas recusadas em WebSocket e negociação. CSV usa leitor separado e prazo de 120 segundos com cancelamento e libertação SQLite. Microsoft.Bcl.Cryptography e runtimes .NET incluídos e de contentor passam a 10.0.16 para CVE-2026-128145.",
+        "Atualizam-se ficheiros de bloqueio, licenças, traduções e testes do simulador. SECURITY.md acrescenta 1.3.0 mantendo o suporte anterior. Verificações de produção confirmam fatores de aquecimento de 6 h, 24 h e 30 dias com configuração comum confirmada, sem certificar sensores. Não são necessários scans IA pagos para instalar."
+      ]
+    }
+  }
+}

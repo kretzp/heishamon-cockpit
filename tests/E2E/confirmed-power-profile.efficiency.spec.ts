@@ -20,7 +20,7 @@ test('confirmed Pi and Docker sessions show one heating factor with session evid
       }] } });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Diagnose', exact: true }).click();
+  await page.getByRole('button', { name: 'Diagnose - beta', exact: true }).click();
   await page.getByRole('button', { name: 'Effizienzanalyse', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Heizen', exact: true }).locator('.diagnostics-az')).toHaveText('5,2');
   const sources = page.getByRole('region', { name: 'Arbeitszahlen je Messkonfiguration', exact: true });

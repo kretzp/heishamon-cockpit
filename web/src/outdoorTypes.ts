@@ -16,8 +16,15 @@ export type OutdoorComparisonObservation = { bin: OutdoorBin; meanWeatherC: numb
   maximumWeatherC: number | null; reasons: string[] };
 export type OutdoorComparisonSource = { id: string; electricalSource: string; generation: string; aId: string | null; bId: string | null };
 export type OutdoorComparisonClass = { lowerC: number; upperC: number; a: OutdoorComparisonObservation[]; b: OutdoorComparisonObservation[] };
+export type OutdoorStandardizationClass = { lowerC: number; upperC: number; aReasons: string[]; bReasons: string[]; referenceWeight: number | null; eligible: boolean };
+export type OutdoorStandardizationSide = { measured: OutdoorEnergy; common: OutdoorEnergy; excluded: OutdoorEnergy;
+  unclassified: OutdoorEnergy; incomplete: OutdoorEnergy; observedHeatingSeconds: number; heatCoverage: number | null;
+  electricalCoverage: number | null; standardizedPerformanceFactor: number | null; referenceElectricalKwh: number | null };
+export type OutdoorStandardization = { sourceId: string; a: OutdoorStandardizationSide; b: OutdoorStandardizationSide;
+  classes: OutdoorStandardizationClass[]; reasons: string[]; limitations: string[]; ready: boolean; referenceThermalKwh: number;
+  referenceElectricalChangePercent: number | null; methodVersion: string };
 export type OutdoorComparisonResult = { a: OutdoorResult; b: OutdoorResult; sources: OutdoorComparisonSource[];
-  classes: OutdoorComparisonClass[]; overlapDays: number; differentLengths: boolean; methodVersion: string };
+  classes: OutdoorComparisonClass[]; overlapDays: number; differentLengths: boolean; methodVersion: string; standardizations: OutdoorStandardization[] };
 export type OutdoorResult = { from: number; to: number; expectedSeconds: number; temperatureSeconds: number; observedHeatingSeconds: number;
   unknownStateSeconds: number; systemOutageSeconds: number; standbyKwh: number | null; classed: OutdoorEnergy; unclassified: OutdoorEnergy;
   incomplete: OutdoorEnergy; sources: OutdoorSource[]; bins: OutdoorBin[]; days: OutdoorDay[]; methodVersion: string; timeZone: string; sourceLimitSeconds: number; analysisComplete?: boolean };

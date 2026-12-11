@@ -1,7 +1,11 @@
 # Historical diagnostics
 
-This describes the implemented development build. Enable **Settings → Diagnostics
-→ Show Diagnostics tab** to display **Diagnose** in the current browser. The
+The [temperature-standardized A/B comparison design](WEATHER-NORMALIZED-COMPARISON.md)
+documents the implemented reference calculation for up to 90 completed days
+per period, with separate electrical sources. Concept documents are written in English.
+
+This describes the diagnostics available in release 1.3.0 (beta). Enable **Settings → Diagnostics
+→ Show Diagnostics tab** to display **Diagnose - beta** in the current browser. The
 views **Anlagencheck**, **Takte & Abtauung**, **Effizienzanalyse** and **Warmwasser-Ladetagebuch** read recorded measurements;
 they do not change heat-pump settings, recording or live COP calculations.
 
@@ -15,7 +19,7 @@ Empty history never produces an all-clear. A completed regular run is not
 required for a positive finding when sustained operation is independently
 proved from recorded states, as described below.
 Default selection is the last 24 hours; at most 7 days can be selected.
-Clicking **Diagnose** opens **Anlagencheck**, including when returning from
+Clicking **Diagnose - beta** opens **Anlagencheck**, including when returning from
 another diagnostic view or clicking the already active main navigation item.
 The cycling check is labelled **Taktverhalten**. Human-readable evidence,
 limitations and reasons appear directly with the verdict; internal rule IDs,
@@ -532,7 +536,7 @@ lower flow or higher AZ do not establish cause, equal comfort or savings.
 
 `GET /api/v1/diagnostics/outdoor-comparison?fromA=YYYY-MM-DD&toA=YYYY-MM-DD&fromB=YYYY-MM-DD&toB=YYYY-MM-DD`
 returns profiles, shared source catalogue, class observations and reason codes;
-method **outdoor-comparison-v1**. It uses existing history auth/readiness/error
+method **outdoor-comparison-v2**. It uses existing history auth/readiness/error
 handling, a single reader slot and a common 120-second budget including waiting
 and both profiles.
 Both profiles and their context read one deferred SQLite snapshot, sequentially;
@@ -544,6 +548,35 @@ original measurements and device settings are unchanged. A timeout asks for
 shorter ranges and never reports partial data as a complete comparison.
 The responsive UI stacks A/B cards on narrow screens;
 all six languages and existing themes are supported.
+
+### Temperature-standardized reference
+
+The comparison additionally returns `standardizations` for every source identity,
+method **outdoor-standardization-v1**. Each source is assessed independently,
+including when another source occurs on one side only. Only common bins with
+at least seven heating days per side and eligible complete-pair energy ratios
+enter the reference. At least two such bins and 80% of both known complete
+classified heat and electricity on each side are required. A complete class
+with positive electricity but zero heat blocks the overall reference, including
+below the 0.5 kWh ratio threshold. Missing or unsupported classes are not filled.
+
+The reference distribution is the equally pooled share of measured heat in
+eligible bins from A and B. Reference electricity is the electricity required
+for the same 100 kWh heat distribution; the standardized factor is its heat/input
+ratio, not an arithmetic average of factors. Display these reference values
+separately from source-scoped measured totals and factors. There is no combined
+cross-source result. Measured classed totals include zero-energy recorded
+intervals; source/bin counts do not prove complete-day exposure.
+
+The UI shows heat/electricity coverage denominators, unsupported class energy
+and duration, unclassified energy, incomplete known components and inferred time.
+Unknown/outage times remain period-wide and may overlap; never add them.
+Incomplete and unclassified energy never acquire an eligible reference ratio.
+Known-energy coverage is not complete time coverage. Gappy results are explicitly
+limited to recorded portions, with concrete reasons beside the verdict.
+Flow context remains independent evidence and never an extra efficiency correction.
+Reference differences do not prove savings or causal improvements.
+See the [English design and formula](WEATHER-NORMALIZED-COMPARISON.md).
 
 Deutsch: Unter **Diagnose → Effizienzanalyse → Außentemperaturvergleich** den
 zweiten Zeitraum aktivieren, Datumsbereiche prüfen und **Vergleich laden** wählen.

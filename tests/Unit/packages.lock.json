@@ -96,7 +96,7 @@
       "cockpit.application": {
         "type": "Project",
         "dependencies": {
-          "Cockpit.Domain": "[1.2.3, )"
+          "Cockpit.Domain": "[1.3.0, )"
         }
       },
       "cockpit.domain": {
@@ -105,7 +105,7 @@
       "cockpit.simulator": {
         "type": "Project",
         "dependencies": {
-          "Cockpit.Application": "[1.2.3, )"
+          "Cockpit.Application": "[1.3.0, )"
         }
       }
     }

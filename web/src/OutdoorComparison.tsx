@@ -8,6 +8,7 @@ import { useLanguage } from './i18n/Language';
 import { OutdoorProfileEvidence } from './OutdoorEfficiency';
 import { FlowValues, flowReasonText, isFlowReason } from './OutdoorFlowValues';
 import { OutdoorSourceLimitNotice } from './OutdoorSourceLimitNotice';
+import { OutdoorStandardizationResults } from './OutdoorStandardization';
 import { WaermewachtCredits } from './WaermewachtCredits';
 import { berlinToday, shiftDay, type OutdoorResult, type OutdoorComparisonResult,
   type OutdoorComparisonObservation as Observation } from './outdoorTypes';
@@ -40,9 +41,11 @@ function WindowSummary({ label, result }: { label: string; result: OutdoorResult
       <div><dt>{t('Elektrische Heizenergie')}</dt><dd>{number(result.classed.electricalKwh)} kWh</dd></div>
       <div><dt>{t('Wärmeenergie')}</dt><dd>{number(result.classed.thermalKwh)} kWh</dd></div>
       <div><dt>{t('Systemausfall – Laufzeit unbekannt')}</dt><dd>{duration(result.systemOutageSeconds)}</dd></div>
+      <div><dt>{t('Betriebszustände nicht sicher aufgezeichnet')}</dt><dd>{duration(result.unknownStateSeconds)}</dd></div>
       <div><dt>{t('Vollständige Energie ohne Temperaturklasse')}</dt><dd>{number(result.unclassified.electricalKwh)} kWh / {number(result.unclassified.thermalKwh)} kWh</dd></div>
       <div><dt>{t('Bekannte Teilenergie unvollständiger Messungen')}</dt><dd>{number(result.incomplete.electricalKwh)} kWh / {number(result.incomplete.thermalKwh)} kWh</dd></div>
     </dl><p>{t('Energiereihenfolge: Strom / Wärme. Fehlende Werte werden nicht ergänzt.')}</p>
+    <p>{t('Wetterdauer, zugeordnete Betriebsart und Verdichterlaufzeit sind unterschiedliche Größen. Unbekannte Zeiten können sich überschneiden und werden nicht addiert.')}</p>
     {result.sources.length > 1 && <p>{t('Mehrere Messkonfigurationen vorhanden; sie bleiben getrennt.')}</p>}
     {(result.unclassified.seconds > 0 || result.incomplete.seconds > 0 || result.systemOutageSeconds > 0) && <p>{t('Vergleich beschreibt nur belegte Energieabschnitte.')}</p>}
   </section>;
@@ -99,6 +102,7 @@ export default function OutdoorComparison({ initialRange }: { initialRange: {fro
       {result.overlapDays>0&&<p>{t('Die Zeiträume teilen {0} Tage. Die Beobachtungen sind nicht unabhängig.',[result.overlapDays])}</p>}
       {result.a.from===result.b.from&&result.a.to===result.b.to&&<p>{t('Identische Zeiträume')}</p>}
       {result.differentLengths&&<p>{t('Zeiträume unterschiedlich lang – Tage und Datenabdeckung je Klasse beachten.')}</p>}
+      <OutdoorStandardizationResults result={result} />
       <div className="outdoor-comparison-grid">{(['a','b'] as const).map(side=><label key={side}>{t(side==='a'?'Messkonfiguration A':'Messkonfiguration B')}
         <select value={side==='a'?selectedA:selectedB} onChange={event=>(side==='a'?setA:setB)(event.target.value)}><option value="">{t('Messkonfiguration wählen')}</option>
           {result.sources.filter(s=>side==='a'?s.aId:s.bId).map(s=><option key={s.id} value={s.id}>{t('Messkonfiguration {0}',[result.sources.indexOf(s)+1])} · {s.electricalSource==='alternative-mqtt'?t('Externer Wärmepumpen-Stromzähler'):'HeishaMon Extra'}</option>)}</select></label>)}</div>
@@ -121,7 +125,7 @@ export default function OutdoorComparison({ initialRange }: { initialRange: {fro
       <p>{t('Ähnliche Temperaturklassen garantieren keine gleichen Bedingungen. Vorlauf, Abtauung, Wetterverteilung und Gebäudelast können Unterschiede erklären.')}</p>
       {(['a','b'] as const).map(side=><details key={side}><summary>{t(side==='a'?'Zeitraum A – alle Messkonfigurationen und Tagesdetails':'Zeitraum B – alle Messkonfigurationen und Tagesdetails')}</summary>
         <OutdoorProfileEvidence result={result[side]} sourceLabels={Object.fromEntries(result.sources.flatMap((s,i)=>{const id=side==='a'?s.aId:s.bId;return id?[[id,t('Messkonfiguration {0}',[i+1])]]:[];}))}/></details>)}
-      <details className="diagnostics-technical"><summary>{t('Technische Details')}</summary><p>{result.methodVersion}</p>{result.sources.map(s=><p key={s.id}>{s.electricalSource}:{s.generation}</p>)}</details>
+      <details className="diagnostics-technical"><summary>{t('Technische Details')}</summary><p>{result.methodVersion}</p>{result.standardizations.map(s=><p key={s.sourceId}>{s.methodVersion}</p>)}{result.sources.map(s=><p key={s.id}>{s.electricalSource}:{s.generation}</p>)}</details>
     </>}
   </section><WaermewachtCredits/></div>;
 }
