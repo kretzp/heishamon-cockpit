@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.4.0 — Updates, sessions and daily energy totals, 2026-12-15
+
+- Prepared updates require a signed package and a separately trusted signer. Without a configured signer, the update scripts can still build from trusted source code.
+- Remembered sessions expire after seven days without an authenticated request or 30 days in total. You can now require browser approval for MCP changes.
+- Daily totals account for late readings. Archived totals are preserved when old readings expire.
+- Charts load on demand. If a chart fails to load, you can still navigate the dashboard.
+
 ## 1.3.0 — Diagnostics beta, temperature-standardized comparisons and security fixes, 2026-12-11
 
 - Mark the optional Diagnostics navigation and page heading as beta (German: "Diagnose - beta"). Enable it under Settings > Diagnostics for the current browser. Recorded-data analysis is advisory, never an overall plant score or automatic heat-pump control.

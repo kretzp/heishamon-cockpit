@@ -282,6 +282,12 @@ methods and documentation.
 [Original Wärmewacht project](https://github.com/waermewacht/integration) ·
 [Interactive demo](https://waermewacht.github.io/integration/?lang=de)
 
+## Upgrading to 1.4.0
+
+Prepared update packages now require a signature and a separately trusted
+signer. Before updating, see the [1.4.0 upgrade guide](documentation/RELEASE-1.4.0.md)
+for local builds, session expiry and optional browser approval for MCP.
+
 ## History sampling and CSV export
 
 Version **1.3.0** adds optional **Diagnostics (beta)**, energy balances and
