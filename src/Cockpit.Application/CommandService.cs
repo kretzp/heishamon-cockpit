@@ -10,6 +10,14 @@ public interface ICommandJournal
     IReadOnlyList<CommandRecord> Read();
     void Save(CommandRecord record);
 }
+// A durable journal can keep older commands on disk without losing replay protection.
+public interface IIndexedCommandJournal : ICommandJournal
+{
+    IReadOnlyList<CommandRecord> ReadWorkingSet(DateTimeOffset now);
+    CommandRecord? Find(Guid id);
+    CommandRecord? Find(string user, Guid idempotencyKey);
+}
+
 // Simulator transport remains separate from the opt-in bounded live test.
 public interface ISimulatorCommands { void SetValue(string key, double value); }
 
@@ -18,6 +26,7 @@ public sealed class CommandService
     private readonly object gate = new();
     private readonly TelemetryStore telemetry;
     private readonly ICommandJournal journal;
+    private readonly IIndexedCommandJournal? archive;
     private readonly ICommandTransport transport;
     private readonly CommandPolicy policy;
     private readonly TimeProvider clock;
@@ -35,7 +44,9 @@ public sealed class CommandService
         this.telemetry = telemetry; this.journal = journal; this.transport = transport; this.policy = policy;
         if (policy.LiveTest && policy.ExpiresUtc is null) throw new ArgumentException("Live test requires an expiry.");
         this.clock = clock ?? TimeProvider.System;
-        commands = journal.Read().ToDictionary(c => c.Id);
+        // The bounded live test counts every historical send, including failed attempts.
+        archive = policy.LiveTest ? null : journal as IIndexedCommandJournal;
+        commands = (archive?.ReadWorkingSet(this.clock.GetUtcNow()) ?? journal.Read()).ToDictionary(c => c.Id);
         if (commands.Values.Any(c => c.Source != policy.Source)) throw new ArgumentException("Command audit source mismatch.");
         foreach (var c in commands.Values.Where(Open).ToArray())
             Save(c with { State = CommandState.Cancelled, UpdatedUtc = this.clock.GetUtcNow(), Reason = "restart" });
@@ -76,11 +87,23 @@ public sealed class CommandService
     }))));
     public CommandContext Context(string type) => Locked(() => { var p = policy.Parameter(type); var s = Snapshot(); return new CommandContext(Revision(s,type), Number(Value(s,p.Key)), Available(s,type) && CanStart(s) && (type != "startSterilization" || Number(Value(s,p.Key)) == 0), p.Minimum, p.Maximum, p.Step, p.Unit) { Source = policy.Source, TimeoutSeconds = policy.TimeoutSeconds, ExpiresUtc = policy.ExpiresUtc, RemainingSends = policy.LiveTest ? Math.Max(0,2-Attempts()) : null }; });
     public IReadOnlyList<CommandRecord> List() => Locked(() => commands.Values.OrderByDescending(c => c.CreatedUtc).Take(100).ToArray());
-    public CommandRecord Get(Guid id) => Locked(() => commands.TryGetValue(id, out var c) ? c : throw new CommandRejected(404,"command_not_found"));
+    public CommandRecord Get(Guid id) => Locked(() => commands.GetValueOrDefault(id) ?? archive?.Find(id) ?? throw new CommandRejected(404,"command_not_found"));
     private void Save(CommandRecord record)
     {
         if (Open(record)) coordinator.Acquire(record.Id, "scalar");
-        try { journal.Save(record); commands[record.Id] = record; if (!Open(record)) coordinator.Release(record.Id); }
+        try
+        {
+            journal.Save(record);
+            commands[record.Id] = record;
+            if (!Open(record)) coordinator.Release(record.Id);
+            if (archive is not null && commands.Count > 256)
+            {
+                var cutoff = clock.GetUtcNow().AddSeconds(-30);
+                foreach (var old in commands.Values.OrderByDescending(c => c.CreatedUtc).Skip(128)
+                    .Where(c => !Open(c) && (c.SentUtc is null || c.SentUtc < cutoff)).ToArray())
+                    commands.Remove(old.Id);
+            }
+        }
         catch { coordinator.Fault(); faulted = true; throw new CommandRejected(503,"audit_unavailable"); }
     }
     private int Attempts() => commands.Values.Count(c => c.SentUtc is not null);
@@ -100,7 +123,8 @@ public sealed class CommandService
             || request.DesiredValue < parameter.Minimum || request.DesiredValue > parameter.Maximum || request.DesiredValue != Math.Truncate(request.DesiredValue))
             throw new CommandRejected(422,"invalid_command");
         if (request.DesiredValue % parameter.Step != 0) throw new CommandRejected(422,"invalid_step");
-        var prior = commands.Values.FirstOrDefault(c => c.User == user && c.IdempotencyKey == request.IdempotencyKey);
+        var prior = commands.Values.FirstOrDefault(c => c.User == user && c.IdempotencyKey == request.IdempotencyKey)
+            ?? archive?.Find(user, request.IdempotencyKey);
         if (prior is not null)
         {
             if (prior.CommandType != request.CommandType || prior.DesiredValue != request.DesiredValue || prior.ExpectedStateRevision != request.ExpectedStateRevision)
@@ -138,14 +162,14 @@ public sealed class CommandService
             Save(sent); // persisted attempt consumes the live budget BEFORE transport
             try { pending=transport.SendAsync(policy.Parameter(c.CommandType).Key,c.DesiredValue); }
             catch { Save(sent with { State=CommandState.Failed, Reason="delivery_unknown", UpdatedUtc=clock.GetUtcNow() }); }
-            return commands[id];
+            return Get(id);
         });
         if (pending is not null)
         {
             try { await pending; }
             catch {
                 Locked(() => {
-                    var c=commands[id];
+                    var c=Get(id);
                     if (c.State == CommandState.Sent) Save(c with { State=CommandState.Failed, Reason="delivery_unknown", UpdatedUtc=clock.GetUtcNow() });
                     return true;
                 });
@@ -159,7 +183,7 @@ public sealed class CommandService
         if (c.State is CommandState.Draft or CommandState.Validated)
             Save(c with { State = CommandState.Cancelled, Reason = "user_cancelled", UpdatedUtc = clock.GetUtcNow() });
         else if (c.State == CommandState.Sent) throw new CommandRejected(409,"already_sent");
-        return commands[id];
+        return Get(id);
     });
     public void Tick() => Locked(() => {
         if (faulted) return false;
