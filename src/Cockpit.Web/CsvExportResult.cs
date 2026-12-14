@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Text;
 using Cockpit.Application;
 
-public sealed class CsvExportResult(IHistoryStore store, HistoryQuery query, TimeSpan? maximumDuration = null) : IResult
+public sealed class CsvExportResult(IHistoryExport store, HistoryQuery query, TimeSpan? maximumDuration = null) : IResult
 {
     public async Task ExecuteAsync(HttpContext context)
     {

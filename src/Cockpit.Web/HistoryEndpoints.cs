@@ -99,7 +99,8 @@ public static class HistoryEndpoints
     }
     private static IResult Stream(HttpContext context, HistoryWorker recorder,
         Func<IProgress<DiagnosticProgress>, CancellationToken, Task<object>> calculate) => recorder.Status.State != "ready"
-        ? Results.Problem(statusCode: 503, title: "Aufzeichnung nicht verfügbar.")
+        ? Results.Problem(statusCode: 503, title: "Aufzeichnung nicht verfügbar.",
+            extensions: new Dictionary<string, object?> { ["errorCode"] = "storage_unavailable", ["traceId"] = context.TraceIdentifier })
         : new DiagnosticStreamResult(calculate);
 
     private static HistoryQuery Parse(HttpContext context, IHistoryStore store)
@@ -135,6 +136,11 @@ public static class HistoryEndpoints
         catch (Cockpit.Domain.EfficiencyResourceLimitException) { return Problem(503, "efficiency_resource_limit", "Keine vollständige Auswertung: Ressourcenbudget für Messkonfigurationen überschritten. Zeitraum verkürzen."); }
         catch (HistoryRequestException e) { return Problem(400, e.Code, e.Message); }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { return Results.StatusCode(499); }
-        catch (Exception) { return Problem(503, "storage_unavailable", "Gespeicherte Daten derzeit nicht verfügbar."); }
+        catch (Exception error)
+        {
+            context.RequestServices.GetService<ILogger<HistoryWorker>>()?.LogError(
+                "History query failed ({FailureType}), trace {TraceId}", error.GetType().Name, context.TraceIdentifier);
+            return Problem(503, "storage_unavailable", "Gespeicherte Daten derzeit nicht verfügbar.");
+        }
     }
 }

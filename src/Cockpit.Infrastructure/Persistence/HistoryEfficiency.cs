@@ -212,7 +212,7 @@ public sealed partial class SqliteHistoryStore
         finally { readers.Release(); }
         return result with { Days = result.Days.Select((d, i) => d with {
             MinOutdoorTemperatureC = minima[i], OutdoorTemperatureSamples = counts[i],
-            AverageOutdoorTemperatureC = counts[i] > 0 ? averages[i] : null
+            AverageOutdoorTemperatureC = weights[i] > 0 ? averages[i] : null
         }).ToArray() };
     }
 
@@ -228,7 +228,7 @@ public sealed partial class SqliteHistoryStore
         {
             PowerFrame? previous = null; var day = 0;
             await foreach (var frame in PowerFrames(EnergyKeys, rangeFrom.ToUnixTimeSeconds() - Volatile.Read(ref timeline).MaximumSeconds,
-                Math.Min(rangeTo.ToUnixTimeSeconds(), now.ToUnixTimeSeconds()), token))
+                Math.Min(rangeTo.ToUnixTimeSeconds() + Volatile.Read(ref timeline).MaximumSeconds, now.ToUnixTimeSeconds()), token))
             {
                 var mode = previous?.EnergyMode(maxPairSeconds) ?? -1;
                 if (previous is not null && frame.Time == previous.End && mode >= 0 && mode == frame.EnergyMode(maxPairSeconds))

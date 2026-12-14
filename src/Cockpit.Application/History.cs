@@ -60,7 +60,16 @@ public sealed record StateIntervalResult(DateTimeOffset From, DateTimeOffset To,
 {
     public IReadOnlyList<SamplingPeriod> SamplingPeriods { get; init; } = [];
 }
-public interface IHistoryStore
+public interface IHistoryExport
+{
+    Task<string> ExportAsync(HistoryQuery query, CancellationToken token);
+    async IAsyncEnumerable<string> ExportRowsAsync(HistoryQuery query, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token)
+    {
+        yield return await ExportAsync(query, token);
+    }
+}
+
+public interface IHistoryRecorder
 {
     HistoryPolicy Policy { get; }
     int CsvMaxRows => CsvExportPolicy.DefaultRows;
@@ -68,6 +77,10 @@ public interface IHistoryStore
     Task InitializeAsync(CancellationToken token);
     Task CaptureAsync(Snapshot snapshot, bool sample, CancellationToken token);
     Task<int> PruneAsync(DateTimeOffset now, CancellationToken token);
+}
+
+public interface IHistoryStore : IHistoryRecorder, IHistoryExport
+{
     Task<HistoryResult> QueryAsync(HistoryQuery query, CancellationToken token);
     Task<TemperaturePairResult> PairsAsync(HistoryQuery query, int maxPairSeconds, CancellationToken token);
     Task<StateIntervalResult> IntervalsAsync(HistoryQuery query, CancellationToken token);
@@ -81,9 +94,4 @@ public interface IHistoryStore
     Task<CycleResult> CyclesAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken token, int minimumRunMinutes = 10);
     Task<EnergyResult> EnergyAsync(int year, int maxPairSeconds, DateTimeOffset now, CancellationToken token);
     Task<EventPage> EventsAsync(long? cursor, string? kind, CancellationToken token);
-    Task<string> ExportAsync(HistoryQuery query, CancellationToken token);
-    async IAsyncEnumerable<string> ExportRowsAsync(HistoryQuery query, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token)
-    {
-        yield return await ExportAsync(query, token);
-    }
 }

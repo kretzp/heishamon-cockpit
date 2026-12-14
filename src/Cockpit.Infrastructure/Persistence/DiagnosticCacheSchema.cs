@@ -32,6 +32,20 @@ internal static class DiagnosticCacheSchema
         Add("SamplingPeriods", 3, "0");
         Add("Metadata", 3, "0");
         if (legacy) Add("ShellySamples", 2, "CAST($row.Time/1000 AS INTEGER)");
+        // Keep one token per UTC hour. Reading every sample revision for a
+        // cached year would otherwise scan millions of rows on each request.
+        foreach (var operation in new[] { "INSERT", "UPDATE" })
+        {
+            var name = "DiagnosticRevision_Energy_" + operation;
+            result.Add(name, $"""
+                CREATE TRIGGER IF NOT EXISTS "{name}" AFTER {operation} ON DiagnosticRevisions
+                WHEN NEW.Kind IN (1,2) BEGIN
+                    INSERT INTO DiagnosticRevisions(Kind,Time,Token)
+                    VALUES(5, NEW.Time / 3600, NEW.Token)
+                    ON CONFLICT(Kind,Time) DO UPDATE SET Token=excluded.Token;
+                END
+                """);
+        }
         return result;
     }
     internal static async Task InstallLegacyTracking(HistoryDb db, CancellationToken token)

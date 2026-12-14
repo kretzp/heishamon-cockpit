@@ -96,7 +96,7 @@ public sealed partial class SqliteHistoryStore
     private async Task RawMeterEnergyAsync(MeterEnergyCalendar calendar, DateTimeOffset now, CancellationToken token)
     {
         RawMeterFrame? previous = null;
-        await foreach (var current in RawMeterFrames(calendar.First - 20000, Math.Min(calendar.Last, now.ToUnixTimeMilliseconds()), token))
+        await foreach (var current in RawMeterFrames(calendar.First - 20000, Math.Min(calendar.Last + 20000, now.ToUnixTimeMilliseconds()), token))
         {
             if (current.Time >= calendar.First && current.Time < calendar.Last) calendar.Sources.Add("shelly-ac");
             if (previous is { } p && current.Time > p.Time && current.Time - p.Time <= 20000
@@ -117,10 +117,10 @@ public sealed partial class SqliteHistoryStore
     {
         PowerFrame? previous = null;
         var from = Math.Max(calendar.First / 1000 - Volatile.Read(ref timeline).MaximumSeconds, lastRaw.HasValue ? (lastRaw.Value + 999) / 1000 : 0);
-        await foreach (var current in PowerFrames(MeterEnergyKeys, from, Math.Min(calendar.Last / 1000, now.ToUnixTimeSeconds()), token))
+        await foreach (var current in PowerFrames(MeterEnergyKeys, from, Math.Min(calendar.Last / 1000 + Volatile.Read(ref timeline).MaximumSeconds, now.ToUnixTimeSeconds()), token))
         {
             var p = previous; previous = current;
-            if (p is null || current.Time != p.End
+            if (p is null || p.Time >= calendar.Last / 1000 || current.Time != p.End
                 || p.Values[5] != current.Values[5] || p.Values[6] != current.Values[6]) continue;
             if (p.Values[5] == 1)
             {

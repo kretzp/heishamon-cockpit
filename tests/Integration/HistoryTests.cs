@@ -333,6 +333,8 @@ public sealed class HistoryTests : IDisposable
         Assert.Throws<ArgumentException>(() => new HistoryPolicy(RetentionDays: 701).Validate());
     }
     [Theory]
+    [InlineData("　＝1+1")]
+    [InlineData("＠text")]
     [InlineData("=1+1")]
     [InlineData("  @SUM(A1)")]
     [InlineData("+cmd")]

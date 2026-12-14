@@ -8,6 +8,68 @@ namespace Cockpit.Integration;
 
 public sealed class EfficiencyTests : IDisposable
 {
+    [Fact]
+    public async Task FiveSecondDayHasIdenticalColdAndCachedEnergy()
+    {
+        using var store = Open(step: 5);
+        await store.InitializeAsync(default);
+        var start = EnergyCalendar.Midnight(new DateOnly(2026, 1, 10));
+        await using (var db = new SqliteConnection($"Data Source={Path.Combine(folder, "test.db")}"))
+        {
+            await db.OpenAsync();
+            using var seed = db.CreateCommand();
+            seed.CommandText = """
+                WITH RECURSIVE ticks(t) AS (
+                    SELECT $start UNION ALL SELECT t+5 FROM ticks WHERE t < $start + 86400
+                ), metrics(k,v) AS (VALUES ('heatPowerConsumption',1000),('coolPowerConsumption',0),('dhwPowerConsumption',0))
+                INSERT INTO Samples(Key,Time,Value,Quality,Received,Retained)
+                SELECT k,t,v,1,t*1000,0 FROM ticks CROSS JOIN metrics
+                """;
+            seed.Parameters.AddWithValue("$start", start.ToUnixTimeSeconds());
+            await seed.ExecuteNonQueryAsync();
+        }
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        var cold = await store.EnergyAsync(2026, 10, start.AddDays(2), default);
+        var elapsed = timer.ElapsedMilliseconds;
+        timer.Restart();
+        var warm = await store.EnergyAsync(2026, 10, start.AddDays(2), default);
+        Console.WriteLine($"Energy 17281 frames: cold {elapsed} ms, cached {timer.ElapsedMilliseconds} ms");
+        Assert.Equal(86400, cold.Days[9].ValidSeconds);
+        Assert.Equal(cold.Days[9], warm.Days[9]);
+    }
+
+    [Fact]
+    public async Task MidnightReadDoesNotFreezeAnIncompleteDay()
+    {
+        using var store = Open(); await store.InitializeAsync(default);
+        var end = EnergyCalendar.Midnight(new DateOnly(2026, 1, 11));
+        await Seed(end.AddSeconds(-30), 1);
+        await store.EnergyAsync(2026, 10, end, default);
+        await Seed(end, 1);
+        var result = await store.EnergyAsync(2026, 10, end.AddMinutes(2), default);
+        Assert.Equal(30, result.Days[9].ValidSeconds);
+    }
+
+    [Fact]
+    public async Task LastPairAtYearEndIsClippedToMidnight()
+    {
+        using var store = Open(step: 128); await store.InitializeAsync(default);
+        var end = EnergyCalendar.Midnight(new DateOnly(2027, 1, 1));
+        await Seed(end.AddSeconds(-112), 2, 128);
+        var result = await store.EnergyAsync(2026, 10, end.AddMinutes(10), default);
+        Assert.Equal(112, result.Days.Last().ValidSeconds);
+    }
+
+    [Fact]
+    public async Task NoTemperatureAverageWithoutDuration()
+    {
+        using var store = Open(); await store.InitializeAsync(default);
+        await Seed(Start, 1, change: (_, values) => values["outsideTemperature"] = -5);
+        var day = (await store.EnergyAsync(2026, 10, Start, default)).Days[9];
+        Assert.Equal(-5, day.MinOutdoorTemperatureC);
+        Assert.Null(day.AverageOutdoorTemperatureC);
+    }
+
     [Fact] public async Task ChangedThresholdReclassifiesPreviouslyRecordedDays()
     {
         using var store = Open(); await store.InitializeAsync(default);
@@ -125,6 +187,55 @@ public sealed class EfficiencyTests : IDisposable
         Assert.Equal(-10, next.MinOutdoorTemperatureC);
         Assert.Null(result.Days[0].MinOutdoorTemperatureC);
         Assert.Equal(0, result.Days[0].OutdoorTemperatureSamples);
+    }
+
+    [Fact]
+    public async Task LateMidnightPointCorrectsAnAlreadyCachedDayAcrossYears()
+    {
+        var midnight = EnergyCalendar.Midnight(new DateOnly(2027, 1, 1));
+        using var store = Open();
+        await store.InitializeAsync(default);
+        await Seed(midnight.AddSeconds(-30), 1);
+        var now = midnight.AddMinutes(5);
+        Assert.Equal(0, (await store.EnergyAsync(2026, 60, now, default)).Days[^1].ValidSeconds);
+        await Seed(midnight, 1);
+        for (var n = 0; n < 2; n++)
+            Assert.Equal(30, (await store.EnergyAsync(2026, 60, now, default)).Days[^1].ValidSeconds);
+    }
+
+    [Fact]
+    public async Task FailedRetentionFenceRollsBackPartialSampleDeletion()
+    {
+        using var store = Open();
+        await store.InitializeAsync(default);
+        await Seed(Start, 3);
+        var now = Start.AddDays(1);
+        Assert.Equal(60, (await store.EnergyAsync(2026, 10, now, default)).Days[9].ValidSeconds);
+        await using var db = new SqliteConnection($"Data Source={Path.Combine(folder, "test.db")}");
+        await db.OpenAsync();
+        using var command = db.CreateCommand();
+        command.CommandText = """
+            CREATE TRIGGER InterruptFence BEFORE INSERT ON DiagnosticRevisions WHEN NEW.Kind=4
+            BEGIN SELECT RAISE(ABORT, 'interrupted'); END;
+            """;
+        await command.ExecuteNonQueryAsync();
+        await Assert.ThrowsAsync<SqliteException>(() => store.PruneAsync(Start.AddDays(700).AddSeconds(15), default));
+        Assert.Equal(60, (await store.EnergyAsync(2026, 10, now, default)).Days[9].ValidSeconds);
+    }
+
+    [Fact]
+    public async Task CorrectedQualityCanReducePreviouslyCachedCoverage()
+    {
+        using var store = Open(); await store.InitializeAsync(default);
+        await Seed(Start, 3);
+        var now = Start.AddDays(1);
+        Assert.Equal(60, (await store.EnergyAsync(2026, 10, now, default)).Days[9].ValidSeconds);
+        await using var db = new SqliteConnection($"Data Source={Path.Combine(folder, "test.db")}");
+        await db.OpenAsync();
+        using var command = db.CreateCommand();
+        command.CommandText = "UPDATE Samples SET Quality=2 WHERE Key='heatPowerConsumption'";
+        await command.ExecuteNonQueryAsync();
+        Assert.Equal(0, (await store.EnergyAsync(2026, 10, now, default)).Days[9].ValidSeconds);
     }
 
     [Fact]

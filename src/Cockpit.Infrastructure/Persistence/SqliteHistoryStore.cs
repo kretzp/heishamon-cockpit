@@ -166,11 +166,21 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
     }
     public async Task<int> PruneAsync(DateTimeOffset now, CancellationToken token)
     {
+        // Acquire in the same order as EnergyAsync, including its final cache write.
+        await dailyEnergy.WaitAsync(token);
+        try { return await PruneBatchAsync(now, token); }
+        finally { dailyEnergy.Release(); }
+    }
+
+    private async Task<int> PruneBatchAsync(DateTimeOffset now, CancellationToken token)
+    {
         await writer.WaitAsync(token);
         try
         {
             await using var db = new HistoryDb(options);
             var cutoff = now.AddDays(-Policy.RetentionDays).ToUnixTimeSeconds();
+            // Never expose partial deletion before the retention fence is durable.
+            await using var transaction = await db.Database.BeginTransactionAsync(token);
             // Bound each maintenance batch; freed SQLite pages are reused, not vacuumed on every pass.
             var count = await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM Samples WHERE rowid IN (SELECT rowid FROM Samples WHERE Time < {cutoff} LIMIT 10000)", token);
             count += await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM Events WHERE Id IN (SELECT Id FROM Events WHERE Time < {cutoff} LIMIT 10000)", token);
@@ -184,8 +194,10 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
                 // Keep tombstones beyond the entire retained boundary/context.
                 // Expired cache entries are removed before their revisions.
                 var revisionCutoff = cutoff - 2 * 86400L;
+                await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM DiagnosticRevisions WHERE Kind=5 AND Time < {revisionCutoff / 3600}", token);
                 await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM DiagnosticRevisions WHERE Kind IN (1,2) AND Time < {revisionCutoff}", token);
             }
+            await transaction.CommitAsync(token);
             return count;
         }
         finally { writer.Release(); }
@@ -269,7 +281,7 @@ public sealed partial class SqliteHistoryStore : IHistoryStore, IDisposable
     }
     public static string CsvCell(string text)
     {
-        if (text.Length > 0 && ("=+-@".Contains(text.TrimStart().FirstOrDefault()) || text[0] is '\t' or '\r' or '\n')) text = "'" + text;
+        if (text.Length > 0 && ("=+-@＝＋－＠".Contains(text.TrimStart().FirstOrDefault()) || text[0] is '\t' or '\r' or '\n')) text = "'" + text;
         return "\"" + text.Replace("\"", "\"\"") + "\"";
     }
     public async Task<string> ExportAsync(HistoryQuery query, CancellationToken token)

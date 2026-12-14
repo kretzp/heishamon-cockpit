@@ -53,7 +53,7 @@ public sealed partial class SqliteHistoryStore
         var periods = await db.SamplingPeriods.AsNoTracking().OrderBy(p => p.From).ToArrayAsync(token);
         return new(periods.Select(p => new SamplingPeriod(p.From, p.SampleSeconds)).ToArray());
     }
-    private static async Task<string> CacheContext(HistoryDb db, SamplingTimeline schedule, CancellationToken token)
+    private static async Task<string> CacheContext(HistoryDb db, SamplingTimeline schedule, CancellationToken token, bool includeMarker = true)
     {
         using var c = db.Database.GetDbConnection().CreateCommand(); c.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
         c.CommandText = "SELECT Identity FROM DiagnosticDataset WHERE Id=1";
@@ -61,7 +61,7 @@ public sealed partial class SqliteHistoryStore
         c.CommandText = "SELECT Token FROM DiagnosticRevisions WHERE Kind=3 AND Time=0";
         var global = (string?)await c.ExecuteScalarAsync(token);
         c.CommandText = "PRAGMA schema_version"; var schema = await c.ExecuteScalarAsync(token);
-        var marker = await db.Samples.Where(s => s.Key == "alternativePowerEnabled" || s.Key == "alternativePowerGeneration"
+        var marker = !includeMarker ? null : await db.Samples.Where(s => s.Key == "alternativePowerEnabled" || s.Key == "alternativePowerGeneration"
             || s.Key == "alternativeHeatpumpPower" || s.Key == "alternativeHeaterPower").MinAsync(s => (long?)s.Time, token);
         var confirmedProfiles = await ConfirmedPowerProfiles.Load(db, token);
         return JsonSerializer.Serialize(new { dataset, global, schema, marker, schedule.Periods, confirmedProfiles, Method = DiagnosticCacheSchema.Version });
