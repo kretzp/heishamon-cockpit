@@ -80,26 +80,33 @@ test('SQLite accounts enforce roles, CSRF, session revocation and last-admin pro
     await page.getByLabel('Passwort', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await page.getByRole('tab', { name: 'Benutzer & Zugriff' }).click();
     for (const [language, title] of [['de', 'Benutzerverwaltung'], ['en', 'User administration'], ['fr', 'Gestion des utilisateurs'], ['es', 'Administración de usuarios'], ['it', 'Gestione utenti'], ['pt', 'Gestão de utilizadores']]) {
       await page.getByTestId('language-picker').selectOption(language);
       await page.getByRole('heading', { name: title, exact: true }).waitFor();
     }
     await page.getByTestId('language-picker').selectOption('de');
+    await page.getByRole('tab', { name: 'MQTT-Verbindung' }).click();
     await page.getByLabel('HeishaMon-Topic-Basis').fill('fixture/heishamon');
     await page.getByRole('button', { name: 'Broker-Einstellungen speichern' }).click();
     await page.getByText('Broker-Einstellungen gespeichert.', { exact: true }).waitFor();
-    await page.getByLabel('Benutzername', { exact: true }).fill('ui-reader');
-    await page.getByLabel('Passwort', { exact: true }).fill('another-simulated-password');
+    await page.getByRole('tab', { name: 'Benutzer & Zugriff' }).click();
+    await page.locator('.settings-new-user summary').click();
+    await page.locator('.settings-new-user').getByLabel('Benutzername', { exact: true }).fill('ui-reader');
+    await page.locator('.settings-new-user').getByLabel(/^Passwort/).fill('another-simulated-password');
     await page.getByRole('button', { name: 'Benutzer anlegen' }).click();
     await page.getByText('Benutzer angelegt.', { exact: true }).waitFor();
     assert.equal((await (await admin.send('/api/v1/users')).json()).some(u => u.username === 'ui-reader'), true);
+    const editor = page.locator('.settings-user').filter({ hasText: 'ui-reader' });
+    await editor.locator('summary').click();
     await page.getByLabel('Rolle für ui-reader').selectOption('writer');
-    await page.getByLabel('Deaktivieren ui-reader').check();
+    await editor.getByRole('switch', { name: 'Konto aktiv' }).uncheck();
     await page.getByLabel('Neues Passwort für ui-reader (leer lassen, um das Passwort beizubehalten)').fill('reset-simulated-password');
     await page.getByRole('button', { name: 'Speichern ui-reader' }).click();
     await page.getByText('Benutzer aktualisiert.', { exact: true }).waitFor();
     const edited = (await (await admin.send('/api/v1/users')).json()).find(u => u.username === 'ui-reader');
     assert.equal(edited.role, 'writer'); assert.equal(edited.disabled, true); assert.equal(edited.version, 2);
+    await page.locator('.settings-user summary').filter({ hasText: 'test-admin' }).click();
     await page.getByLabel('Rolle für test-admin').selectOption('reader');
     await page.getByRole('button', { name: 'Speichern test-admin' }).click();
     await page.getByText('Der letzte aktive Administrator kann nicht deaktiviert oder herabgestuft werden.').waitFor();

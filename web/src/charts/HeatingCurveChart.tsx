@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { EChartsOption, LineSeriesOption } from 'echarts';
 import { curveMarker, curveValue, type CurveValues } from '../heatingCurveMath';
 import { chartNumber } from './chartFormat';
-import { ChartFrame } from './ChartFrame';
+import { ChartFrame } from './LazyChartFrame';
 export function HeatingCurveChart({
   c,
   outside

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { CustomizableChart } from './CustomizableChart';
 import { downloadCsv } from './csvExport';
 import { t, text as localizeText } from "../i18n/core";
@@ -18,7 +19,7 @@ async function get<T>(url: string, signal: AbortSignal): Promise<T> {
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).title ?? 'Auswertung nicht verfügbar.');
   return response.json();
 }
-export function DailyEnergyPanel({ onSelect }: { onSelect: (range: TimeRange) => void }) {
+export const DailyEnergyPanel = memo(function DailyEnergyPanel({ onSelect }: { onSelect: (range: TimeRange) => void }) {
   const language = useLanguage();
   const currentYear = Number(new Intl.DateTimeFormat('en', {
     timeZone: 'Europe/Berlin',
@@ -91,4 +92,4 @@ export function DailyEnergyPanel({ onSelect }: { onSelect: (range: TimeRange) =>
       <details><summary>{t("Tagestabelle und Tagesauswahl")}</summary><div className="history-table-wrap"><table><thead><tr><th>{t("Tag")}</th><th>{t("Erfasst")}</th><th>{t("Tiefste Außentemperatur · °C")}</th><th>Ø {t("Außentemperatur")} · °C</th><th>{t("Abdeckung")}</th><th>{t("Status")}</th></tr></thead><tbody>{localizeText(energy.days.map(d => <tr key={d.date}><td><Button disabled={d.status === 'future'} onClick={() => selectDay(d.date)}>{localizeText(d.date)}</Button></td><td>{d.kwh === null ? localizeText('—') : localizeText(chartNumber(d.kwh)) + localizeText(' kWh')}</td><td>{d.minOutdoorTemperatureC == null ? localizeText('—') : localizeText(chartNumber(d.minOutdoorTemperatureC))}</td><td>{d.averageOutdoorTemperatureC == null ? localizeText("—") : localizeText(chartNumber(d.averageOutdoorTemperatureC))}</td><td>{localizeText(chartNumber(d.validSeconds / 3600))} / {localizeText(chartNumber(d.expectedSeconds / 3600))}{t(" h")}</td><td>{localizeText(dayStatus[d.status])}</td></tr>))}</tbody></table></div></details>
     </>}
     </section>;
-}
+});

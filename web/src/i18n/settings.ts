@@ -18,6 +18,7 @@ export const settingsEntries: Record<string, readonly [string, string, string, s
   'Broker credentials': ['Broker-Zugangsdaten','Broker credentials','Identifiants du courtier','Credenciales del servidor','Credenziali broker','Credenciais do broker'],
   'Keep existing credentials': ['Zugangsdaten beibehalten','Keep existing credentials','Conserver les identifiants','Conservar credenciales','Mantieni credenziali','Manter credenciais'],
   'No credentials': ['Keine Zugangsdaten','No credentials','Sans identifiants','Sin credenciales','Senza credenziali','Sem credenciais'],
+  'Choose new credentials or remove them for the changed broker.': ['Für den geänderten Broker neue Zugangsdaten setzen oder die bisherigen entfernen.', 'Choose new credentials or remove them for the changed broker.', 'Pour le courtier modifié, modifiez ou supprimez les identifiants.', 'Para el bróker modificado, cambie o elimine las credenciales.', 'Per il broker modificato, sostituisci o rimuovi le credenziali.', 'Altere ou remova as credenciais para o broker modificado.'],
   'Set new credentials': ['Neue Zugangsdaten setzen','Set new credentials','Définir les identifiants','Definir credenciales','Imposta credenziali','Definir credenciais'],
   'Remove credentials': ['Zugangsdaten entfernen','Remove credentials','Supprimer les identifiants','Eliminar credenciales','Rimuovi credenziali','Remover credenciais'],
   'Broker username': ['Broker-Benutzername','Broker username','Nom du courtier','Usuario del servidor','Utente broker','Utilizador do broker'],

@@ -109,6 +109,7 @@ test('Anlagenmodell is the first and initial view with actual telemetry and auto
   const navigation = page.getByRole('navigation');
   await expect(navigation.getByRole('button').first()).toHaveText('Anlagenmodell');
   await expect(navigation.getByRole('button', { name: 'Anlagenmodell', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('main', { name: 'Anlagenmodell' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Anlagenmodell', exact: true })).toBeVisible();
   await expect(page.locator('.plant-model #flow-value')).toHaveText('34,50 °C');
   await expect(page.locator('.plant-model #return-value')).toHaveText('30,00 °C');
@@ -209,6 +210,24 @@ test('settings system mock survives disposal of its setup request context', asyn
   expect((await (await systemResponse).json()).settingsEnabled).toBe(true);
   await page.getByRole('navigation').getByRole('button', { name: 'Einstellungen', exact: true }).click();
   await expect(page.getByLabel('Anlagenname', { exact: true })).toHaveValue('Test plant');
+});
+
+test('MQTT settings require a credential decision when changing brokers', async ({ page }) => {
+  await mockAdminSettings(page);
+  await page.route('**/api/v1/settings/mqtt', route => route.fulfill({ json: {
+    host: 'broker.invalid', port: 8883, prefix: 'cockpit_test', useTls: true,
+    credentialsConfigured: true, revision: 1
+  } }));
+  await page.goto('/');
+  await page.getByRole('navigation').getByRole('button', { name: 'Einstellungen', exact: true }).click();
+  await expect(page.locator('#content')).toBeFocused();
+  await page.getByRole('tab', { name: 'MQTT-Verbindung', exact: true }).click();
+  const form = page.locator('form').filter({ has: page.locator('input[value="cockpit_test"]') });
+  await form.getByLabel('Broker-Adresse', { exact: true }).fill('changed.invalid');
+  await expect(form.getByRole('alert')).toContainText('Zugangsdaten');
+  await expect(form.locator('button[type="submit"]')).toBeDisabled();
+  await form.locator('select').selectOption('clear');
+  await expect(form.locator('button[type="submit"]')).toBeEnabled();
 });
 
 test('MQTT settings save an explicit false for initially unspecified TLS', async ({ page }) => {
@@ -649,18 +668,32 @@ test('state timelines show stable colors and enum labels inside duration bars', 
   expect(errors).toEqual([]);
 });
 
-test('ECharts renders the maximum history response and disposes charts on navigation', async ({ page }, info) => {
-  const errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
+async function mockTemperatureHistory(page: import('./coverage-fixture').Page, count: number) {
   await page.route('**/api/v1/history?*', async route => {
     const q = new URL(route.request().url()).searchParams;
     const start = Date.parse(q.get('from')!);
-    const step = (Date.parse(q.get('to')!) - start) / 4000;
+    const step = (Date.parse(q.get('to')!) - start) / count;
     const keys = ['flowTemperature', 'returnTemperature', 'outsideTemperature', 'indoorTemperature', 'dhwTemperature'];
     await route.fulfill({ json: { from: q.get('from'), to: q.get('to'), bucketSeconds: step / 1000,
       series: keys.map((key, j) => ({ key, unit: '°C', source: 'simulator', aggregation: 'mean',
-        points: Array.from({ length: 4000 }, (_, i) => ({ time: new Date(start + i * step).toISOString(), value: 20 + j * 5 + Math.sin(i / 100), quality: 'valid', samples: 1 })) })) } });
+        points: Array.from({ length: count }, (_, i) => ({ time: new Date(start + i * step).toISOString(), value: 20 + j * 5 + Math.sin(i / 100), quality: 'valid', samples: 1 })) })) } });
   });
+}
+
+test('failed chart download leaves navigation usable', async ({ page }) => {
+  await mockTemperatureHistory(page, 10);
+  await page.route('**/assets/ChartFrame-*.js', route => route.abort());
+  await page.goto('/');
+  await openOverview(page);
+  await expect(page.getByRole('alert').getByRole('button', { name: 'Neu laden' }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Ereignisse', exact: true }).click();
+  await expect(page.getByRole('navigation')).toBeVisible();
+});
+
+test('ECharts renders the maximum history response and disposes charts on navigation', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await mockTemperatureHistory(page, 4000);
   const started = Date.now();
   await page.goto('/'); await openOverview(page);
   await expect(page.locator('.history-chart svg')).toBeVisible();
@@ -1332,18 +1365,18 @@ test('daily completeness hours default to twenty and update historical calendar 
   await page.getByRole('navigation').getByRole('button', { name: 'Einstellungen', exact: true }).click();
   const field = page.getByLabel('Tagesverlauf unvollständig ab', { exact: true });
   await expect(field).toHaveValue('20');
-  await field.fill('18');
+  await field.fill('18.5');
   await page.getByRole('button', { name: 'Einstellungen speichern', exact: true }).click();
-  await expect.poll(() => values.dailyCompletenessHours).toBe(18);
+  await expect.poll(() => values.dailyCompletenessHours).toBe(18.5);
   await page.reload();
   await page.getByRole('navigation').getByRole('button', { name: 'Einstellungen', exact: true }).click();
-  await expect(field).toHaveValue('18');
+  await expect(field).toHaveValue('18.5');
   await field.fill('22');
   await page.getByRole('button', { name: 'Neu laden / Verwerfen', exact: true }).click();
-  await expect(field).toHaveValue('18');
+  await expect(field).toHaveValue('18.5');
   await page.getByRole('button', { name: 'Verlauf', exact: true }).click();
   const daily = page.getByRole('region', { name: 'Tagesverbrauch', exact: true });
-  await expect(daily.getByText('Abgeschlossene Tage ab 18 h Abdeckung', { exact: false })).toBeVisible();
+  await expect(daily.getByText('Abgeschlossene Tage ab 18.5 h Abdeckung', { exact: false })).toBeVisible();
   await daily.getByText('Tagestabelle und Tagesauswahl', { exact: true }).click();
   await expect(daily.locator('tbody tr')).toContainText('Vollständig');
 });
@@ -1362,6 +1395,7 @@ for (const rememberMe of [false, true]) test(`login remember checkbox is explici
   await page.goto('/');
   const checkbox = page.getByRole('checkbox', { name: 'Auf diesem Gerät 30 Tage angemeldet bleiben', exact: true });
   await expect(checkbox).not.toBeChecked();
+  await expect(checkbox).toHaveAccessibleDescription(/sieben Tagen/);
   await page.getByLabel('Benutzername', { exact: true }).fill('simulation');
   await page.getByLabel('Passwort', { exact: true }).fill('isolated-test-password');
   if (rememberMe) await checkbox.check();

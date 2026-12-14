@@ -4,7 +4,7 @@ export function csvDocument(header: string[], rows: (string | number | null | un
   const cell = (value: string | number | null | undefined) => {
     if (value == null) return '';
     if (typeof value === 'number') return Number.isFinite(value) ? String(value).replace('.', ',') : '';
-    return '"' + (/^[=+\-@\t\r\n]/.test(value) ? "'" : '') + value.replaceAll('"', '""') + '"';
+    return '"' + (/^(?:[\t\r\n]|\s*[=+\-@＝＋－＠])/.test(value) ? "'" : '') + value.replaceAll('"', '""') + '"';
   };
   return '\uFEFF' + header.join(';') + '\r\n' + rows.map(row => row.map(cell).join(';')).join('\r\n') + '\r\n';
 }

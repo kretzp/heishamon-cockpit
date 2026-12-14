@@ -15,6 +15,8 @@ type Session = {
   role?: string;
   csrfToken?: string;
 };
+const RelayPermission = createContext(false);
+export const useRelayPermission = () => useContext(RelayPermission);
 const sessionChanged = 'cockpit-session-changed';
 const sessionInvalidated = 'cockpit-session-invalidated';
 const sessionUnavailableMessage = 'Anmeldedienst nicht erreichbar. Bitte erneut versuchen.';
@@ -28,6 +30,7 @@ export async function sessionFetch(input: RequestInfo | URL, init?: RequestInit)
   if (!sessionAvailable && !['GET', 'HEAD', 'OPTIONS'].includes(method)) throw Error(sessionUnavailableMessage);
   const response = await fetch(input, init);
   const url = input instanceof Request ? input.url : String(input);
+  if (response.ok && url.endsWith('/auth/login')) window.dispatchEvent(new Event(sessionChanged));
   if (response.status === 401 || url.endsWith('/auth/logout') && response.ok) {
     sessionAvailable = false;
     window.dispatchEvent(new Event(sessionInvalidated));
@@ -56,6 +59,10 @@ export function AccessGate({
       const next: Session = response.status === 401
         ? { loginRequired: true, authenticated: false }
         : await response.json();
+      if (!next || typeof next.loginRequired !== 'boolean' || typeof next.authenticated !== 'boolean' ||
+          (next.role != null && typeof next.role !== 'string') ||
+          (next.username != null && typeof next.username !== 'string') ||
+          (next.csrfToken != null && typeof next.csrfToken !== 'string')) throw Error(sessionUnavailableMessage);
       if (check === latestSessionCheck.current) {
         sessionAvailable = !next.loginRequired || next.authenticated;
         setSession(next);
@@ -144,7 +151,8 @@ export function AccessGate({
       }}>
         <label>{t("Benutzername")}<Input autoFocus autoComplete="username" required maxLength={64} value={username} onChange={e => setUsername(e.target.value)} /></label>
         <label>{t("Passwort")}<Input type="password" autoComplete="current-password" required maxLength={128} value={password} onChange={e => setPassword(e.target.value)} /></label>
-        <label className="remember-login"><Input type="checkbox" checked={rememberMe} disabled={busy} onChange={e => setRememberMe(e.target.checked)} /><span>{t('Auf diesem Gerät 30 Tage angemeldet bleiben')}</span></label>
+        <label className="remember-login"><Input type="checkbox" aria-describedby="remember-expiry" checked={rememberMe} disabled={busy} onChange={e => setRememberMe(e.target.checked)} /><span>{t('Auf diesem Gerät 30 Tage angemeldet bleiben')}</span></label>
+        <small id="remember-expiry">{t("Nach sieben Tagen ohne Aktivität ist eine neue Anmeldung erforderlich.")}</small>
         <Button className="primary" disabled={busy}>{busy ? localizeText('Anmeldung läuft …') : localizeText('Anmelden')}</Button>
       </form> : <><p role="status">{t("Zugang wird geprüft.")}</p><Button disabled={busy} onClick={() => {
           setError('');
@@ -163,6 +171,8 @@ export function AccessGate({
       <span>{localizeText(sessionUnavailableMessage)}</span>
       <Button disabled={busy} onClick={() => void refresh().catch(() => {})}>{t("Erneut versuchen")}</Button>
     </div>}
-    <div className="session-content" inert={sessionUnavailable}>{localizeText(children)}</div>
+    <RelayPermission.Provider value={!sessionUnavailable && session.authenticated && (session.role === 'admin' || session.role === 'writer')}>
+      <div className="session-content" inert={sessionUnavailable}>{localizeText(children)}</div>
+    </RelayPermission.Provider>
   </AccountMenuContext.Provider>;
 }

@@ -45,7 +45,8 @@ test('admin changes control immediately and writer controls only the simulator',
     browser=await chromium.launch({channel:'chromium',headless:true});const page=await browser.newPage();await page.goto(origin);
     await page.getByLabel('Benutzername',{exact:true}).fill('operator');await page.getByLabel('Passwort',{exact:true}).fill(password);await page.getByRole('button',{name:'Anmelden',exact:true}).click();
     await page.getByRole('button',{name:'Einstellungen',exact:true}).click();
-    await page.getByLabel('Steuerungsmodus').selectOption('enabled');await page.getByLabel('Geräteprofil').selectOption('aquarea-l-wh-wdg');
+    await page.getByRole('tab', { name: 'Steuerung & Relais' }).click();
+    await page.getByRole('radio', { name: /Steuerung aktivieren/ }).check();
     await page.getByLabel('Ich habe geprüft, dass Wärmepumpe und Installation diesem Profil entsprechen.').check();
     await page.getByLabel('Ich habe andere Steuerungen geprüft und vermeide widersprüchliche Änderungen.').check();
     await page.getByRole('button',{name:'Steuerungseinstellungen speichern'}).click();await page.getByText('Steuerungseinstellungen gespeichert.').waitFor();

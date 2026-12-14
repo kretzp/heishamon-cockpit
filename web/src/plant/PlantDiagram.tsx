@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { PlantHousing } from './PlantHousingSvg';
 import { t } from '../i18n/core';
-import { draw, layout, type ResolvedProfile } from './plantHousing';
+import { layout, type ResolvedProfile } from './plantHousing';
 import type { PlantConfiguration, derivePlantState } from './plantModelState';
 function HeatingSurface({ type, y, inletX, inletY, outletY }: { type: 'floor' | 'radiator'; y: number; inletX: number; inletY: number; outletY: number }) {
   let surface = `M822 ${y} H918 V${y+14} H822 V${y+28} H918 V${y+42} H822 V${y+56} H918`;
@@ -26,7 +26,6 @@ function HeatingSurface({ type, y, inletX, inletY, outletY }: { type: 'floor' | 
   </g>;
 }
 export function PlantDiagram({ profile, config, plant, reading }: { profile: ResolvedProfile; config: PlantConfiguration; plant: ReturnType<typeof derivePlantState>; reading: (key: string) => string }) {
-  const housingMarkup = useMemo(() => ({ __html: draw(profile) }), [profile.signature, profile.family]);
   const geometry = layout(profile);
   const heaterHousing = geometry.indoor ?? geometry.outdoor;
   const heaterLabel = `${t('Heizstab')}: ${t(plant.heaterState === 1 ? 'Ein' : 'Aus')}`;
@@ -49,7 +48,7 @@ export function PlantDiagram({ profile, config, plant, reading }: { profile: Res
 <path className="flow hot dhw-path" d="M300 205 H430"/><path className="flow cold dhw-path" d="M635 325 H300"/>
 <path className="pipe cold" d={heatingReturn}/><path className="flow cold heating-path reverse" d={heatingReturn}/>
 {config.tank && <g id="plant-dhw-pipes"><path className="pipe hot" d="M430 205 V470 H490"/><path className="flow hot dhw-path" d="M430 205 V470 H490"/><path className="pipe cold" d="M565 408 H635 V325"/><path className="flow cold dhw-path" d="M565 408 H635 V325"/></g>}
-<g id="plant-outdoor"><g dangerouslySetInnerHTML={housingMarkup} /><text id="housing-title" x="40" y="70" className="component-title">{t(profile.type === "aio" ? "All-in-One" : profile.type === "wall" ? "Split-System" : profile.known ? "Monoblock" : "Modell unbekannt")}</text><text x="70" y="391" className="muted-svg">{t("Außenluft")}</text><text id="outdoor-value" x="70" y="420" className="reading">{reading("outsideTemperature")}</text><text x="200" y="391" className="muted-svg">{t("Verdichter")}</text><text id="frequency-value" x="200" y="420" className="reading">{reading("compressorFrequency")}</text></g>
+<g id="plant-outdoor"><PlantHousing profile={profile} /><text id="housing-title" x="40" y="70" className="component-title">{t(profile.type === "aio" ? "All-in-One" : profile.type === "wall" ? "Split-System" : profile.known ? "Monoblock" : "Modell unbekannt")}</text><text x="70" y="391" className="muted-svg">{t("Außenluft")}</text><text id="outdoor-value" x="70" y="420" className="reading">{reading("outsideTemperature")}</text><text x="200" y="391" className="muted-svg">{t("Verdichter")}</text><text id="frequency-value" x="200" y="420" className="reading">{reading("compressorFrequency")}</text></g>
 {config.sensors && <g className="sensor-labels"><text x="307" y="132" className="muted-svg">{t("VORLAUF")}</text><text id="flow-value" x="307" y="157" className="reading hot-text">{reading("flowTemperature")}</text><text id="flow-target-value" x="307" y="182" className="muted-svg">{t("Vorlauf-Soll (Anlage)")}: {reading("mainTargetTemperature")}</text><text x="310" y="357" className="muted-svg">{t("RÜCKLAUF")}</text><text id="return-value" x="310" y="383" className="reading cold-text">{reading("returnTemperature")}</text></g>}
 <text id="flow-rate" x="345" y="280" className="muted-svg">{reading("waterFlow")}</text>
 <circle className="equipment" cx="430" cy="205" r="13"/><path id="valve-arrow" d={plant.valve === 1 ? "M430 197 V213" : "M422 205 H438"} stroke="var(--orange)" strokeWidth="4"/><text x="454" y="249" className="tiny">{t("3-WEGE-VENTIL")}</text>

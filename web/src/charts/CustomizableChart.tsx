@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
-import { ChartFrame } from './ChartFrame';
+import { ChartFrame } from './LazyChartFrame';
 import { ChartSettings } from './ChartSettings';
 import { readPreferences, type Preferences } from './metricChartOptions';
 import { chartPreferencesChanged } from './useChartPreferences';

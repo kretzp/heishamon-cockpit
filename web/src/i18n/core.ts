@@ -50,4 +50,5 @@ export function t(source: string, values: readonly unknown[] = []): string {
   return result.replace(/\{(\d+)\}/g, (placeholder, index: string) => values[Number(index)] === undefined ? placeholder : String(values[Number(index)]));
 }
 /** Translate string-valued display expressions while retaining React nodes and numbers. */
-export function text<T>(value: T): T { return (typeof value === 'string' ? t(value) : value) as T; }
+export function text<T>(value: T): T extends string ? string : T;
+export function text(value: unknown): unknown { return typeof value === 'string' ? t(value) : value; }

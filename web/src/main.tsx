@@ -11,7 +11,7 @@ import { useLanguage } from "./i18n/Language";
 import { Card } from './components/ui/card';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
-import { AccessGate, AccountMenu } from './Access';
+import { AccessGate, AccountMenu, useRelayPermission } from './Access';
 import { sessionFetch } from './Access';
 import { SettingsPanel } from './Settings';
 import { DiagnosticsPanel } from './Diagnostics';
@@ -243,7 +243,7 @@ function App() {
   }
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [system, setSystem] = useState<System | null>(null);
-  const [canSwitchRelays, setCanSwitchRelays] = useState(false);
+  const canSwitchRelays = useRelayPermission();
   const [transport, setTransport] = useState(false);
   const [now, setNow] = useState(Date.now());
   const dallasValues = snapshot?.values.filter(isDallasValue) ?? [];
@@ -271,17 +271,16 @@ function App() {
       received.current = Date.now();
       setSnapshot(old => !old || old.instanceId !== next.instanceId || next.revision > old.revision ? next : old);
     };
+    let lastRefresh = 0;
     const refresh = async () => {
+      const currentRefresh = ++lastRefresh;
       const responses = await Promise.all(['/api/v1/system', '/api/v1/snapshot'].map(url => sessionFetch(url, {
         signal: abort.signal,
         cache: 'no-store'
       })));
       if (responses.some(r => !r.ok)) throw new Error('Snapshot unavailable');
-      const authResponse = await sessionFetch('/api/v1/auth/session', { signal: abort.signal, cache: 'no-store' });
-      const auth = authResponse.ok ? await authResponse.json() : null;
-      if (!disposed) setCanSwitchRelays(auth?.authenticated === true && ['admin', 'writer'].includes(auth?.role));
       const [sys, next] = await Promise.all(responses.map(r => r.json()));
-      if (!disposed) {
+      if (!disposed && currentRefresh === lastRefresh) {
         setSystem(sys);
         accept(next);
       }
@@ -319,7 +318,20 @@ function App() {
       }
     };
     void connect();
-    const refreshSystem = () => { void refresh().catch(() => setTransport(false)); };
+    let retry: number | undefined;
+    let generation = 0;
+    const refreshSystem = () => {
+      window.clearTimeout(retry);
+      const request = ++generation;
+      const attempt = async (remaining: number) => {
+        try { await refresh(); }
+        catch {
+          if (!disposed && request === generation && remaining > 0)
+            retry = window.setTimeout(() => void attempt(remaining - 1), 1500);
+        }
+      };
+      void attempt(2);
+    };
     window.addEventListener('cockpit-control-changed', refreshSystem);
     window.addEventListener('cockpit-power-changed', refreshSystem);
     const tick = setInterval(() => {
@@ -329,6 +341,7 @@ function App() {
     return () => {
       disposed = true;
       abort.abort();
+      window.clearTimeout(retry);
       clearInterval(tick);
       window.removeEventListener('cockpit-control-changed', refreshSystem);
       window.removeEventListener('cockpit-power-changed', refreshSystem);
@@ -415,7 +428,7 @@ function App() {
       {tab === 'Übersicht' && !editingOrder && <Button className="metric-chart-open" aria-label={localizeText(`${labels[key]} – Diagramm öffnen`)} onClick={() => setChartKey(key)} />}
     </article></Card>;
   }
-  const controlContents: Record<string, React.ReactNode> = {
+  const controlContents: Record<string, React.ReactNode> = tab === 'Steuerung' ? {
     mode: <><h2>{t("Betriebsart")}</h2>{localizeText(card('operatingMode', 'compact'))}</>,
     indoor: <><h2>{t("Innen")}</h2>{localizeText(card('indoorTargetTemperature', 'compact'))}{localizeText(card('indoorTemperature', 'compact'))}<p className="field-note">{t("Raumsollwert für Heizen, Zone 1. Nur bei bestätigter Raumregelung verfügbar.")}</p></>,
     dhw: <><h2>{t("Warmwasser")}</h2>{localizeText(card('dhwTargetTemperature', 'compact'))}{localizeText(card('dhwTemperature', 'compact'))}{localizeText(card('dhwHeatDelta', 'compact'))}</>,
@@ -423,7 +436,7 @@ function App() {
     quietModePriority: <><h2>{t('Flüsterpriorität')}</h2>{localizeText(card('quietModePriority', 'compact'))}</>,
     heatingRegulation: <><h2>{t('Heizungsregelung')}</h2>{localizeText(card('heatingRegulation', 'compact'))}</>,
     sterilization: <><h2>{t("Sterilisation")}</h2>{localizeText(card('sterilizationState', 'compact'))}{localizeText(card('sterilizationTemperature', 'compact'))}{localizeText(card('sterilizationMaxTime', 'compact'))}<p className="field-note">{t("Temperatur, maximale Dauer und einmaligen Start unten in der Anlagensteuerung wählen. SET49/SET50 sind experimentell. „Aktiv“ bestätigt keinen abgeschlossenen Zyklus.")}</p></>
-  };
+  } : {};
   const connections = <section className="connections" aria-label={t("Verbindungen und Datenqualität")}>
     <div><span>{t("Browser ↔ Backend")}</span><strong><i className={live ? 'dot online' : 'dot'} />{live ? localizeText('Verbunden') : localizeText('Unterbrochen')}</strong></div>
     <div><span>{t("Brokerverbindung")}{system?.source === 'simulator' ? localizeText(' (simuliert)') : localizeText('')}</span><strong>{!live ? localizeText('Unbekannt') : snapshot?.brokerConnected ? localizeText('Verbunden') : localizeText('Getrennt')}</strong></div>
@@ -440,10 +453,11 @@ function App() {
     </header>
     <aside className="navigation" ref={navigationRef}><Brand plantName={system?.plantName} /><nav aria-label={t("Hauptnavigation")}>{localizeText(tabs.map((name, i) => (name === 'Dallas-1-Wire' && !hasDallasValues || name === 'Diagnose' && !diagnosticsVisible) ? null : <Button key={name} onClick={() => {
           setTab(name);
+          if (tab !== name) requestAnimationFrame(() => document.getElementById('content')?.focus({ preventScroll: true }));
           if (name === 'Diagnose') setDiagnosticsVisit(value => value + 1);
           setEditingOrder(false);
         }} aria-current={tab === name ? 'page' : undefined}><Icon name={tabIcons[i]} />{localizeText(name)}{name === 'Diagnose' ? ' - beta' : ''}</Button>))}<AccountMenu /></nav><p className="sidebar-note"><Icon name="lock" /> {liveControl ? localizeText('Anlagensteuerung') : curveControl ? localizeText('Heizkurvensteuerung') : liveTest ? localizeText('Begrenzter Live-Test') : simulatorControl ? localizeText('Simulatorbetrieb') : localizeText('Lesender Betrieb')}</p></aside>
-    <main id="content" tabIndex={-1}>
+    <main id="content" tabIndex={-1} aria-label={localizeText(tab)}>
       {chartKey && <Suspense fallback={<p role="status">{t("Diagramm wird geöffnet …")}</p>}><MetricChartDialog key={chartKey} metricKey={plantChart ? chartKey : indoorTemperatureKey(mqttTemperature, chartKey)} label={chartLabel} companion={chartCompanion} fromPlantModel={plantChart} onClose={() => setChartKey(null)} /></Suspense>}
       <div className="page-heading"><div className="page-heading-row"><h1 className="page-title">{localizeText(tab)}{tab === 'Diagnose' ? ' - beta' : ''}</h1>{(tab === 'Übersicht' || tab === 'Steuerung' || tab === 'Dallas-1-Wire') && <Button aria-pressed={editingOrder} onClick={() => setEditingOrder(!editingOrder)}>{editingOrder ? localizeText('Anordnung fertig') : localizeText('Kacheln anordnen')}</Button>}</div><p>{t("Version ")}{localizeText(system?.appVersion) ?? localizeText('—')} · {system ? system.source === 'simulator' ? localizeText('Simulatordaten') : system.readOnly ? localizeText('Lokaler Lesebetrieb') : localizeText('Lokaler Bedienbetrieb') : localizeText('Datenquelle wird geladen …')}</p></div>
       <div className="simulation" role="status"><Icon name="info" />{system?.source === 'simulator' ? localizeText('SIMULATION · Alle Messwerte und Verbindungszustände sind simuliert.') : system?.source === 'mqtt' ? liveControl ? localizeText('MQTT · Heizkurve und Warmwassersteuerung verfügbar') : curveControl ? localizeText('MQTT · Heizkurvensteuerung verfügbar') : localizeText('MQTT · Lesender Betrieb') : localizeText('Datenquelle wird geladen …')}</div>

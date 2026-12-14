@@ -8,9 +8,17 @@ import { createServer } from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import { createTestUsers } from './test-user-fixture.mjs';
 
+test('HTTPS with login validates the isolated simulator certificate', { timeout: 60000 }, async () => {
+  await verifyLogin('127.0.0.1', '127.0.0.1');
+});
+
 test('HTTPS with login is reachable via a non-loopback local address', { timeout: 60000 }, async () => {
   const address = Object.values(networkInterfaces()).flat().find(item => item?.family === 'IPv4' && !item.internal)?.address;
   assert.ok(address, 'A non-loopback IPv4 address is required for this test');
+  await verifyLogin(address, '0.0.0.0');
+});
+
+async function verifyLogin(address, listenAddress) {
   const openssl = process.platform === 'win32' && existsSync('C:/Program Files/Git/usr/bin/openssl.exe') ? 'C:/Program Files/Git/usr/bin/openssl.exe' : 'openssl';
   const dir = mkdtempSync(join(tmpdir(), 'cockpit-network-')); mkdirSync(join(dir, 'data'));
   let child;
@@ -21,7 +29,7 @@ test('HTTPS with login is reachable via a non-loopback local address', { timeout
     run(['pkcs12', '-export', '-out', 'data/localhost.pfx', '-inkey', 'key.pem', '-in', 'cert.pem', '-passout', 'pass:']);
     const users = join(dir, 'users.db'); const password = 'network-test-password'; createTestUsers(users, password);
     const socket = createServer(); await new Promise(r => socket.listen(0, '127.0.0.1', r)); const port = socket.address().port; await new Promise(r => socket.close(r));
-    const env = { ...process.env, Source: 'simulator', Simulator__Scenario: 'normal', Access__LocalHttps: 'true', Access__ListenAddress: '0.0.0.0', Access__RequireLogin: 'true', Access__DatabasePath: users, Settings__Enabled: 'true', LocalPort: String(port), History__Path: join(dir, 'history.db'), AllowedHosts: '*' };
+    const env = { ...process.env, Source: 'simulator', Simulator__Scenario: 'normal', Access__LocalHttps: 'true', Access__ListenAddress: listenAddress, Access__RequireLogin: 'true', Access__DatabasePath: users, Settings__Enabled: 'true', LocalPort: String(port), History__Path: join(dir, 'history.db'), AllowedHosts: '*' };
     child = spawn('dotnet', [resolve('../src/Cockpit.Web/bin/Debug/net10.0/Cockpit.Web.dll')], { cwd: dir, env, stdio: 'ignore', windowsHide: true });
     // Trust only this fixture's certificate, retaining chain and hostname validation.
     const ca = readFileSync(join(dir, 'cert.pem'));
@@ -60,7 +68,7 @@ test('HTTPS with login is reachable via a non-loopback local address', { timeout
     if (child && child.exitCode === null && child.signalCode === null) { child.kill(); await new Promise(r => child.once('exit', r)); }
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}
 
 test('network binding refuses configurations without HTTPS or login', () => {
   const assembly = resolve('../src/Cockpit.Web/bin/Debug/net10.0/Cockpit.Web.dll');

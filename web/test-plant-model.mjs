@@ -7,12 +7,21 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { transformSync } from 'rolldown/experimental';
 
-const diagramSource = readFileSync(new URL('./src/plant/PlantDiagram.tsx', import.meta.url), 'utf8')
-  .replace("'react'", JSON.stringify(import.meta.resolve('react')))
-  .replace("'../i18n/core'", JSON.stringify(new URL('./src/i18n/core.ts', import.meta.url).href))
-  .replace("'./plantHousing'", JSON.stringify(new URL('./src/plant/plantHousing.ts', import.meta.url).href));
-const diagramJs = transformSync('PlantDiagram.tsx', diagramSource, { jsx: { runtime: 'classic' } }).code;
-const { PlantDiagram } = await import(`data:text/javascript;base64,${Buffer.from(`import React from ${JSON.stringify(import.meta.resolve('react'))};\n${diagramJs}`).toString('base64')}`);
+function componentModule(name, imports = {}) {
+  let source = readFileSync(new URL(`./src/plant/${name}.tsx`, import.meta.url), 'utf8');
+  for (const [path, url] of Object.entries({
+    react: import.meta.resolve('react'),
+    '../i18n/core': new URL('./src/i18n/core.ts', import.meta.url).href,
+    './plantHousing': new URL('./src/plant/plantHousing.ts', import.meta.url).href,
+    ...imports
+  })) source = source.replace(`'${path}'`, JSON.stringify(url));
+  const js = transformSync(`${name}.tsx`, source, { jsx: { runtime: 'classic' } }).code;
+  const module = `import React from ${JSON.stringify(import.meta.resolve('react'))};\n${js}`;
+  return `data:text/javascript;base64,${Buffer.from(module).toString('base64')}`;
+}
+const { PlantDiagram } = await import(componentModule('PlantDiagram', {
+  './PlantHousingSvg': componentModule('PlantHousingSvg')
+}));
 
 const now = Date.now();
 const value = (key, number, quality = 'valid') => ({ key, value: number, quality, unit: '', receivedAtUtc: new Date(now).toISOString(), retained: false });

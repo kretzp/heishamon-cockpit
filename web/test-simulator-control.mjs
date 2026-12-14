@@ -11,7 +11,7 @@ const work = fs.mkdtempSync(path.join(root, '.cache/m3a-test-'));
 const password = randomBytes(24).toString('hex');
 const salt = randomBytes(16);
 const hash = ['pbkdf2-sha256','600000',salt.toString('base64'),pbkdf2Sync(password,salt,600000,32,'sha256').toString('base64')].join('$');
-const dll = path.join(root,'src/Cockpit.Web/bin/'+(process.env.COCKPIT_TEST_CONFIGURATION || 'M3Check')+'/net10.0/Cockpit.Web.dll');
+const dll = path.join(root,'src/Cockpit.Web/bin/'+(process.env.COCKPIT_TEST_CONFIGURATION || 'Debug')+'/net10.0/Cockpit.Web.dll');
 let browser;
 const processes = [];
 async function port() { const server = net.createServer(); await new Promise(r => server.listen(0,'127.0.0.1',r)); const p=server.address().port; await new Promise(r=>server.close(r)); return p; }

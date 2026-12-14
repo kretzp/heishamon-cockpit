@@ -42,6 +42,41 @@ type Session = {
   csrfToken: string;
 };
 type UserAccount = { username: string; role: string; disabled: boolean; version: number };
+function object(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function validPowerInput(value: unknown) {
+  return value == null || (object(value) && typeof value.topic === 'string' && typeof value.payloadPath === 'string');
+}
+
+function validValues(value: unknown) {
+  if (!object(value) || typeof value.plantName !== 'string' || !Number.isInteger(value.retentionDays) ||
+      !Number.isInteger(value.revision)) return false;
+  const power = value.alternativePower;
+  const hours = value.dailyCompletenessHours;
+  return (hours == null || (typeof hours === 'number' && hours >= 1 && hours <= 24)) &&
+    [value.sampleSeconds, value.csvMaxRows].every(v => v == null || Number.isInteger(v)) &&
+    (value.enableRelaySwitching === undefined || typeof value.enableRelaySwitching === 'boolean') &&
+    (power == null || (object(power) && typeof power.enabled === 'boolean' &&
+      validPowerInput(power.heatpump) && validPowerInput(power.heater)));
+}
+
+function validResponse(url: string, value: unknown, writing: boolean) {
+  if (url === 'settings') return writing ? validValues(value) : object(value) && validValues(value.values) &&
+    typeof value.enabled === 'boolean' && typeof value.source === 'string' && Number.isInteger(value.sampleSeconds) &&
+    Number.isInteger(value.activeRetentionDays) && typeof value.restartRequired === 'boolean';
+  if (url === 'auth/session') return object(value) && typeof value.authenticated === 'boolean' &&
+    (value.loginRequired === undefined || typeof value.loginRequired === 'boolean') &&
+    (value.username == null || typeof value.username === 'string') &&
+    (value.role == null || typeof value.role === 'string') &&
+    (value.csrfToken == null || typeof value.csrfToken === 'string');
+  if (url === 'users' && !writing) return Array.isArray(value) && value.every(user => object(user) &&
+    typeof user.username === 'string' && typeof user.role === 'string' && typeof user.disabled === 'boolean' &&
+    Number.isInteger(user.version));
+  return true;
+}
+
 const errors: Record<string, string> = {
   invalid_csv_max_rows: 'Bitte eine ganze Zahl zwischen 1.000 und 100.000.000 eingeben.',
   invalid_sample_seconds: 'Bitte ein ganzzahliges Intervall von 5 bis 300 Sekunden wählen, das einen Tag ohne Rest teilt.',
@@ -106,7 +141,9 @@ export function SettingsPanel({
       const p = await response.json().catch(() => ({}));
       throw Error(({ invalid_daily_completeness_hours: t("Bitte eine Stundenzahl zwischen 1 und 24 eingeben."), invalid_power_topic: t("Ungültiges MQTT-Topic. Ein exaktes Topic ohne Platzhalter ist erforderlich."), invalid_power_path: t("Ungültiger Payload-Pfad. Erlaubt sind JSON-Objektfelder und Arrayindizes."), invalid_power_settings: t("Ungültige alternative Leistungsdaten.") } as Record<string, string>)[p.errorCode] ?? errors[p.errorCode] ?? (response.status === 401 ? 'Anmeldung erforderlich oder Zugangsdaten ungültig.' : response.status === 403 ? 'Bedienerrechte erforderlich.' : 'Anfrage fehlgeschlagen.'));
     }
-    return response.status === 204 ? null : response.json();
+    const result = response.status === 204 ? null : await response.json();
+    if (!validResponse(url, result, body !== undefined)) throw new Error(t('Anfrage fehlgeschlagen.'));
+    return result;
   }
   async function load() {
     const c: Config = await json('settings');
@@ -272,7 +309,7 @@ export function SettingsPanel({
               </form></details>
             </div>
           </section>}
-          {enabled && !session?.loginRequired && <section className="panel settings-panel"><SettingsHeader title={t('Zugang')} /><div className="settings-panel-body">{session?.authenticated ? <p>{t('Angemeldet: ')}{session.username} · {localizeText(session.role)} <Button disabled={busy} onClick={() => void act(async () => { await json('auth/logout', {}); await load(); })}>{t('Abmelden')}</Button></p> : <form onSubmit={e => { e.preventDefault(); void act(async () => { await json('auth/login', { username, password }); setPassword(''); await load(); }); }}><div className="settings-field-grid"><label className="settings-field">{t('Benutzername')}<Input autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label><label className="settings-field">{t('Passwort')}<Input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label></div><Button disabled={busy || !session}>{t('Anmelden')}</Button></form>}</div></section>}
+          {enabled && !session?.loginRequired && <section className="panel settings-panel"><SettingsHeader title={t('Zugang')} /><div className="settings-panel-body">{session?.authenticated ? <p>{t('Angemeldet: ')}{session.username} · {localizeText(session.role)} <Button disabled={busy} onClick={() => void act(async () => { await json('auth/logout', {}); await load(); })}>{t('Abmelden')}</Button></p> : <form onSubmit={e => { e.preventDefault(); void act(async () => { try { await json('auth/login', { username, password }); } finally { setPassword(''); } await load(); }); }}><div className="settings-field-grid"><label className="settings-field">{t('Benutzername')}<Input autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label><label className="settings-field">{t('Passwort')}<Input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label></div><Button disabled={busy || !session}>{t('Anmelden')}</Button></form>}</div></section>}
           <section className="panel settings-storage"><h2>{t('Zugriff & Sicherheit')}</h2><p className="settings-help">{t('Bediener-Anmeldung mit 30 Minuten Sitzungsdauer. Änderungen an Einstellungen benötigen Bedienerrechte.')}</p></section>
         </section>
       </div>

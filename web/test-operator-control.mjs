@@ -37,7 +37,7 @@ async function stop(child) { if(child.exitCode!==null || child.signalCode!==null
 async function waitState(api,id,expected) { for(let i=0;i<100;i++){const r=await(await api.get('/api/v1/heating-curve/commands/'+id)).json();if(r.state===expected)return r;await new Promise(r=>setTimeout(r,250));}throw Error('Expected '+expected); }
 try {
  const host=await start('combined');const api=await request.newContext({baseURL:host.origin});
- const system=await(await api.get('/api/v1/system')).json();assert.equal(system.appVersion,'0.8.3');assert.ok(system.capabilities.includes('heatingCurveCommands'));assert.ok(system.capabilities.includes('simulatorCommands'));
+ const system=await(await api.get('/api/v1/system')).json();assert.equal(system.appVersion,JSON.parse(fs.readFileSync(path.join(root,'web/package.json'),'utf8')).version);assert.ok(system.capabilities.includes('heatingCurveCommands'));assert.ok(system.capabilities.includes('simulatorCommands'));
  assert.equal((await api.get('/api/v1/commands')).status(),401);assert.equal((await api.get('/api/v1/heating-curve/commands')).status(),401);
  const token=await login(api);const headers={'X-CSRF-TOKEN':token};
  const sc=await(await api.get('/api/v1/commands/context?commandType=setDhwHeatDelta')).json();
@@ -109,10 +109,15 @@ try {
    await page.screenshot({path:path.join(work,type+'-mobile.png'),fullPage:true});await stop(extended.child);
  }
  const brokerPort=await port();
- const live=await start('staging',{Source:'mqtt',LiveControl__ProfileConfirmed:'true',LiveControl__AllowSharedCredentials:'true',Mqtt__IsolatedTestBroker:'true',Mqtt__LiveReadOnly:'false',Mqtt__Host:'127.0.0.1',Mqtt__Port:String(brokerPort),Mqtt__Username:'isolated-reader',Mqtt__Password:password});
- const check=await request.newContext({baseURL:live.origin});const ls=await(await check.get('/api/v1/system')).json();assert.equal(ls.liveControlArmed,false);assert.ok(ls.capabilities.includes('liveCommands'));
- const lt=await login(check);const ctx=await(await check.get('/api/v1/commands/context?commandType=setDhwHeatDelta')).json();assert.equal(ctx.source,'mqtt');assert.equal(ctx.available,false);assert.equal(ctx.minimum,-12);assert.equal(ctx.maximum,-2);assert.equal(ctx.remainingSends,null);
- await page.goto(live.origin);await page.getByRole('button',{name:'Steuerung',exact:true}).click();await page.getByRole('heading',{name:'Anlagensteuerung',exact:true}).waitFor();assert.ok(!(await page.locator('main').innerText()).includes('SIMULATION'));await page.screenshot({path:path.join(work,'live-control.png'),fullPage:true});
+ const live=await start('staging',{Source:'mqtt',Access__RequireLogin:'true',LiveControl__ProfileConfirmed:'true',LiveControl__AllowSharedCredentials:'true',Mqtt__IsolatedTestBroker:'true',Mqtt__LiveReadOnly:'false',Mqtt__Host:'127.0.0.1',Mqtt__Port:String(brokerPort),Mqtt__Username:'isolated-reader',Mqtt__Password:password});
+ const check=await request.newContext({baseURL:live.origin});assert.equal((await check.get('/api/v1/system')).status(),401);
+ await login(check);const ls=await(await check.get('/api/v1/system')).json();assert.equal(ls.liveControlArmed,false);assert.ok(ls.capabilities.includes('liveCommands'));
+ const ctx=await(await check.get('/api/v1/commands/context?commandType=setDhwHeatDelta')).json();assert.equal(ctx.source,'mqtt');assert.equal(ctx.available,false);assert.equal(ctx.minimum,-12);assert.equal(ctx.maximum,-2);assert.equal(ctx.remainingSends,null);
+ await page.goto(live.origin);
+ await page.getByLabel('Benutzername',{exact:true}).fill('operator');
+ await page.getByLabel('Passwort',{exact:true}).fill(password);
+ await page.getByRole('button',{name:'Anmelden',exact:true}).click();
+ await page.getByRole('button',{name:'Steuerung',exact:true}).click();await page.getByRole('heading',{name:'Anlagensteuerung',exact:true}).waitFor();assert.ok(!(await page.locator('main').innerText()).includes('SIMULATION'));await page.screenshot({path:path.join(work,'live-control.png'),fullPage:true});
  await check.dispose();await stop(live.child);
  console.log('Combined control and sterilization: auth, roles, CSRF, reservation, readback, explicit start confirmation, active status, shared login and staged live UI passed. '+work);
 } finally {if(browser)await browser.close();for(const p of processes)await stop(p);}

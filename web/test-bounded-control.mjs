@@ -11,7 +11,7 @@ const work = fs.mkdtempSync(path.join(root, '.cache/m3b-test-'));
 const password = randomBytes(24).toString('hex');
 const salt = randomBytes(16);
 const hash = ['pbkdf2-sha256','600000',salt.toString('base64'),pbkdf2Sync(password,salt,600000,32,'sha256').toString('base64')].join('$');
-const dll = path.join(root,'src/Cockpit.Web/bin/'+(process.env.COCKPIT_TEST_CONFIGURATION || 'M3Check')+'/net10.0/Cockpit.Web.dll');
+const dll = path.join(root,'src/Cockpit.Web/bin/'+(process.env.COCKPIT_TEST_CONFIGURATION || 'Debug')+'/net10.0/Cockpit.Web.dll');
 let browser;
 const processes = [];
 async function port() { const server = net.createServer(); await new Promise(r => server.listen(0,'127.0.0.1',r)); const p=server.address().port; await new Promise(r=>server.close(r)); return p; }
@@ -46,13 +46,15 @@ try {
   // Reserve then close a local port: these HTTP/UI checks deliberately have no broker.
   // The real transport is covered separately by BoundedMqttTests with its own loopback broker.
   const brokerPort=await port();
-  const config={Source:'mqtt',Control__Enabled:'false',LiveTest__Enabled:'true',LiveTest__Username:'isolated-writer',LiveTest__Password:password,
+  const config={Source:'mqtt',Access__RequireLogin:'true',Control__Enabled:'false',LiveTest__Enabled:'true',LiveTest__Username:'isolated-writer',LiveTest__Password:password,
     LiveTest__ExpiresUtc:new Date(Date.now()+1800000).toISOString(),Mqtt__IsolatedTestBroker:'true',Mqtt__LiveReadOnly:'false',Mqtt__Host:'127.0.0.1',Mqtt__Port:String(brokerPort),Mqtt__Username:'isolated-reader'};
   const host=await start('bounded',config); const api=await request.newContext({baseURL:host.origin});
-  const system=await (await api.get('/api/v1/system')).json();assert.equal(system.readOnly,false);assert.ok(system.capabilities.includes('boundedLiveTest'));
+  assert.equal((await api.get('/api/v1/system')).status(),401);
   assert.equal((await api.get('/api/v1/commands')).status(),401);
   assert.equal((await api.post('/api/v1/auth/login',{data:{username:'operator',password}})).status(),400);
-  const token=await login(api);const context=await (await api.get('/api/v1/commands/context?commandType=setDhwTemperature')).json();
+  const token=await login(api);
+  const system=await (await api.get('/api/v1/system')).json();assert.equal(system.readOnly,false);assert.ok(system.capabilities.includes('boundedLiveTest'));
+  const context=await (await api.get('/api/v1/commands/context?commandType=setDhwTemperature')).json();
   assert.equal(context.source,'mqtt');assert.equal(context.available,false);assert.equal(context.minimum,51);assert.equal(context.maximum,52);assert.equal(context.timeoutSeconds,360);assert.equal(context.remainingSends,2);
   assert.equal((await api.get('/api/v1/commands/context?commandType=setDhwHeatDelta')).status(),403);
   const payload={idempotencyKey:randomUUID(),commandType:'setDhwTemperature',desiredValue:51,expectedStateRevision:context.expectedStateRevision};
@@ -63,9 +65,11 @@ try {
   browser=await chromium.launch({headless:true});
   for(const mobile of [false,true]) {
     const ui=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},isMobile:mobile,hasTouch:mobile});const page=await ui.newPage();
-    await page.goto(host.origin);await page.getByRole('button',{name:'Steuerung',exact:true}).click();
+    await page.goto(host.origin);
     await page.getByLabel('Benutzername',{exact:true}).fill('operator');await page.getByLabel('Passwort',{exact:true}).fill(password);await page.getByRole('button',{name:'Anmelden',exact:true}).click();
-    await page.getByRole('button',{name:'Abmelden',exact:true}).waitFor();await page.getByText(/Verbleibende Sendeversuche: 2/).waitFor();
+    await page.getByRole('button',{name:'Abmelden',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Steuerung',exact:true}).click();
+    await page.getByText(/Verbleibende Sendeversuche: 2/).waitFor();
     assert.equal(await page.locator('#simulator-parameter option').count(),1);assert.equal(await page.getByRole('button',{name:'Änderung prüfen',exact:true}).isDisabled(),true);
     assert.equal(await page.getByRole('heading',{name:'Begrenzter Live-Test',exact:true}).count(),1);
     // A browser-only API fixture verifies the confirmation wording without sending anything.

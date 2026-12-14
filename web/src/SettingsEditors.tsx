@@ -48,13 +48,17 @@ export function MqttEditor({ csrfToken }: { csrfToken: string }) {
     : control.externalMode
       ? 'MQTT changes are locked by startup configuration. Disable device control in the startup configuration, restart the application, then reload broker settings.'
       : 'MQTT changes are locked while heat-pump control is enabled. Select Read only under Heat-pump control and save control settings. Then you can edit the broker and credentials.';
+  const changedDestination = savedConfig?.credentialsConfigured && config &&
+    (config.host.toLowerCase() !== savedConfig.host.toLowerCase() || config.port !== savedConfig.port ||
+      (savedConfig.useTls === true && !config.useTls));
+  const needsDecision = action === 'keep' && changedDestination;
   const dirty = config !== null && (JSON.stringify(config) !== JSON.stringify(savedConfig) || action !== 'keep');
   return <section className="panel settings-panel">
     <SettingsHeader title={st('MQTT broker')} description={st('Changes reconnect the read connection. Broker settings cannot be changed while real-device control is enabled.')} />
     {locked && <p role="status" className="settings-callout settings-panel-notice">{st(lockMessage)}</p>}
     {status && <p role="status" className="settings-feedback settings-panel-notice">{st(status)}</p>}
     {!config && <div className="settings-panel-body"><Button type="button" onClick={() => void load().catch(e => setStatus(e.message))}>{st('Reload broker settings')}</Button></div>}
-    {config && <form onSubmit={e => { e.preventDefault(); if (locked || busy) return; setBusy(true); setStatus(''); void (async () => {
+    {config && <form onSubmit={e => { e.preventDefault(); if (locked || busy || needsDecision) return; setBusy(true); setStatus(''); void (async () => {
       try {
         const response = await sessionFetch('/api/v1/settings/mqtt', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
           body: JSON.stringify({ ...config, useTls: config.useTls === true, credentialAction: action, username: action === 'replace' ? username : null, password: action === 'replace' ? password : null }) });
@@ -71,11 +75,12 @@ export function MqttEditor({ csrfToken }: { csrfToken: string }) {
         <SettingsToggle label={st('Use TLS')} description={t('Nur aktivieren, wenn dein Broker TLS unterstützt.')} checked={config.useTls === true} onChange={e => setConfig({ ...config, useTls: e.target.checked })} />
         <hr />
         <label className="settings-field">{st('Broker credentials')}<select aria-label={st('Broker credentials')} value={action} onChange={e => { setAction(e.target.value); setUsername(''); setPassword(''); }}>
-          <option value="keep">{st(config.credentialsConfigured ? 'Keep existing credentials' : 'No credentials')}</option><option value="replace">{st('Set new credentials')}</option><option value="clear">{st('Remove credentials')}</option>
+          <option value="keep" disabled={!!changedDestination}>{st(config.credentialsConfigured ? 'Keep existing credentials' : 'No credentials')}</option><option value="replace">{st('Set new credentials')}</option><option value="clear">{st('Remove credentials')}</option>
         </select><small>{t('Gespeicherte Passwörter werden nicht angezeigt.')}</small></label>
+        {needsDecision && <p role="alert">{st('Choose new credentials or remove them for the changed broker.')}</p>}
         {action === 'replace' && <div className="settings-field-grid"><label className="settings-field">{st('Broker username')}<Input autoComplete="off" maxLength={256} required value={username} onChange={e => setUsername(e.target.value)} /></label><label className="settings-field">{st('Broker password')}<Input type="password" autoComplete="new-password" maxLength={1024} required value={password} onChange={e => setPassword(e.target.value)} /></label></div>}
       </fieldset>
-      <SettingsFooter dirty={dirty} busy={busy} disabled={locked} onDiscard={() => void load().catch(e => setStatus(e.message))} discardLabel={st('Reload broker settings')} saveLabel={st('Save broker settings')} />
+      <SettingsFooter dirty={dirty} busy={busy} disabled={locked || !!needsDecision} onDiscard={() => void load().catch(e => setStatus(e.message))} discardLabel={st('Reload broker settings')} saveLabel={st('Save broker settings')} />
     </form>}
   </section>;
 }

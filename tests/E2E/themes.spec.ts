@@ -129,3 +129,29 @@ test('text spacing reflows headings and period buttons at 320 pixels in all lang
     }
   }
 });
+
+test('CSP startup restores preferences before the main bundle', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('heishamon-cockpit.language.v1', 'fr');
+    localStorage.setItem('heishamon-cockpit.theme.v1', 'dark');
+  });
+  await page.route('**/assets/*.js', route => route.abort());
+  const response = await page.goto('/');
+  expect(response?.headers()['content-security-policy']).toContain("script-src 'self'");
+  expect(response?.headers()['referrer-policy']).toBe('strict-origin-when-cross-origin');
+  expect(response?.headers()['content-type']).toContain('charset=utf-8');
+  expect(response?.headers()['server']).toBeUndefined();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('settings refresh retries without interrupting an unchanged hub', async ({ page }) => {
+  await page.goto('/');
+  await openOverview(page);
+  await expect(page.getByRole('article', { name: 'Vorlauf', exact: true })).toContainText('34,50');
+  let requests = 0;
+  await page.route('**/api/v1/system', route => ++requests === 1 ? route.fulfill({ status: 503 }) : route.continue());
+  await page.evaluate(() => window.dispatchEvent(new Event('cockpit-power-changed')));
+  await expect.poll(() => requests).toBe(2);
+  await expect(page.locator('.connections > div').filter({ hasText: 'Browser ↔ Backend' })).toContainText('Verbunden');
+});

@@ -448,3 +448,11 @@ test('chart customization preserves measurements, colours, gaps and analysis ove
   assert.equal(result.series[3], band);
   assert.equal(measurement.type, 'line');
 });
+
+test('CSV protects formula-like text while keeping negative measurements numeric', async () => {
+  const { csvDocument } = await import('./src/charts/csvExport.ts');
+  for (const value of ['  =value', '＠text', '　＋text', '\tfield']) {
+    assert.ok(csvDocument(['text'], [[value]]).includes(`"'${value}"`));
+  }
+  assert.ok(csvDocument(['value'], [[-1.5]]).includes('\r\n-1,5\r\n'));
+});
