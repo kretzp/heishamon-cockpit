@@ -5,6 +5,57 @@ namespace Cockpit.Integration;
 
 public sealed partial class RememberedSessionTests
 {
+    [Fact]
+    public void LegacySessionsKeepTheirOriginalAbsoluteAndIdleDeadlines()
+    {
+        var clock = new Clock();
+        var users = CreateUsers();
+        var auth = new SimulatorUsers(users, clock);
+        var session = auth.CreateSession(users.Find("administrator")!, true);
+        using (var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            db.Open();
+            using var sql = db.CreateCommand();
+            sql.CommandText = "ALTER TABLE RememberedSessions DROP COLUMN LastSeenUtc";
+            sql.ExecuteNonQuery();
+        }
+        clock.Now = clock.Now.AddDays(6);
+        Assert.True(new SimulatorUsers(new UserStore(DatabasePath), clock).Valid(session.Id));
+        clock.Now = clock.Now.AddDays(7);
+        Assert.False(new SimulatorUsers(new UserStore(DatabasePath), clock).Valid(session.Id));
+    }
+
+    [Fact]
+    public void SevenIdleDaysInvalidatePersistentSessionsAcrossRestarts()
+    {
+        var clock = new Clock();
+        var users = CreateUsers();
+        var session = new SimulatorUsers(users, clock).CreateSession(users.Find("administrator")!, true);
+        clock.Now = clock.Now.AddDays(7);
+        Assert.False(new SimulatorUsers(new UserStore(DatabasePath), clock).Valid(session.Id));
+        Assert.Throws<CommandRejected>(() => users.Create("weak", "Passwort123!", "reader"));
+    }
+
+    [Fact]
+    public void FailedLoginBudgetIsBoundToOneAccount()
+    {
+        var users = CreateUsers();
+        var auth = new SimulatorUsers(users);
+        for (var i = 0; i < 5; i++) Assert.Null(auth.Verify(new("fixture", "incorrect-credential")));
+        Assert.Equal(429, Assert.Throws<CommandRejected>(() => auth.Verify(new("fixture", "incorrect-credential"))).Status);
+        Assert.NotNull(auth.Verify(new("administrator", Password)));
+        Assert.Throws<CommandRejected>(() => users.Create("weak", "password1234", "reader"));
+    }
+
+    [Fact]
+    public void PasswordAloneDoesNotResetTheCertificateFailureBudget()
+    {
+        var auth = new SimulatorUsers(CreateUsers());
+        for (var i = 0; i < 5; i++)
+            Assert.Null(auth.Verify(new("administrator", Password), certificateAccepted: false));
+        Assert.Equal(429, Assert.Throws<CommandRejected>(() => auth.Verify(new("administrator", Password))).Status);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

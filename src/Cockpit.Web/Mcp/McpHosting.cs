@@ -33,7 +33,8 @@ public static class McpHosting
             throw new ArgumentException("Mcp:PublicUrl must be an HTTPS origin (HTTP only for isolated loopback).");
         services.AddSingleton(new McpAddress(origin));
         services.AddHttpContextAccessor();
-        services.AddSingleton<McpDrafts>();
+        services.AddSingleton(sp => new McpDrafts(sp.GetService<TimeProvider>(),
+            sp.GetRequiredService<IConfiguration>().GetValue<bool>("Mcp:RequireBrowserApproval")));
         services.AddSingleton<IAuthorizationHandler, McpPermissionHandler>();
         services.AddAuthorization(options => {
             foreach (var (name, scope, write) in new[] { ("read", "cockpit.read", false), ("control", "cockpit.control", true), ("settings", "cockpit.settings", true) })
@@ -146,6 +147,7 @@ public static class McpHosting
     {
         app.MapMcp("/mcp").RequireAuthorization("mcp.read").RequireRateLimiting("mcp");
         app.MapMcpOAuth();
+        if (app.Configuration.GetValue<bool>("Mcp:RequireBrowserApproval")) app.MapDraftApproval();
     }
 
     private static X509Certificate2 LoadCertificate(string path)

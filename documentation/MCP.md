@@ -2,7 +2,7 @@
 
 ## Guides and documentation status
 
-Updated: **30 November 2026**. These technical details describe the current source.
+Updated: **15 December 2026**. These technical details describe the current source.
 
 - [Connect the Claude app](MCP-CLAUDE.md): web connector with a registered OAuth client.
 - [Connect the ChatGPT app](MCP-CHATGPT.md): local desktop and cloud plugin connections.
@@ -298,3 +298,18 @@ is automatically resent. Historical journal entries are not rewritten after a fi
 Do not include passwords, client secrets, access/refresh tokens or complete callback
 URLs containing authorization codes in bug reports. Report the error code, time,
 app version and a sanitized origin instead.
+
+## Optional browser approval
+
+Set `Mcp__RequireBrowserApproval=true` before starting the server to require an
+independent Cockpit browser session for every MCP write. Keep the existing
+explicit human confirmation in the client. This option is off by default.
+
+After preparing a draft, open the trusted Cockpit origin in a browser signed
+in as the same user. Navigate to `/api/v1/commands/mcp/AREA/ID`. Replace AREA
+with `scalar`, `curve` or `settings` and ID with the draft GUID. Check the client,
+the values and the expiry, then approve only the intended change. Settings
+require an administrator. Browser approval alone sends no device command.
+The originating client still has to confirm within the original 60 seconds.
+Close the page without approving to decline. The client can cancel a command
+without prior approval. Browser approval is single-use and bound to the draft.

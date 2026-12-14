@@ -14,7 +14,7 @@ public sealed class MqttSettingsStore
     private readonly IDataProtector protector;
     private SavedMqttSettings current;
     public event Action? Changed;
-    public MqttSettingsStore(string directory, MqttReadOptions defaults)
+    public MqttSettingsStore(string directory, MqttReadOptions defaults, IConfiguration? configuration = null)
     {
         directory = Path.GetFullPath(directory);
         if (OperatingSystem.IsWindows()) Directory.CreateDirectory(directory);
@@ -26,7 +26,7 @@ public sealed class MqttSettingsStore
                 throw new InvalidOperationException("The MQTT secret directory must be accessible only to its owner.");
         }
         filePath = Path.Combine(directory, "mqtt.protected");
-        protector = DataProtectionProvider.Create(new DirectoryInfo(directory), options => options.SetApplicationName("heishamon-cockpit")).CreateProtector("mqtt-settings-v1");
+        protector = DataProtectionProvider.Create(new DirectoryInfo(directory), options => KeyProtection.Configure(options.SetApplicationName("heishamon-cockpit"), configuration)).CreateProtector("mqtt-settings-v1");
         current = File.Exists(filePath)
             ? JsonSerializer.Deserialize<SavedMqttSettings>(protector.Unprotect(File.ReadAllText(filePath))) ?? throw new InvalidDataException("Invalid protected MQTT settings.")
             : new(defaults, 0);
@@ -41,6 +41,11 @@ public sealed class MqttSettingsStore
             if (input.CredentialAction is not ("keep" or "replace" or "clear")) throw new CommandRejected(422, "invalid_mqtt_settings");
             if (input.CredentialAction == "replace" && (string.IsNullOrWhiteSpace(input.Username) || input.Username.Length > 256 || string.IsNullOrEmpty(input.Password) || input.Password.Length > 1024 || input.Username.Any(char.IsControl)))
                 throw new CommandRejected(422, "invalid_mqtt_settings");
+            var saved = current.Options;
+            if (input.CredentialAction == "keep" && !string.IsNullOrEmpty(saved.Username)
+                && (!string.Equals(saved.Host, input.Host, StringComparison.OrdinalIgnoreCase)
+                    || saved.Port != input.Port || (saved.UseTls == true && !input.UseTls)))
+                throw new CommandRejected(422, "mqtt_credentials_require_decision");
             var options = current.Options with {
                 Host = input.Host, Port = input.Port, Prefix = input.Prefix, UseTls = input.UseTls,
                 LiveReadOnly = !current.Options.IsolatedTestBroker,

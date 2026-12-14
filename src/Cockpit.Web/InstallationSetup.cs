@@ -54,9 +54,9 @@ public static class InstallationSetup
         while (true)
         {
             var password = readSecret("Administrator password (12–128 characters)");
-            if (password.Length is < 12 or > 128)
+            if (!UserStore.IsAllowedPassword(password))
             {
-                output.WriteLine("Administrator password must contain 12–128 characters. Please try again.");
+                output.WriteLine("Administrator password must contain 12–128 characters. Avoid common passwords and repeated single characters. Please try again.");
                 continue;
             }
             if (password != readSecret("Repeat administrator password"))

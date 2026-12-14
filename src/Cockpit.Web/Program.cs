@@ -9,8 +9,15 @@ using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true).AddEnvironmentVariables();
+if (args.Contains("--export-protected-keys", StringComparer.Ordinal))
+{
+    KeyRingExport.Run(builder.Configuration["KeyExport:Source"] ?? "",
+        builder.Configuration["KeyExport:Destination"] ?? "", builder.Configuration);
+    return;
+}
 var localPort = builder.Configuration.GetValue("LocalPort", 5080);
 if (localPort is < 1024 or > 65535) throw new ArgumentException("Invalid local HTTP port.");
+var requestClientCertificate = builder.Configuration.GetValue<bool>("Access:RequireClientCertificate");
 var localHttps = builder.Configuration.GetValue<bool>("Access:LocalHttps");
 var listenAddress = builder.Configuration["Access:ListenAddress"] ?? (localHttps ? "0.0.0.0" : "localhost");
 var loopbackOnly = listenAddress == "localhost" || System.Net.IPAddress.TryParse(listenAddress, out var parsedLoopback) && System.Net.IPAddress.IsLoopback(parsedLoopback);
@@ -19,9 +26,18 @@ if (!loopbackOnly && (!localHttps || !builder.Configuration.GetValue("Access:Req
 if (listenAddress != "localhost" && !System.Net.IPAddress.TryParse(listenAddress, out _))
     throw new ArgumentException("Listen address must be localhost or an IP address.");
 builder.WebHost.ConfigureKestrel(options => {
+    options.AddServerHeader = false;
     void Configure(Microsoft.AspNetCore.Server.Kestrel.Core.ListenOptions endpoint) {
-    if (localHttps) endpoint.UseHttps(System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadPkcs12FromFile(
-        Path.Combine(builder.Environment.ContentRootPath, "data", "localhost.pfx"), ""));
+        if (localHttps) endpoint.UseHttps(tls => {
+            tls.ServerCertificate = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadPkcs12FromFile(
+                Path.Combine(builder.Environment.ContentRootPath, "data", "localhost.pfx"), "");
+            if (requestClientCertificate)
+            {
+                // Permit unauthenticated readiness checks. Login and cookies require an account-specific pin.
+                tls.ClientCertificateMode = Microsoft.AspNetCore.Server.Kestrel.Https.ClientCertificateMode.AllowCertificate;
+                tls.CheckCertificateRevocation = true;
+            }
+        });
     }
     if (listenAddress == "localhost") options.ListenLocalhost(localPort, Configure);
     else options.Listen(System.Net.IPAddress.Parse(listenAddress), localPort, Configure);
@@ -41,7 +57,7 @@ var mqttSecretDirectory = builder.Configuration["Mqtt:SecretDirectory"] ?? Path.
 var mqttDefaults = builder.Configuration.GetSection("Mqtt").Get<MqttReadOptions>() ?? new();
 if (mqttDefaults.LiveReadOnly && builder.Configuration["Mqtt:Prefix"] is null)
     mqttDefaults = mqttDefaults with { Prefix = "panasonic_heat_pump" };
-var mqttSettings = new MqttSettingsStore(mqttSecretDirectory, mqttDefaults);
+var mqttSettings = new MqttSettingsStore(mqttSecretDirectory, mqttDefaults, builder.Configuration);
 var readOptions = mqttSettings.Read().Options;
 if (args.Contains("--setup-installation", StringComparer.Ordinal))
 {
@@ -77,6 +93,7 @@ if (liveControl) {
 var commandsEnabled = controlEnabled || liveTest.Enabled || curveOptions.Enabled;
 var settingsEnabled = builder.Configuration.GetValue<bool>("Settings:Enabled") || liveControl;
 var loginRequired = builder.Configuration.GetValue("Access:RequireLogin", true);
+if (!loginRequired && requestClientCertificate) throw new ArgumentException("Client certificates require login.");
 if (!loginRequired && source != "simulator") throw new ArgumentException("Login is required for MQTT sources.");
 var authenticationEnabled = loginRequired || commandsEnabled || settingsEnabled;
 builder.Services.AddSingleton(new TelemetryAudience(loginRequired));
@@ -125,7 +142,7 @@ builder.Services.AddSingleton(mqttSettings);
 builder.Services.AddSingleton(controlSetup);
 builder.Services.AddSingleton<IHistoryStore>(_ => new SqliteHistoryStore(historyPath,
     source == "simulator" ? SourceKind.Simulator : SourceKind.Mqtt, historyPolicy, () => settings.Read().CsvMaxRows));
-builder.Services.AddSingleton<HistoryWorker>();
+builder.Services.AddSingleton(sp => new HistoryWorker(sp.GetRequiredService<IHistoryStore>(), sp.GetRequiredService<TelemetryStore>(), sp.GetService<ILogger<HistoryWorker>>()));
 builder.Services.AddHostedService(sp => sp.GetRequiredService<HistoryWorker>());
 builder.Services.AddSingleton<IReadOnlyTelemetrySource>(source == "simulator"
     ? simulator
@@ -196,6 +213,8 @@ object SystemInfo() => new
 };
 var app = builder.Build();
 if (requireControlHttps) app.UseForwardedHeaders();
+if (builder.Configuration.GetValue<bool>("Access:EnableHsts")) app.UseHsts();
+app.UseCockpitHeaders();
 app.UseTelemetryOriginProtection();
 if (authenticationEnabled) { await app.InitializeCockpitMcpAsync(); app.UseCockpitMcpGate(requireControlHttps); }
 if (authenticationEnabled) app.MapSimulatorControl(requireControlHttps, dynamicControl is not null || commandsEnabled && (!curveOptions.Enabled || liveControl), loginRequired);
@@ -216,23 +235,23 @@ app.MapSettings(settingsEnabled, historyPolicy, source);
 if (authenticationEnabled) { app.MapMcpWriteSettings(); app.MapCockpitMcp(); }
 app.MapPlantModelSettings(authenticationEnabled);
 if (dynamicControl is not null || liveControl || controlEnabled)
-    app.MapPost("/api/v1/commands/relays/{relay}", async (string relay, RelayInput input, RelayService relays) =>
-        Results.Ok(new { confirmed = await relays.SwitchAsync(relay, input.Value) }))
-        .RequireAuthorization("simulator-operator").RequireRateLimiting("commands");
+    app.MapRelayCommand();
 if (authenticationEnabled) {
     app.MapMqttSettings(source == "mqtt" && commandsEnabled, source);
     app.MapControlSetup(source, liveControl, externalMode, dynamicControl);
 }
 app.MapHeatingCurve(dynamicControl is not null || curveOptions.Enabled);
-app.Use(async (context, next) =>
-{
-    context.Response.Headers.CacheControl = "no-store";
-    context.Response.Headers.XContentTypeOptions = "nosniff";
-    context.Response.Headers["Content-Security-Policy"] = $"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' ws://localhost:{localPort} ws://127.0.0.1:{localPort} wss:; frame-ancestors 'none'; base-uri 'self'";
-    await next();
-});
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions {
+    OnPrepareResponse = file => {
+        if (file.Context.Response.ContentType == "text/html")
+        {
+            file.Context.Response.ContentType = "text/html; charset=utf-8";
+            file.Context.Response.Headers["Cross-Origin-Opener-Policy"] = "same-origin";
+            file.Context.Response.Headers["Cross-Origin-Embedder-Policy"] = "require-corp";
+        }
+    }
+});
 app.MapGet("/api/v1/system", () => SystemInfo());
 app.MapGet("/api/v1/snapshot", () => store.Read());
 app.MapGet("/health/live", () => Results.Ok(new { status = "alive" }));
@@ -246,12 +265,44 @@ app.Run();
 public sealed class TelemetryAudience(bool protectedAccess)
 {
     public bool Protected { get; } = protectedAccess;
-    public System.Collections.Concurrent.ConcurrentDictionary<string, HubCallerContext> Connections { get; } = new();
+    private readonly Dictionary<string, HubCallerContext> connections = new();
+    public bool TryJoin(HubCallerContext connection)
+    {
+        lock (connections)
+        {
+            if (connections.Count >= 64) return false;
+            if (Protected && (connection.User?.Identity?.Name is not { } user ||
+                connections.Values.Count(c => c.User?.Identity?.Name == user) >= 8)) return false;
+            return connections.TryAdd(connection.ConnectionId, connection);
+        }
+    }
+
+    public void Leave(string id) { lock (connections) connections.Remove(id); }
+    public Task DeliverAsync(Func<HubCallerContext, bool> authorized, Func<string, CancellationToken, Task> send,
+        CancellationToken token)
+    {
+        HubCallerContext[] recipients;
+        lock (connections) recipients = connections.Values.ToArray();
+        return Task.WhenAll(recipients.Select(async connection =>
+        {
+            if (!authorized(connection))
+            {
+                connection.Abort();
+                return;
+            }
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token, connection.ConnectionAborted);
+            deadline.CancelAfter(TimeSpan.FromMilliseconds(750));
+            try { await send(connection.ConnectionId, deadline.Token); }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested) { connection.Abort(); }
+            catch (IOException) { connection.Abort(); }
+            catch (ObjectDisposedException) when (connection.ConnectionAborted.IsCancellationRequested) { }
+        }));
+    }
 }
 public sealed class TelemetryHub(TelemetryAudience audience) : Hub
 {
-    public override Task OnConnectedAsync() { audience.Connections[Context.ConnectionId] = Context; return base.OnConnectedAsync(); }
-    public override Task OnDisconnectedAsync(Exception? exception) { audience.Connections.TryRemove(Context.ConnectionId, out _); return base.OnDisconnectedAsync(exception); }
+    public override Task OnConnectedAsync() { if (!audience.TryJoin(Context)) Context.Abort(); return base.OnConnectedAsync(); }
+    public override Task OnDisconnectedAsync(Exception? exception) { audience.Leave(Context.ConnectionId); return base.OnDisconnectedAsync(exception); }
 }
 public sealed class TelemetryWorker(IReadOnlyTelemetrySource source, TelemetryStore store, IHubContext<TelemetryHub> hub, TelemetryAudience audience, IServiceProvider services) : BackgroundService
 {
@@ -265,12 +316,12 @@ public sealed class TelemetryWorker(IReadOnlyTelemetrySource source, TelemetrySt
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
         while (await timer.WaitForNextTickAsync(token))
         {
-            if (!audience.Protected) { await hub.Clients.All.SendAsync("SnapshotChanged", store.Read(), token); continue; }
-            var users = services.GetRequiredService<SimulatorUsers>();
-            foreach (var (id, connection) in audience.Connections) {
-                if (!users.Valid(connection.User?.FindFirst("sid")?.Value)) { connection.Abort(); continue; }
-                await hub.Clients.Client(id).SendAsync("SnapshotChanged", store.Read(), token);
-            }
+            var users = audience.Protected ? services.GetRequiredService<SimulatorUsers>() : null;
+            var snapshot = store.Read();
+            await audience.DeliverAsync(
+                connection => users is null || users.Valid(connection.User?.FindFirst("sid")?.Value),
+                (id, cancellation) => hub.Clients.Client(id).SendAsync("SnapshotChanged", snapshot, cancellation),
+                token);
         }
     }
 }

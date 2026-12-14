@@ -53,9 +53,11 @@ Configuration and databases reside in the installation's data directory by defau
 
 The sign-in form offers **Stay signed in on this device for 30 days**, unchecked
 by default. Selecting it creates a persistent, protected HTTP-only cookie and a
-revocable session in the account database. The session expires after a fixed
-30 days, including across browser and application restarts; activity does not
-extend it. Without the checkbox, sign-in retains its existing 30-minute lifetime.
+revocable session in the account database. It expires after seven days without
+authenticated requests or after 30 days in total, including across restarts.
+Background requests from an open dashboard count as activity. The server records
+activity at most once per minute. Older sessions initially use their original
+issue time on migration. Without the checkbox, sign-in lasts 30 minutes.
 Signing out immediately revokes that device's session. Password or role changes
 and disabling the account invalidate existing sessions.
 
@@ -65,3 +67,96 @@ updates and backups. Docker's standard layout keeps both on the persistent
 Existing sessions may require a new sign-in once when updating from versions
 without this persistent authentication key directory. Passwords are not stored
 in the browser; the database stores only hashes of the random session tokens.
+
+## Optional hardening and operating limits
+
+The default sign-in still works without a client certificate. Use the following
+options only after testing recovery under the service account. Keep private keys
+out of the repository, installer payload and data volume. For environment
+variables, replace each configuration colon with a double underscore.
+
+### Protect new Data Protection keys
+
+Set both `KeyProtection:CertificatePem` and `KeyProtection:PrivateKeyPem` to
+absolute paths. Use a dedicated matching RSA certificate and unencrypted PEM
+private key (at least 2048 bits) readable only by the service account. Store
+them separately from application data. Back up the private key separately under
+encryption and limit access to the recovery operators. A missing, mismatched
+or unreadable configured key prevents startup.
+
+The setting wraps **new** keys for authentication and MQTT Data Protection.
+It does not retroactively encrypt existing XML key files, change the MCP OAuth
+certificate, or encrypt SQLite. Retain the existing key rings. Never delete
+old keys to force a rotation. For existing systems protect the whole data volume
+and its backups. Before changing the wrapping certificate, test an isolated
+restore with the old private key, both key rings and the matching data. Do not
+replace the certificate until all protected data has a tested migration path.
+Do not start a restored copy against a live broker.
+
+### Optional client certificates for direct HTTPS sign-in
+
+Use this option only with Kestrel terminating TLS, `Access:LocalHttps` and
+`Access:RequireLogin` enabled. The issuing CA and revocation information must
+be available to the server. Give each user a separate client authentication
+certificate and private key. Set `Access:ClientCertificatePins:<account>` to
+the 64 hexadecimal digits of that certificate's SHA-256 fingerprint, using
+the exact account spelling. Set `Access:RequireClientCertificate` to true only
+after configuring every required account including a recovery administrator.
+The configuration system treats keys case-insensitively, so such accounts
+must be renamed or kept outside this mode.
+
+A trusted TLS client certificate matching the account is then required in
+addition to the password for browser login and cookie validation. No forwarded
+certificate headers are accepted. Readiness checks need no certificate.
+OAuth bearer clients continue to use their own grants. Revoke existing grants
+separately when changing authentication policy. Preserve an offline recovery
+copy of the prior configuration and verify login before closing the maintenance
+window. Restart after configuration changes. For external HTTPS deployments
+with a stable hostname and tested certificate renewal, `Access:EnableHsts`
+enables the standard ASP.NET Core HSTS middleware. Leave it off for temporary
+development hosts and deployments that must also support plain HTTP.
+
+### Broker credentials and live sessions
+
+When changing an MQTT host or port, or turning TLS off, remove stored
+credentials or explicitly supply replacements. Changing only the topic base
+does not require new credentials. Use TLS when transmitting credentials.
+The login budget is five attempts per minute per address and per account.
+Successful authentication clears that account's failed-attempt budget.
+The telemetry hub admits 64 simultaneous connections, with eight per account
+when authentication is required. Slow clients can reconnect after cancellation
+of a pending send. The service uses a 750 ms send deadline for its one-second feed.
+
+The command journal retains audit history on disk. A bounded working set keeps
+recent commands, pending operations and recent send attempts available.
+Historical IDs and replay keys are resolved from SQLite. The bounded live test
+uses the complete journal to preserve its lifetime send budget. Monitor disk
+usage and include the journal in offline backups. There is no automatic purge.
+
+## Offline key migration and rotation
+
+Stop the service and back up the entire installation and any existing certificate
+keys separately. Use the same service identity and a private, access-controlled
+parent directory. Run the application with `--export-protected-keys` once for
+each ring (auth-keys and mqtt-secrets). Supply absolute paths via environment
+variables `KeyExport__Source`, `KeyExport__Destination`,
+`KeyExport__KeyProtection__CertificatePem` and
+`KeyExport__KeyProtection__PrivateKeyPem`. Use a new destination each time.
+For rotation keep the current KeyProtection settings active during export.
+
+The command checks that exported keys decrypt with the new certificate. It leaves
+the original directory untouched. Preserve all other files, including the OAuth
+certificate and protected settings, when replacing just the key and revocation
+XML files offline. Configure the new certificate and private key for both rings
+before restarting. Test sign-in and settings in isolation. To roll back, restore
+both original rings and the matching certificate configuration together.
+
+## Audit retention
+
+Keep the command journal intact for duplicate detection and command history.
+Use `python tools/archive_journal.py SOURCE NEW_ARCHIVE` for a consistent SQLite
+snapshot. Store archives on restricted, encrypted storage. Verify a restore before
+retiring older copies. Do not truncate the active journal. Review disk usage and
+backup retention monthly. Configure service log rotation separately, for example
+30 days subject to local retention requirements. Restrict access to operators.
+Keep credentials, cookies, request bodies and tokens out of log exports.

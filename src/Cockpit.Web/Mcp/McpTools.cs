@@ -100,7 +100,7 @@ public sealed class McpTools(IServiceProvider services, IHttpContextAccessor acc
     {
         return drafts.Prepare(User, "curve", () => Curves.Prepare(Username, new(idempotencyKey, expectedStateRevision, desired)), result => result.Id);
     }
-    [Authorize(Policy = "mcp.control"), McpServerTool(Name = "confirm_command", Destructive = true), Description("SEND only after the human explicitly approved this exact draft in chat. Never retry automatically; read command status after errors.")]
+    [Authorize(Policy = "mcp.control"), McpServerTool(Name = "confirm_command", Destructive = true), Description("SEND only after explicit human approval. If browser approval is enabled, first open /api/v1/commands/mcp/{area}/{id} in Cockpit. Never retry automatically; read command status after errors.")]
     public async Task<object> ConfirmCommand(string area, Guid id, bool confirmed)
     {
         if (!confirmed) throw new CommandRejected(422, "confirmation_required");
@@ -110,7 +110,7 @@ public sealed class McpTools(IServiceProvider services, IHttpContextAccessor acc
     [Authorize(Policy = "mcp.control"), McpServerTool(Name = "cancel_command", Destructive = true)]
     public object CancelCommand(string area, Guid id)
     {
-        drafts.Take(User, area, id);
+        drafts.Take(User, area, id, cancel: true);
         return area switch { "scalar" => Commands.Cancel(Username, id), "curve" => Curves.Cancel(Username, id), _ => throw new CommandRejected(422, "invalid_area") };
     }
     [Authorize(Policy = "mcp.settings"), McpServerTool(Name = "prepare_settings", Destructive = true), Description("Prepare name/retention settings. Explain data deletion before human confirmation. Cannot enable MCP or grant access.")]
@@ -125,7 +125,7 @@ public sealed class McpTools(IServiceProvider services, IHttpContextAccessor acc
         var id = Guid.NewGuid(); drafts.Add(User, "settings", id, desired);
         return new { id, old = current, desired, expiresSeconds = 60 };
     }
-    [Authorize(Policy = "mcp.settings"), McpServerTool(Name = "confirm_settings", Destructive = true), Description("Save this settings draft only after explicit human confirmation. Never retry automatically.")]
+    [Authorize(Policy = "mcp.settings"), McpServerTool(Name = "confirm_settings", Destructive = true), Description("Save only after explicit human confirmation. If enabled, first approve at /api/v1/commands/mcp/settings/{id} in Cockpit. Never retry automatically.")]
     public object ConfirmSettings(Guid id, bool confirmed)
     {
         if (!confirmed) throw new CommandRejected(422, "confirmation_required");

@@ -58,12 +58,13 @@ public sealed class McpPermissionHandler(UserStore users, AppSettingsStore setti
     }
 }
 
-public sealed class McpDrafts(TimeProvider? clock = null)
+public sealed class McpDrafts(TimeProvider? clock = null, bool browserApproval = false)
 {
     private readonly object gate = new();
     private readonly Dictionary<(string, Guid), Entry> entries = new();
     private readonly TimeProvider time = clock ?? TimeProvider.System;
-    private sealed record Entry(string Owner, DateTimeOffset Expires, object Value);
+    private sealed record Entry(string Owner, DateTimeOffset Expires, object Value, string? Subject,
+        string? Version, string? Client, Guid Challenge, bool Approved = false);
     private static string Owner(ClaimsPrincipal user) => string.Join('|', user.GetClaim(Claims.Subject),
         user.GetClaim("account_version"), user.GetClaim(Claims.Private.Presenter), user.GetAuthorizationId());
 
@@ -79,7 +80,8 @@ public sealed class McpDrafts(TimeProvider? clock = null)
                 if (existing.Owner != Owner(user)) throw new CommandRejected(403, "mcp_draft_owner");
                 return; // Idempotent preparation must not extend the confirmation window.
             }
-            entries.Add((area, id), new(Owner(user), time.GetUtcNow().AddSeconds(60), value));
+            entries.Add((area, id), new(Owner(user), time.GetUtcNow().AddSeconds(60), value,
+                user.GetClaim(Claims.Subject), user.GetClaim("account_version"), user.GetClaim(Claims.Private.Presenter), Guid.NewGuid()));
         }
     }
 
@@ -95,12 +97,31 @@ public sealed class McpDrafts(TimeProvider? clock = null)
         }
     }
 
-    public object Take(ClaimsPrincipal user, string area, Guid id)
+    public sealed record Preview(Guid Challenge, string? Client, DateTimeOffset Expires, object Value);
+
+    public Preview Review(UserAccount account, string area, Guid id, Guid? approval = null)
+    {
+        lock (gate)
+        {
+            if (!browserApproval || account.Disabled || account.Role is not ("writer" or "admin")
+                || area == "settings" && account.Role != "admin"
+                || !entries.TryGetValue((area, id), out var entry) || entry.Approved
+                || entry.Subject != account.Username || entry.Version != account.Version.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                || entry.Expires <= time.GetUtcNow() || approval.HasValue && entry.Challenge != approval)
+                throw new CommandRejected(409, "mcp_draft_unavailable");
+            if (approval.HasValue) entries[(area, id)] = entry with { Approved = true };
+            return new(entry.Challenge, entry.Client, entry.Expires, entry.Value);
+        }
+    }
+
+    public object Take(ClaimsPrincipal user, string area, Guid id, bool cancel = false)
     {
         lock (gate)
         {
             if (!entries.TryGetValue((area, id), out var entry) || entry.Owner != Owner(user) || entry.Expires <= time.GetUtcNow())
                 throw new CommandRejected(409, "mcp_draft_unavailable");
+            if (browserApproval && !cancel && !entry.Approved)
+                throw new CommandRejected(409, "browser_approval_required");
             entries.Remove((area, id)); // Consume before dispatch; uncertain writes must never replay.
             return entry.Value;
         }

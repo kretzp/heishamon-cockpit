@@ -19,7 +19,35 @@ public sealed class SimulatorUsers(UserStore users, TimeProvider? timeProvider =
     private readonly ConcurrentDictionary<string, (string Username, long Version, DateTimeOffset Expires)> sessions = new();
     private readonly object sessionGate = new();
     public const int SessionsPerAccount = 100;
-    public UserAccount? Verify(LoginInput input) => users.Verify(input.Username, input.Password);
+    // Bound attempts across addresses without keeping an unbounded list of submitted names.
+    private readonly Dictionary<string, (DateTimeOffset Until, int Attempts)> attempts = new(StringComparer.Ordinal);
+    public UserAccount? Verify(LoginInput input, bool certificateAccepted = true)
+    {
+        if (input.Username is not { Length: > 0 and <= 64 }) return null;
+        var now = clock.GetUtcNow();
+        lock (attempts)
+        {
+            if (attempts.TryGetValue(input.Username, out var current) && current.Until > now)
+            {
+                if (current.Attempts >= 5) throw new CommandRejected(429, "login_throttled");
+                attempts[input.Username] = (current.Until, current.Attempts + 1);
+            }
+            else
+            {
+                if (attempts.Count >= 1024)
+                {
+                    foreach (var name in attempts.Where(x => x.Value.Until <= now).Select(x => x.Key).ToArray())
+                        attempts.Remove(name);
+                }
+                if (attempts.Count >= 1024) throw new CommandRejected(429, "login_throttled");
+                attempts[input.Username] = (now.AddMinutes(1), 1);
+            }
+        }
+        var result = users.Verify(input.Username, input.Password);
+        if (!certificateAccepted) return null;
+        if (result is not null) { lock (attempts) attempts.Remove(input.Username); }
+        return result;
+    }
     private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
     public LoginSession CreateSession(UserAccount account, bool rememberMe = false)
     {
@@ -60,6 +88,8 @@ public static class SimulatorControl
 {
     public static void AddSimulatorAuthentication(this IServiceCollection services, IConfiguration configuration, int port, bool requireHttps = false, string? keyDirectory = null)
     {
+        var certificates = new ClientCertificatePolicy(configuration);
+        services.AddSingleton(certificates);
         services.AddSingleton<SimulatorUsers>();
         services.AddSingleton<CockpitWriteLimiter>();
         services.AddSingleton<McpOperationGate>();
@@ -72,7 +102,9 @@ public static class SimulatorControl
                 if ((File.GetUnixFileMode(keyDirectory) & (UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute)) != 0)
                     throw new InvalidOperationException("The authentication key directory must be accessible only to its owner.");
             }
-            services.AddDataProtection().SetApplicationName("heishamon-cockpit-auth").PersistKeysToFileSystem(new DirectoryInfo(keyDirectory));
+            var keys = services.AddDataProtection().SetApplicationName("heishamon-cockpit-auth")
+                .PersistKeysToFileSystem(new DirectoryInfo(keyDirectory));
+            KeyProtection.Configure(keys, configuration);
         }
         services.AddAntiforgery(o => { o.HeaderName = "X-CSRF-TOKEN"; o.Cookie.Name = "Cockpit.Csrf." + port; o.Cookie.SameSite = SameSiteMode.Strict; o.Cookie.HttpOnly = true; o.Cookie.SecurePolicy = requireHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest; });
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o => {
@@ -82,7 +114,8 @@ public static class SimulatorControl
             o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
             o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; };
             o.Events.OnValidatePrincipal = c => {
-                if (!c.HttpContext.RequestServices.GetRequiredService<SimulatorUsers>().Valid(c.Principal?.FindFirstValue("sid"))) c.RejectPrincipal();
+                if (!certificates.Allows(c.Principal?.Identity?.Name, c.HttpContext.Connection.ClientCertificate)
+                    || !c.HttpContext.RequestServices.GetRequiredService<SimulatorUsers>().Valid(c.Principal?.FindFirstValue("sid"))) c.RejectPrincipal();
                 return Task.CompletedTask;
             };
         });
@@ -127,7 +160,13 @@ public static class SimulatorControl
             role = c.User.FindFirstValue(ClaimTypes.Role), csrfToken = csrf.GetAndStoreTokens(c).RequestToken
         }));
         app.MapPost("/api/v1/auth/login", async (LoginInput input, HttpContext c, SimulatorUsers users) => {
-            var account = users.Verify(input); if (account is null) return Results.Unauthorized();
+            var certificates = c.RequestServices.GetRequiredService<ClientCertificatePolicy>();
+            var account = users.Verify(input, certificates.Allows(input.Username, c.Connection.ClientCertificate));
+            if (account is null)
+            {
+                app.Logger.LogWarning("Login rejected. Trace {TraceId}", c.TraceIdentifier);
+                return Results.Unauthorized();
+            }
             users.Revoke(c.User.FindFirstValue("sid"));
             var session = users.CreateSession(account, input.RememberMe);
             var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.Name, account.Username), new Claim(ClaimTypes.Role, account.Role), new Claim("sid", session.Id) }, CookieAuthenticationDefaults.AuthenticationScheme);
@@ -138,8 +177,18 @@ public static class SimulatorControl
         }).RequireAuthorization();
         var userApi = app.MapGroup("/api/v1/users").RequireAuthorization("admin");
         userApi.MapGet("", (UserStore users) => Results.Ok(users.List()));
-        userApi.MapPost("", (CreateUserInput input, UserStore users) => { users.Create(input.Username, input.Password, input.Role); return Results.NoContent(); }).RequireRateLimiting("commands");
-        userApi.MapPost("/{username}", (string username, UpdateUserInput input, UserStore users) => { users.Update(username, input); return Results.NoContent(); }).RequireRateLimiting("commands");
+        userApi.MapPost("", (CreateUserInput input, UserStore users, HttpContext context) => {
+            users.Create(input.Username, input.Password, input.Role);
+            app.Logger.LogWarning("Account created by {Actor}, role {Role}, trace {TraceId}",
+                context.User.Identity?.Name, input.Role, context.TraceIdentifier);
+            return Results.NoContent();
+        }).RequireRateLimiting("commands");
+        userApi.MapPost("/{username}", (string username, UpdateUserInput input, UserStore users, HttpContext context) => {
+            users.Update(username, input);
+            app.Logger.LogWarning("Account updated by {Actor}, role {Role}, disabled {Disabled}, trace {TraceId}",
+                context.User.Identity?.Name, input.Role, input.Disabled, context.TraceIdentifier);
+            return Results.NoContent();
+        }).RequireRateLimiting("commands");
         if (!scalarCommands) return;
         var group = app.MapGroup("/api/v1/commands").RequireAuthorization();
         group.MapGet("/context", (string commandType, CommandService commands) => commands.Context(commandType));

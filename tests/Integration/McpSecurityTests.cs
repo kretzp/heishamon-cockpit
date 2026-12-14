@@ -60,6 +60,27 @@ public sealed class McpSecurityTests
     }
 
     [Fact]
+    public void BrowserApprovalRequiresAnActiveMatchingAccountAndUnexpiredChallenge()
+    {
+        var clock = new Clock();
+        var drafts = new McpDrafts(clock, browserApproval: true);
+        var account = new UserAccount("user", "admin", false, 1);
+        var id = Guid.NewGuid();
+        drafts.Add(Principal(), "settings", id, "fixture");
+        var preview = drafts.Review(account, "settings", id);
+        Assert.Equal("a", preview.Client);
+        Assert.Throws<CommandRejected>(() => drafts.Review(account with { Username = "other" }, "settings", id));
+        Assert.Throws<CommandRejected>(() => drafts.Review(account with { Role = "writer" }, "settings", id));
+        Assert.Throws<CommandRejected>(() => drafts.Review(account with { Disabled = true }, "settings", id));
+        Assert.Throws<CommandRejected>(() => drafts.Review(account with { Version = 2 }, "settings", id));
+        Assert.Throws<CommandRejected>(() => drafts.Review(account, "settings", id, Guid.NewGuid()));
+        Assert.Throws<CommandRejected>(() => drafts.Take(Principal(), "settings", id));
+        clock.Now += TimeSpan.FromSeconds(60);
+        Assert.Throws<CommandRejected>(() => drafts.Review(account, "settings", id, preview.Challenge));
+        Assert.Throws<CommandRejected>(() => drafts.Take(Principal(), "settings", id));
+    }
+
+    [Fact]
     public void DraftsAreBoundToClientGrantAndVersionExpireAndConsumeOnce()
     {
         var clock = new Clock(); var drafts = new McpDrafts(clock); var user = Principal(); var id = Guid.NewGuid();

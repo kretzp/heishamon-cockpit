@@ -34,11 +34,24 @@ public sealed partial class UserStore
         InitializeSessions(db);
     }
     private SqliteConnection Open() { var db = new SqliteConnection(connectionString); db.Open(); return db; }
+    private static readonly HashSet<string> BlockedPasswords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "123456789012", "123456789012345", "1234567890123456", "password1234", "password12345",
+        "password123456", "qwertyuiopas", "qwerty123456", "administrator", "changeme1234",
+        "passwort123!", "passwort1234", "passwort12345", "password123!", "password1234!",
+        "administrator1", "administrator!", "administration", "letmein12345", "welcome12345",
+        "qwertzuiop12", "qwertyuiop12", "1234567890ab", "1234567890!@", "heishamon123",
+        "changeme123!", "iloveyou1234", "abc123abc123", "testtesttest", "adminadminadmin"
+    };
+    internal static bool IsAllowedPassword(string password) =>
+        password.Length is >= 12 and <= 128 && !password.All(c => c == password[0])
+        && !BlockedPasswords.Contains(password.Trim());
+
     private static void Validate(string username, string role, string? password)
     {
         if (string.IsNullOrWhiteSpace(username) || username.Length > 64 || username.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '_' or '-'))
             || role is not ("admin" or "reader" or "writer")
-            || password is not null && (password.Length is < 12 or > 128))
+            || password is not null && !IsAllowedPassword(password))
             throw new CommandRejected(422, "invalid_user");
     }
     private static byte[] Hash(string password, byte[] salt, int iterations) => Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, 32);

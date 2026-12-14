@@ -42,6 +42,11 @@ public sealed partial class RememberedSessionTests : IDisposable
             var stored = Assert.IsType<string>(command.ExecuteScalar());
             Assert.Equal(64, stored.Length); Assert.NotEqual(session.Id, stored);
         }
+        for (var n = 0; n < 5; n++)
+        {
+            clock.Now = clock.Now.AddDays(5);
+            Assert.True(restarted.Valid(session.Id));
+        }
         clock.Now = session.Expires.AddSeconds(-1);
         Assert.True(restarted.Valid(session.Id));
         clock.Now = session.Expires;

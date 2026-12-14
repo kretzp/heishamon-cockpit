@@ -38,6 +38,8 @@ public sealed class McpProtocolTests
     }
     private sealed class Host : IAsyncDisposable
     {
+        public bool Matrix { get; init; }
+        public bool StrictReplay { get; init; }
         public bool ExtendedControls { get; init; }
         public string DirectoryPath { get; } = Path.Combine(Path.GetTempPath(), "mcp-protocol-" + Guid.NewGuid().ToString("N"));
         public UserStore Users { get; private set; } = null!;
@@ -68,12 +70,35 @@ public sealed class McpProtocolTests
             builder.Services.AddSingleton(Telemetry); builder.Services.AddSingleton(Commands);
             builder.Services.AddSingleton(new CurveService(Telemetry, "simulator"));
             builder.Services.AddSingleton<IHistoryStore>(new SqliteHistoryStore(Path.Combine(DirectoryPath, "history.db"), SourceKind.Simulator, new()));
-            builder.Services.AddSingleton<HistoryWorker>();
+            builder.Services.AddSingleton(sp => new HistoryWorker(sp.GetRequiredService<IHistoryStore>(), sp.GetRequiredService<TelemetryStore>(), sp.GetService<ILogger<HistoryWorker>>()));
             builder.Services.AddSingleton(new McpRuntime("simulator", true, () => new { source = "simulator" }));
             builder.Services.AddSimulatorAuthentication(builder.Configuration, port);
+            if (ExtendedControls) builder.Configuration["Mcp:RequireBrowserApproval"] = "true";
             builder.Services.AddCockpitMcp(DirectoryPath, Address, true);
-            App = builder.Build(); await App.InitializeCockpitMcpAsync(); App.UseCockpitMcpGate(false);
-            App.MapSimulatorControl(scalarCommands: false); App.MapMcpWriteSettings(); App.MapCockpitMcp();
+            if (StrictReplay)
+                builder.Services.PostConfigure<OpenIddict.Server.OpenIddictServerOptions>(o => o.RefreshTokenReuseLeeway = null);
+            if (Matrix)
+            {
+                Users.Create("writer", Password, "writer");
+                builder.Services.AddSingleton<ControlSendGate>();
+                builder.Services.AddSingleton<ControlSetupStore>(_ => throw new InvalidOperationException());
+                builder.Services.AddSingleton<MqttSettingsStore>(_ => throw new InvalidOperationException());
+                builder.Services.AddSingleton<RelayService>(_ => throw new InvalidOperationException());
+            }
+            App = builder.Build();
+            App.UseCockpitHeaders();
+            await App.InitializeCockpitMcpAsync(); App.UseCockpitMcpGate(false);
+            App.MapSimulatorControl(scalarCommands: Matrix);
+            if (Matrix)
+            {
+                App.MapHeatingCurve(true);
+                App.MapSettings(true, new(), "simulator");
+                App.MapPlantModelSettings(true);
+                App.MapControlSetup("simulator", false, false);
+                App.MapMqttSettings(false, "simulator");
+                App.MapRelayCommand();
+            }
+            App.MapMcpWriteSettings(); App.MapCockpitMcp();
             await App.StartAsync();
         }
         public HttpClient Client() => new(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new() }) { BaseAddress = Address };
@@ -93,7 +118,10 @@ public sealed class McpProtocolTests
         session = await client.GetFromJsonAsync<JsonElement>("/api/v1/auth/session");
         client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN"); client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", session.GetProperty("csrfToken").GetString());
     }
-    private static async Task<string> Grant(HttpClient browser, string scopes = "cockpit.read cockpit.control cockpit.settings offline_access")
+    private static async Task<string> Grant(HttpClient browser, string scopes = "cockpit.read cockpit.control cockpit.settings offline_access") =>
+        (await GrantTokens(browser, scopes)).GetProperty("access_token").GetString()!;
+
+    private static async Task<JsonElement> GrantTokens(HttpClient browser, string scopes)
     {
         var verifier = Base64UrlTextEncoder.Encode(RandomNumberGenerator.GetBytes(48));
         var arguments = new Dictionary<string, string?> { ["client_id"] = "test-client", ["response_type"] = "code", ["redirect_uri"] = "http://127.0.0.1:19999/callback",
@@ -134,7 +162,97 @@ public sealed class McpProtocolTests
             ["grant_type"] = "authorization_code", ["code"] = query["code"]!, ["client_id"] = "test-client", ["redirect_uri"] = arguments["redirect_uri"]!, ["code_verifier"] = verifier, ["resource"] = arguments["resource"]! }));
         var result = await token.Content.ReadAsStringAsync();
         Assert.True(token.IsSuccessStatusCode, result);
-        return JsonDocument.Parse(result).RootElement.GetProperty("access_token").GetString()!;
+        using var tokens = JsonDocument.Parse(result);
+        return tokens.RootElement.Clone();
+    }
+
+    private static void AssertHeaders(HttpResponseMessage response)
+    {
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Contains("frame-ancestors 'none'", response.Headers.GetValues("Content-Security-Policy").Single());
+        foreach (var header in new[] { "Referrer-Policy", "X-XSS-Protection", "Permissions-Policy", "Cross-Origin-Resource-Policy" })
+            Assert.True(response.Headers.Contains(header), header);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("reader")]
+    [InlineData("writer")]
+    [InlineData("admin")]
+    public async Task BrowserWritesCheckRoleBeforeCsrf(string? role)
+    {
+        await using var host = new Host { Matrix = true };
+        await host.Start();
+        using var browser = host.Client();
+        if (role != null) await Login(browser, role);
+        browser.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        var id = Guid.NewGuid();
+        string[] admin = ["users", "users/reader", "settings", "settings/control", "settings/mqtt", "settings/plant-model",
+            "settings/mcp", "settings/mcp/clients", "settings/mcp/clients/test-client/revoke"];
+        string[] writes = ["commands", $"commands/{id}/confirm", $"commands/{id}/cancel", "commands/relays/1",
+            "heating-curve/commands", $"heating-curve/commands/{id}/confirm", $"heating-curve/commands/{id}/cancel"];
+        foreach (var route in admin.Concat(writes).Append("auth/logout").Append("auth/login"))
+        {
+            var expected = route == "auth/login" ? 400 : role == null ? 401 : route == "auth/logout" ? 400 :
+                role == "admin" || role == "writer" && writes.Contains(route) ? 400 : 403;
+            using var response = await browser.PostAsJsonAsync("/api/v1/" + route, new { });
+            Assert.True((int)response.StatusCode == expected, $"{role} {route}: {response.StatusCode}");
+            AssertHeaders(response);
+            if (expected == 400) Assert.Contains("csrf_invalid", await response.Content.ReadAsStringAsync());
+        }
+        for (var n = 0; n < 5; n++)
+        {
+            using var response = await browser.PostAsJsonAsync("/api/v1/auth/login", new { });
+            if (n == 4) { Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode); AssertHeaders(response); }
+        }
+        Assert.Equal(0, host.Sender.Count);
+    }
+
+    [Theory]
+    [InlineData("revoke")]
+    [InlineData("role")]
+    [InlineData("disable")]
+    [InlineData("replay")]
+    public async Task RefreshedGrantRejectsInvalidationAndReplay(string action)
+    {
+        await using var host = new Host { StrictReplay = action == "replay" }; await host.Start();
+        using var browser = host.Client();
+        await Login(browser, "admin");
+        (await browser.PostAsJsonAsync("/api/v1/settings/mcp", new { enabled = true, allowWrites = false, revision = 0 })).EnsureSuccessStatusCode();
+        (await browser.PostAsJsonAsync("/api/v1/settings/mcp/clients", new {
+            clientId = "test-client", displayName = "Isolated client", redirectUri = "http://127.0.0.1:19999/callback" })).EnsureSuccessStatusCode();
+        var original = await GrantTokens(browser, "cockpit.read offline_access");
+        using var client = host.Client();
+        Task<HttpResponseMessage> Refresh(JsonElement grant) => client.PostAsync("/connect/token",
+            new FormUrlEncodedContent(new Dictionary<string, string> {
+                ["client_id"] = "test-client", ["grant_type"] = "refresh_token",
+                ["refresh_token"] = grant.GetProperty("refresh_token").GetString()! }));
+        using var response = await Refresh(original);
+        response.EnsureSuccessStatusCode();
+        var renewed = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(original.GetProperty("refresh_token").GetString() == renewed.GetProperty("refresh_token").GetString());
+        if (action == "replay")
+        {
+            using var duplicate = await Refresh(original);
+            Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
+            Assert.Contains("invalid_grant", await duplicate.Content.ReadAsStringAsync());
+            return;
+        }
+        if (action == "revoke")
+            (await browser.PostAsJsonAsync("/api/v1/settings/mcp/clients/test-client/revoke", new { })).EnsureSuccessStatusCode();
+        else
+        {
+            host.Users.Create("backup", Host.Password, "admin");
+            host.Users.Update("admin", new(action == "role" ? "reader" : "admin", action == "disable", null, host.Users.Find("admin")!.Version));
+            using var api = host.Client();
+            api.DefaultRequestHeaders.Authorization = new("Bearer", renewed.GetProperty("access_token").GetString());
+            Assert.Equal(HttpStatusCode.Forbidden, (await api.PostAsJsonAsync("/mcp", new { })).StatusCode);
+        }
+        using var revoked = await Refresh(renewed);
+        Assert.Equal(HttpStatusCode.BadRequest, revoked.StatusCode);
+        using var replayed = await Refresh(original);
+        Assert.Equal(HttpStatusCode.BadRequest, replayed.StatusCode);
     }
     private static async Task<JsonElement> Rpc(HttpClient client, string method, object parameters)
     {
@@ -146,6 +264,29 @@ public sealed class McpProtocolTests
         if (text.StartsWith("event:", StringComparison.Ordinal) || text.StartsWith("data:", StringComparison.Ordinal))
             text = text.Split('\n').Last(line => line.StartsWith("data: ", StringComparison.Ordinal))[6..];
         return JsonDocument.Parse(text).RootElement.Clone();
+    }
+
+    [Fact]
+    public async Task BrowserApprovalExplainsRetentionReduction()
+    {
+        await using var host = new Host { ExtendedControls = true };
+        await host.Start();
+        host.Settings.Save(host.Settings.Read() with { McpEnabled = true, McpAllowWrites = true }, false);
+        using var browser = host.Client();
+        await Login(browser, "admin");
+        (await browser.PostAsJsonAsync("/api/v1/settings/mcp/clients", new {
+            clientId = "test-client", displayName = "Simulator", redirectUri = "http://127.0.0.1:19999/callback"
+        })).EnsureSuccessStatusCode();
+        using var mcp = host.Client();
+        mcp.DefaultRequestHeaders.Authorization = new("Bearer", await Grant(browser));
+        var result = await Rpc(mcp, "tools/call", new { name = "prepare_settings",
+            arguments = new { plantName = "Simulator", retentionDays = 30, revision = host.Settings.Read().Revision, confirmReduction = true } });
+        using var draft = JsonDocument.Parse(result.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!);
+        var id = draft.RootElement.GetProperty("id").GetGuid();
+        var page = await browser.GetStringAsync($"/api/v1/commands/mcp/settings/{id}");
+        Assert.Contains("von 700 auf 30 Tage", page);
+        Assert.Contains("Messwerte werden gelöscht", page);
+        Assert.Equal(700, host.Settings.Read().RetentionDays);
     }
 
     [Theory]
@@ -189,6 +330,22 @@ public sealed class McpProtocolTests
         Assert.Equal(0, host.Sender.Count);
         var id = draft.GetProperty("id").GetGuid();
         Assert.True(Failed(await Rpc(mcp, "tools/call", new { name = "confirm_command", arguments = new { area = "scalar", id, confirmed = false } })));
+        Assert.Equal(0, host.Sender.Count);
+        var path = $"/api/v1/commands/mcp/scalar/{id}";
+        Assert.True(Failed(await Rpc(mcp, "tools/call", new { name = "confirm_command", arguments = new { area = "scalar", id, confirmed = true } })));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await mcp.GetAsync(path)).StatusCode);
+        var page = await browser.GetStringAsync(path);
+        Assert.Contains(commandType, page);
+        var challenge = Regex.Match(page, """name="challenge" value="([^"]+)""").Groups[1].Value;
+        Assert.True(Guid.TryParse(challenge, out _));
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string> { ["challenge"] = challenge });
+        browser.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync(path, form)).StatusCode);
+        var csrf = Regex.Match(page, """name="__RequestVerificationToken" value="([^"]+)""").Groups[1].Value;
+        using var approval = new FormUrlEncodedContent(new Dictionary<string, string> {
+            ["challenge"] = challenge, ["__RequestVerificationToken"] = csrf });
+        (await browser.PostAsync(path, approval)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await browser.PostAsync(path, approval)).StatusCode);
         Assert.Equal(0, host.Sender.Count);
         Assert.False(Failed(await Rpc(mcp, "tools/call", new { name = "confirm_command", arguments = new { area = "scalar", id, confirmed = true } })));
         Assert.Equal(1, host.Sender.Count);

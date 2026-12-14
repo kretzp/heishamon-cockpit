@@ -33,12 +33,24 @@ public sealed class InstallationPromptTests
     [InlineData(128)]
     public void PasswordLengthBoundariesAreAccepted(int length)
     {
-        var expected = new string('x', length);
+        var expected = new string('x', length - 1) + 'y';
         var answers = new Queue<string>([expected, expected]);
         using var output = new StringWriter();
         Assert.Equal(expected, InstallationSetup.ReadAdministratorPassword(_ => answers.Dequeue(), output));
         Assert.Empty(answers);
         Assert.Equal("", output.ToString());
+    }
+
+    [Theory]
+    [InlineData("administrator")]
+    [InlineData("xxxxxxxxxxxx")]
+    public void BlockedPasswordsRetryBeforeConfirmation(string blocked)
+    {
+        var answers = new Queue<string>([blocked, "valid-password", "valid-password"]);
+        using var output = new StringWriter();
+        Assert.Equal("valid-password", InstallationSetup.ReadAdministratorPassword(_ => answers.Dequeue(), output));
+        Assert.DoesNotContain(blocked, output.ToString());
+        Assert.Empty(answers);
     }
 
     [Fact]
