@@ -3,6 +3,7 @@
 Only temporary dummy installations and fake service controls are used.
 """
 import importlib.util
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -22,38 +23,96 @@ SPEC.loader.exec_module(updater)
 class FakeService:
     def __init__(self, running: bool = True, exists: bool = True) -> None:
         self.running, self.exists = running, exists
+        self.is_active = running
         self.stops = 0
         self.starts = 0
 
     def stop(self) -> None:
+        self.is_active = False
         self.stops += 1
 
     def start(self) -> None:
+        self.is_active = True
         self.starts += 1
 
-    def active(self) -> bool:
-        return self.running
+    def active(self, timeout=5) -> bool:
+        return self.is_active
 
 
 class UpdateTests(unittest.TestCase):
+    def test_external_package_requires_trust_even_on_first_use(self):
+        with self.assertRaisesRegex(updater.UpdateError, "signature"):
+            updater.update(self.target, self.package, self.runtime, self.service)
+        with self.assertRaisesRegex(updater.UpdateError, "changed"):
+            updater.update(self.target, self.package, self.runtime, self.service, local_digest="0" * 64)
+        self.assertEqual(0, self.service.stops)
+
+    def test_unsigned_package_fails_before_stop_when_trust_is_installed(self):
+        self.target.with_name(self.target.name + ".allowed-signers").write_text("fixture")
+        with self.assertRaisesRegex(updater.UpdateError, "signature"):
+            self.update()
+        self.assertEqual(0, self.service.stops)
+
+    @unittest.skipUnless(shutil.which("ssh-keygen"), "OpenSSH required")
+    def test_signing_covers_all_application_files(self):
+        key = self.root / "fixture"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True)
+        trust = self.target.with_name(self.target.name + ".allowed-signers")
+        trust.write_text("cockpit-release " + key.with_suffix(".pub").read_text())
+        data = updater.package_manifest(self.package)
+        signature = subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(key), "-n", "cockpit-package-v1"],
+                                   input=data, capture_output=True, check=True).stdout
+        (self.package / "PACKAGE-INFO.sig").write_bytes(signature)
+        self.assertEqual(data, updater.verify_package(self.target, self.package))
+        extra = self.package / "app/new.js"
+        extra.write_text("changed")
+        with self.assertRaisesRegex(updater.UpdateError, "signature"):
+            self.update()
+        self.assertEqual(0, self.service.stops)
+        extra.unlink()
+        self.update()
+        self.assertEqual(1, self.service.stops)
+
+    def test_timeout_does_not_disclose_command_or_fall_back_to_manual(self):
+        with patch.object(updater.subprocess, "run", side_effect=subprocess.TimeoutExpired("private", 5)) as run:
+            with self.assertRaises(updater.UpdateError) as error:
+                updater.command(["systemctl", "private"])
+            self.assertNotIn("private", str(error.exception))
+            self.assertGreater(run.call_args.kwargs["timeout"], 0)
+
+    def test_stop_status_timeout_preserves_original_installation(self):
+        with patch.object(self.service, "active", side_effect=updater.OperationTimeout("status")):
+            with self.assertRaisesRegex(updater.UpdateError, "Check its state manually"):
+                self.update()
+            self.assertEqual("old app", (self.target / self.executable).read_text())
+            self.assertEqual(0, self.service.starts)
+
+    def test_rollback_does_not_replace_a_running_service(self):
+        with patch.object(self.service, "active", side_effect=[False, True]):
+            with self.assertRaisesRegex(updater.UpdateError, "restore manually"):
+                updater.update(self.target, self.package, self.runtime, self.service,
+                               local_digest=self.local_digest(), health=lambda *_: (_ for _ in ()).throw(updater.UpdateError("not ready")),
+                               check_port=lambda _: None)
+            self.assertEqual(1, self.service.starts)
+
     def test_rejects_data_paths_in_replaced_program_content(self) -> None:
         for history in ("wwwroot/history.db", "runtimes/history.db", "third-party/history.db", "history.dll"):
             with self.subTest(history=history):
                 (self.target / "appsettings.Local.json").write_text(json.dumps({"History": {"Path": history}}))
                 service = FakeService()
                 with self.assertRaises(updater.UpdateError):
-                    updater.update(self.target, self.package, self.runtime, service)
+                    updater.update(self.target, self.package, self.runtime, service, local_digest=self.local_digest())
                 self.assertEqual(0, service.stops)
 
     def test_rejects_environment_specific_and_flattened_configuration(self) -> None:
         profile = self.target / "appsettings.Production.json"
         profile.write_text('{"History":{"Path":"/external/history.db"}}')
         with self.assertRaises(updater.UpdateError):
-            updater.update(self.target, self.package, self.runtime, FakeService())
+            updater.update(self.target, self.package, self.runtime, FakeService(), local_digest=self.local_digest())
         profile.unlink()
         (self.target / "appsettings.Local.json").write_text('{"History:Path":"/external/history.db"}')
         with self.assertRaises(updater.UpdateError):
-            updater.update(self.target, self.package, self.runtime, FakeService())
+            updater.update(self.target, self.package, self.runtime, FakeService(), local_digest=self.local_digest())
 
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory(prefix="cockpit update test ")
@@ -84,9 +143,12 @@ class UpdateTests(unittest.TestCase):
     def health(self, port: int, https: bool, service: FakeService) -> None:
         self.health_calls += 1
 
+    def local_digest(self):
+        return hashlib.sha256(updater.package_manifest(self.package)).hexdigest()
+
     def update(self, **kwargs) -> Path:
         return updater.update(self.target, self.package, self.runtime,
-                              service=self.service, health=kwargs.pop("health", self.health),
+                              service=self.service, local_digest=self.local_digest(), health=kwargs.pop("health", self.health),
                               check_port=kwargs.pop("check_port", lambda port: None), **kwargs)
 
     def test_updates_program_preserves_settings_data_keys_and_backup(self) -> None:
@@ -295,7 +357,9 @@ class UpdateEntryTests(unittest.TestCase):
         (self.installation / "update_installation.py").write_text(
             "import argparse,json,os\nfrom pathlib import Path\np=argparse.ArgumentParser()\n"
             "p.add_argument('--install-dir');p.add_argument('--package-directory');p.add_argument('--runtime');p.add_argument('--result-file');p.add_argument('--resolve-install-dir',action='store_true')\n"
+            "p.add_argument('--build-digest');p.add_argument('--local-digest')\n"
             "a=p.parse_args()\n"
+            "if a.build_digest: print('a'*64);raise SystemExit(0)\n"
             "if a.resolve_install_dir:\n"
             " if os.environ.get('UPDATE_TEST_RESOLVE_FAIL'): raise SystemExit(1)\n"
             " print(a.install_dir or os.environ['UPDATE_TEST_TARGET']);raise SystemExit(0)\n"

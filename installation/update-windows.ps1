@@ -1,6 +1,7 @@
 param(
     [string]$InstallDirectory,
-    [string]$PackageDirectory
+    [string]$PackageDirectory,
+    [ValidatePattern('^[0-9a-f]{64}$')][string]$LocalBuildDigest
 )
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { throw 'Requires 64-bit PowerShell on Windows x64.' }
@@ -61,22 +62,30 @@ if (-not $PackageDirectory) {
     New-Item -ItemType Directory -Path $PackageDirectory | Out-Null
     & tar.exe -xzf (Join-Path $output 'heishamon-cockpit-win-x64.tar.gz') -C $PackageDirectory
     if ($LASTEXITCODE -ne 0) { throw 'Package extraction failed; installation was not changed.' }
+    $LocalBuildDigest = & $python (Join-Path $PSScriptRoot 'update_installation.py') --build-digest $PackageDirectory
+    if ($LASTEXITCODE -ne 0 -or $LocalBuildDigest -notmatch '^[0-9a-f]{64}$') { throw 'Could not verify local build.' }
 }
 if (-not [IO.Path]::IsPathRooted($PackageDirectory)) { throw 'PackageDirectory must be absolute.' }
 $package = [IO.Path]::GetFullPath($PackageDirectory)
 $resultFile = Join-Path $package 'update-result.json'
 if (Test-Path -LiteralPath $resultFile) { Remove-Item -LiteralPath $resultFile }
+$digestArgs = @()
+$elevationArgs = @()
+if ($LocalBuildDigest) {
+    $digestArgs = @('--local-digest', $LocalBuildDigest)
+    $elevationArgs = @('-LocalBuildDigest', $LocalBuildDigest)
+}
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = New-Object Security.Principal.WindowsPrincipal($identity)
 if ((Get-Service -Name HeishaMonCockpit -ErrorAction SilentlyContinue) -and -not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Host 'Requesting elevation only for the prepared update; the package build is already complete.'
-    $process = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList @(
+    $process = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList (@(
         '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $PSCommandPath + '"'),
-        '-InstallDirectory', ('"' + $target + '"'), '-PackageDirectory', ('"' + $package + '"'))
+        '-InstallDirectory', ('"' + $target + '"'), '-PackageDirectory', ('"' + $package + '"')) + $elevationArgs)
     if (Test-Path -LiteralPath $resultFile) { Get-Content -LiteralPath $resultFile | Write-Host }
     if ($process.ExitCode -ne 0) { throw 'Update failed. Inspect the reported backup/workspace before retrying.' }
     return
 }
 Write-Host 'A running service will be stopped and restarted. Restarting opens its configured MQTT connection.'
-& $python (Join-Path $PSScriptRoot 'update_installation.py') --install-dir $target --package-directory $package --runtime win-x64 --result-file $resultFile
+& $python (Join-Path $PSScriptRoot 'update_installation.py') --install-dir $target --package-directory $package --runtime win-x64 --result-file $resultFile @digestArgs
 if ($LASTEXITCODE -ne 0) { throw 'Update failed. Inspect the reported backup/workspace before retrying.' }

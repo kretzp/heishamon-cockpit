@@ -4,6 +4,31 @@ Use the updater matching the target OS. It builds the **current local checkout**
 
 These are application updates. They do not rerun account/MQTT setup, recreate the service, reset control opt-in or change its automatic-start setting. Do not use the fresh-install scripts or the service helper's Delete option to update application files.
 
+## Optional signed release verification
+
+If the publisher provides a signed annotated tag and you have independently
+verified the signer's fingerprint, fetch that exact tag in a clean checkout.
+Replace TAG with the selected release tag. Use a dedicated trusted keyring or
+an SSH allowed-signers file containing only the expected release signer.
+
+```sh
+git fetch origin refs/tags/TAG:refs/tags/TAG
+git verify-tag TAG
+git switch --detach refs/tags/TAG
+git status --porcelain
+```
+
+Check the signature and fingerprint before switching. Stop if verification
+fails, the tag is unsigned, or the status output is nonempty. Run the updater
+from this verified checkout without pulling another revision. Fast-forwarding
+a branch alone does not establish signer identity. Availability of signed tags
+depends on the publisher.
+
+Updater commands have time limits. If the service manager cannot confirm
+that the service has stopped, inspect the service and transaction directory
+before attempting recovery. Never overwrite the backup. A timed-out start
+or stop can still be completing in the service manager.
+
 ## Select the source version before updating
 
 The **source checkout** is the Git directory containing `installation/`, `src/` and `.git`. It is separate from the installed application directory containing `Cockpit.Web` (or `Cockpit.Web.exe`) and `data/`. Run the Git commands in the source checkout, then use the updater for your OS below.
@@ -121,9 +146,38 @@ If automatic recovery also fails, the updater reports its transaction directory 
 
 Automatic rollback applies during this update attempt. It is not a later downgrade mechanism: after a successful update has accepted new user data, restoring an old backup would discard those subsequent changes.
 
+## Signed updates
+
+Place an OpenSSH allowed-signers file next to the installation directory, named
+`<directory-name>.allowed-signers`. Only the administrator should be able to
+change it or its parent. Obtain the public key independently from the signer.
+An entry has the form `cockpit-release ssh-ed25519 PUBLIC_KEY`. Never use a key
+supplied by the update itself. Install OpenSSH with SSH signature support.
+
+With that file present every update requires a valid `PACKAGE-INFO.sig`, including
+local builds. Supply a prepared package to the update wrapper. A signed package
+without a local trust anchor is rejected. Prepared packages always require a
+signature. No publisher key is bundled. Without a configured trust anchor the
+wrappers can build from a trusted checkout. They pin the local manifest digest
+before the update and any elevation. This checks the build handoff only. Never
+take a local build digest from an external package or its supplier.
+
+On the trusted signing machine, run from the source root using a binary-safe shell
+such as Bash. Keep the signing key outside the package.
+
+```sh
+python3 installation/update_installation.py --print-manifest "$package" > "$package/PACKAGE-INFO"
+ssh-keygen -Y sign -f "$signing_key" -n cockpit-package-v1 "$package/PACKAGE-INFO"
+```
+
+The updater regenerates the signed manifest from PACKAGE-INFO.txt and all files
+under app. It verifies the signature before stopping the service and verifies the
+copied files before the directory switch. A signature authenticates the package
+contents. Check the release version separately to avoid downgrades.
+
 ## Prepared-package updates
 
-You may reuse a matching **extracted package directory containing `app/` and `PACKAGE-INFO.txt`** to skip rebuilding:
+Supply the signed package directory containing `app/`, `PACKAGE-INFO.txt` and `PACKAGE-INFO.sig` after configuring the trust anchor above.
 
 ```sh
 sh installation/update-linux.sh /absolute/installation /absolute/extracted-package

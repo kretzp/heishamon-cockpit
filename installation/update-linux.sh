@@ -24,6 +24,7 @@ fi
 echo "Installation directory: $target"
 if [ "$#" -eq 2 ]; then
   package=$2
+  set --
 else
   mkdir -p "$root/artifacts"
   output=$(mktemp -d "$root/artifacts/update.XXXXXXXX")
@@ -32,6 +33,8 @@ else
   package="$output/extracted"
   mkdir "$package"
   tar -xzf "$output/heishamon-cockpit-$runtime.tar.gz" -C "$package"
+  digest=$(python3 "$root/installation/update_installation.py" --build-digest "$package")
+  set -- --local-digest "$digest"
 fi
 echo 'A running service will be stopped and restarted. Restarting opens its configured MQTT connection.'
-exec python3 "$root/installation/update_installation.py" --install-dir "$target" --package-directory "$package" --runtime "$runtime"
+exec python3 "$root/installation/update_installation.py" --install-dir "$target" --package-directory "$package" --runtime "$runtime" "$@"

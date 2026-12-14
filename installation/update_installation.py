@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -20,21 +21,32 @@ class UpdateError(RuntimeError):
     pass
 
 
-def command(args: list[str]) -> str:
-    result = subprocess.run(args, capture_output=True, text=True, check=False)
+class OperationTimeout(UpdateError):
+    pass
+
+
+def run_bounded(args: list[str], timeout: float, **kwargs) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(args, timeout=timeout, **kwargs)
+    except subprocess.TimeoutExpired:
+        raise OperationTimeout("Update operation timed out. Check service state before retrying.") from None
+
+
+def command(args: list[str], timeout: float = 60) -> str:
+    result = run_bounded(args, timeout, capture_output=True, text=True, check=False)
     if result.returncode:
         raise UpdateError(f"Command failed: {args[0]} (exit {result.returncode}).")
     return result.stdout.strip()
 
 
-def powershell(script: str, target: Path) -> str:
+def powershell(script: str, target: Path, timeout: float = 60) -> str:
     # PowerShell 7 module paths cannot be reused by the Windows PowerShell 5 host.
     env = {key: value for key, value in os.environ.items() if key.lower() != "psmodulepath"}
     env["COCKPIT_UPDATE_TARGET"] = str(target)
     exe = str(Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe")
-    result = subprocess.run([exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
+    result = run_bounded([exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
                              "$ErrorActionPreference='Stop'; Import-Module Microsoft.PowerShell.Security,Microsoft.PowerShell.Management,CimCmdlets; " + script],
-                            env=env, capture_output=True, text=True, check=False)
+                            timeout, env=env, capture_output=True, text=True, check=False)
     if result.returncode:
         raise UpdateError("Windows service/file operation failed; check permissions and service status.")
     return result.stdout.strip()
@@ -95,6 +107,8 @@ class Service:
         elif shutil.which("systemctl"):
             try:
                 state = command(["systemctl", "show", "--property=LoadState", "--value", "heishamon-cockpit.service"])
+            except OperationTimeout:
+                raise
             except UpdateError:
                 if any((Path(base) / "heishamon-cockpit.service").exists() for base in
                        ("/etc/systemd/system", "/run/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system")):
@@ -136,10 +150,14 @@ class Service:
         else:
             command(["sudo", "systemctl", "start", "heishamon-cockpit.service"])
 
-    def active(self) -> bool:
+    def active(self, timeout: float = 5) -> bool:
         if os.name == "nt":
-            return powershell("(Get-Service HeishaMonCockpit).Status.ToString()", self.target) == "Running"
-        return command(["systemctl", "show", "--property=ActiveState", "--value", "heishamon-cockpit.service"]) == "active"
+            state = powershell("(Get-Service HeishaMonCockpit).Status.ToString()", self.target, timeout)
+        else:
+            state = command(["systemctl", "show", "--property=ActiveState", "--value", "heishamon-cockpit.service"], timeout)
+        if state not in ("Running", "Stopped", "active", "inactive", "failed"):
+            raise UpdateError("Service state is not stable.")
+        return state in ("Running", "active")
 
 
 def no_links(root: Path) -> None:
@@ -214,9 +232,9 @@ def copy_acl(source: Path, destination: Path) -> None:
 
 def copy_tree(source: Path, destination: Path, preserve_acl: bool = False) -> None:
     if os.name == "nt":
-        result = subprocess.run(["robocopy.exe", str(source), str(destination), "/E",
+        result = run_bounded(["robocopy.exe", str(source), str(destination), "/E",
                                  "/COPY:DATS" if preserve_acl else "/COPY:DAT",
-                                 "/DCOPY:DAT", "/R:1", "/W:1", "/NFL", "/NDL", "/NJH", "/NJS"],
+                                 "/DCOPY:DAT", "/R:1", "/W:1", "/NFL", "/NDL", "/NJH", "/NJS"], 1800,
                                 capture_output=True, check=False)
         if result.returncode >= 8:
             raise UpdateError("File copy failed; update was not completed.")
@@ -247,19 +265,60 @@ def wait_ready(port: int, https: bool, service: Service, timeout: float = 45) ->
         handlers.append(urllib.request.HTTPSHandler(context=context))
     opener = urllib.request.build_opener(*handlers)
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
+    while (remaining := deadline - time.monotonic()) > 0:
         try:
-            with opener.open(url, timeout=2) as response:
-                if json.load(response).get("status") == "ready" and service.active():
+            with opener.open(url, timeout=min(2, remaining)) as response:
+                if (json.load(response).get("status") == "ready" and (remaining := deadline - time.monotonic()) > 0
+                        and service.active(min(5, remaining)) and time.monotonic() < deadline):
                     return
         except (OSError, ValueError):
             pass
-        time.sleep(1)
+        time.sleep(max(0, min(1, deadline - time.monotonic())))
     raise UpdateError("Updated application did not become ready; restoring the backup.")
 
 
+def file_hash(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def package_manifest(package: Path) -> bytes:
+    no_links(package)
+    paths = [package / "PACKAGE-INFO.txt"]
+    paths.extend(p for p in (package / "app").rglob("*") if p.is_file())
+    entries = {p.relative_to(package).as_posix(): file_hash(p) for p in paths}
+    return json.dumps(entries, sort_keys=True, separators=(",", ":")).encode("ascii")
+
+
+def verify_package(target: Path, package: Path, local_digest: str | None = None) -> bytes:
+    # The administrator controls the trust anchor independently of the payload.
+    trust = target.with_name(target.name + ".allowed-signers")
+    signature = package / "PACKAGE-INFO.sig"
+    if local_digest and not os.path.lexists(trust) and not os.path.lexists(signature):
+        manifest = package_manifest(package)
+        if hashlib.sha256(manifest).hexdigest() != local_digest:
+            raise UpdateError("Local build changed after packaging.")
+        return manifest
+    if (trust.is_symlink() or not trust.is_file() or trust.is_relative_to(package)
+            or not signature.is_file()):
+        raise UpdateError("A trusted signer file and package signature are required.")
+    manifest = package_manifest(package)
+    verifier = shutil.which("ssh-keygen")
+    if not verifier or Path(verifier).resolve().is_relative_to(package):
+        raise UpdateError("Install a trusted OpenSSH verifier.")
+    result = run_bounded([verifier, "-Y", "verify", "-f", str(trust), "-I", "cockpit-release",
+                          "-n", "cockpit-package-v1", "-s", str(signature)],
+                         30, input=manifest, capture_output=True, check=False)
+    if result.returncode:
+        raise UpdateError("Invalid package signature.")
+    return manifest
+
+
 def update(target: Path, package: Path, runtime: str, service: Service | None = None,
-           health=wait_ready, check_port=port_free) -> Path:
+           health=wait_ready, check_port=port_free, *, local_digest: str | None = None) -> Path:
     if not target.is_absolute() or not package.is_absolute():
         raise UpdateError("Installation and package directories must be absolute paths.")
     if target.is_symlink() or package.is_symlink():
@@ -274,6 +333,7 @@ def update(target: Path, package: Path, runtime: str, service: Service | None = 
     no_links(package)
     if package.is_relative_to(target) or target.is_relative_to(package):
         raise UpdateError("Installation and package directories must not overlap.")
+    verified = verify_package(target, package, local_digest)
     payload = package / "app"
     if f"Target: {runtime}" not in (package / "PACKAGE-INFO.txt").read_text(encoding="utf-8").splitlines() or not (payload / executable).is_file():
         raise UpdateError("Package architecture or application payload does not match.")
@@ -307,6 +367,8 @@ def update(target: Path, package: Path, runtime: str, service: Service | None = 
     try:
         if service.running:
             service.stop()
+            if service.active():
+                raise UpdateError("Service is still running.")
             stopped = True
         check_port(port)
         copy_tree(target, candidate, preserve_acl=True)
@@ -321,11 +383,25 @@ def update(target: Path, package: Path, runtime: str, service: Service | None = 
         for path in candidate.iterdir():
             if path.is_file() and (path.suffix in (".dll", ".pdb") or path.name.endswith((".deps.json", ".runtimeconfig.json"))):
                 path.unlink()
-        copy_tree(payload, candidate)
+        # Only copy paths from the verified manifest. Never overlay a new,
+        # unlisted file that appears after the initial verification.
+        for name in json.loads(verified):
+            if name.startswith("app/"):
+                destination = candidate / name[4:]
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(package / name, destination)
+                if os.name != "nt":
+                    destination.chmod(0o600)
         # Keep installer-owner permissions on the candidate root after overlay.
         if os.name != "nt":
             shutil.copystat(target, candidate)
             (candidate / executable).chmod((candidate / executable).stat().st_mode | 0o100)
+        no_links(candidate)
+        if package_manifest(package) != verified:
+            raise UpdateError("Signed package changed during installation.")
+        for name, digest in json.loads(verified).items():
+            if name.startswith("app/") and file_hash(candidate / name[4:]) != digest:
+                raise UpdateError("Installed file differs from verified package.")
         target.rename(backup)
         try:
             candidate.rename(target)
@@ -345,6 +421,8 @@ def update(target: Path, package: Path, runtime: str, service: Service | None = 
             try:
                 if service.running:
                     service.stop()
+                    if service.active():
+                        raise UpdateError("Service is still running.")
                 target.rename(transaction / "failed-update")
                 # Restore a copy so the original backup stays untouched for inspection.
                 copy_tree(backup, target, preserve_acl=True)
@@ -355,6 +433,9 @@ def update(target: Path, package: Path, runtime: str, service: Service | None = 
                 raise UpdateError(f"Update and recovery failed. Preserve {transaction}; restore manually before starting. {rollback_error}") from error
         elif stopped:
             service.start()
+        elif service.running:
+            raise UpdateError("Installation unchanged. Service stop could not be verified. "
+                              "Check its state manually and restart if stopped.") from error
         raise UpdateError(f"Update failed; previous installation restored/preserved. Backup/workspace: {transaction}. {error}") from error
     finally:
         os.close(descriptor)
@@ -370,9 +451,20 @@ def main() -> int:
     parser.add_argument("--install-dir", type=Path)
     parser.add_argument("--resolve-install-dir", action="store_true")
     parser.add_argument("--package-directory", type=Path)
+    parser.add_argument("--print-manifest", type=Path)
+    parser.add_argument("--build-digest", type=Path)
+    parser.add_argument("--local-digest", help=argparse.SUPPRESS)
+
     parser.add_argument("--runtime", choices=("win-x64", "linux-x64", "linux-arm64"))
     parser.add_argument("--result-file", type=Path)
     args = parser.parse_args()
+    if args.build_digest:
+        print(hashlib.sha256(package_manifest(args.build_digest)).hexdigest())
+        return 0
+    if args.print_manifest:
+        import sys
+        sys.stdout.buffer.write(package_manifest(args.print_manifest))
+        return 0
     if args.resolve_install_dir:
         try:
             print(resolve_linux_installation(args.install_dir))
@@ -384,7 +476,7 @@ def main() -> int:
     if args.install_dir is None or args.package_directory is None or args.runtime is None:
         parser.error("--install-dir, --package-directory and --runtime are required for an update")
     try:
-        backup = update(args.install_dir, args.package_directory, args.runtime)
+        backup = update(args.install_dir, args.package_directory, args.runtime, local_digest=args.local_digest)
         result, code = {"ok": True, "backup": str(backup)}, 0
     except Exception as error:
         result, code = {"ok": False, "message": str(error)}, 1
