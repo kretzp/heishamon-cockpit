@@ -69,6 +69,14 @@ jobs:
       - name: Test isolated simulator and persistent storage
         run: python3 tools/test_container.py cockpit-ci:local
 
+      - name: Report vulnerabilities in the simulator image
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: cockpit-ci:local
+          output-format: table
+          severity-cutoff: high
+          fail-build: true
+
   updater:
     name: Update scripts (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -100,6 +108,15 @@ jobs:
           global-json-file: global.json
       - name: Validate installation runtime lockfiles
         run: dotnet publish src/Cockpit.Web/Cockpit.Web.csproj -c Release -r ${{ matrix.runtime }} --self-contained true -p:RestoreLockedMode=true -p:NuGetLockFilePath=packages.${{ matrix.runtime }}.lock.json -m:1 -p:BuildInParallel=false
+
+      - name: Inventory self-contained backend
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          format: spdx-json
+          upload-artifact: true
+          upload-release-assets: false
+          path: src/Cockpit.Web/bin/Release/net10.0/${{ matrix.runtime }}/publish
+          artifact-name: cockpit-${{ matrix.runtime }}.spdx.json
 
   backend:
     name: Backend build and tests
@@ -150,3 +167,11 @@ jobs:
       - run: npm run test:themes
       - run: npm run test:languages
       - run: node --test test-heater-check.mjs
+      - name: Inventory frontend dependencies
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          format: spdx-json
+          upload-artifact: true
+          upload-release-assets: false
+          path: web
+          artifact-name: cockpit-web.spdx.json

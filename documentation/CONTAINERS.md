@@ -5,6 +5,14 @@ It runs as the .NET image's unprivileged `app` user. The host needs Docker with
 Compose, or Podman with an installed Compose provider. Run commands from the
 repository root. For Podman, replace `docker compose` with `podman compose`.
 
+The supplied Compose file drops Linux capabilities, prevents privilege
+escalation, uses a read-only root filesystem and mounts a 64 MiB temporary
+filesystem at `/tmp`. The persistent `/data` volume must remain writable by the
+app user. The initial limits are 256 processes and 1 GiB RAM. Check actual
+usage on the target device before adjusting them. Base images are pinned by
+multi-platform digest. CI reports image vulnerabilities and creates separate
+SPDX inventories for the frontend and self-contained backend outputs.
+
 ## First installation
 
 Building the image is non-interactive and requires no accounts, certificates or

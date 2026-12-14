@@ -102,6 +102,9 @@ def main(image: str) -> None:
         for iteration in range(2):
             docker(
                 "run", "--detach", "--name", name, "--network", "none",
+                "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true",
+                "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev,size=64m,mode=1777",
+                "--pids-limit", "256", "--memory", "1g",
                 "--mount", f"type=volume,src={volume},dst=/data",
                 "--env", "Source=simulator", "--env", "Access__RequireLogin=false",
                 "--env", "Control__Enabled=false", "--env", "LiveControl__Enabled=false",
