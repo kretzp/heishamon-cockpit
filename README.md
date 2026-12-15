@@ -54,13 +54,19 @@ An existing HeishaMon installation and reachable MQTT broker are required for re
 
 The observed Raspberry Pi target runs Debian 12 ARM64; Raspberry Pi OS specifically has not yet been independently verified. The Pi installer rejects 32-bit systems. Windows ARM64 and macOS are not supported by these installers.
 
-Source builds require internet access. The installers provide pinned Node.js and .NET build tools. Python 3.10+ with SSL is required for installation updates: Windows installs it with WinGet when needed; Linux and Pi use apt when available. See each guide for prerequisite details and failure handling.
+The standard installer downloads the latest stable signed package. It includes
+the frontend and .NET runtime. Git, Node.js and the .NET SDK are only needed
+for development builds. Use a 64-bit system with Python 3.10+ and an OpenSSH
+client supporting `ssh-keygen -Y verify`. Windows can install Python with
+WinGet. On Debian or Ubuntu use `sudo apt-get install python3 openssh-client curl ca-certificates`.
 
-## Install from source
+## Install a signed package
 
-### Method 1: Download, clone, build and install
+### Method 1: Download and run the standalone installer
 
-Use a terminal as the account that will run the application. Install Git first; Linux and Raspberry Pi also need curl and working HTTPS certificates (`sudo apt-get install git curl ca-certificates` on Debian/Ubuntu). No existing source checkout is needed. Download the appropriate script, review it, then run it:
+Use the account that will run the application. Review the launcher and
+independently verify its publisher fingerprint before first use. The launcher
+is the initial trust decision. See [package verification](documentation/UPDATE.md).
 
 Windows x64, in 64-bit PowerShell:
 
@@ -91,7 +97,9 @@ curl --fail --location --proto '=https' --tlsv1.2 \
 sh "$HOME/heishamon-bootstrap-raspberry-pi.sh"
 ```
 
-Each script clones the current `master` branch into a new source directory under your home, builds through the existing platform installer and starts interactive installation. It retains the clone and build artifacts and never overwrites an existing installation. Run it as your normal user; the Linux/Pi installer requests `sudo` for missing system prerequisites and, if selected, service registration. Windows uses a process-only execution policy; organizational restrictions still apply. The application remains stopped unless you explicitly choose service installation at the final prompt; choosing yes starts it and connects to MQTT. See the platform guides above for custom directories, setup prompts and startup.
+The launcher checks the signature before extraction and verifies the application
+manifest before setup. A failed download or signature check stops installation.
+There is no automatic fallback to a source build.
 
 ### Method 2: Install from an existing source checkout
 
@@ -115,7 +123,7 @@ Raspberry Pi:
 sh installation/install-raspberry-pi.sh
 ```
 
-Each entry point builds a self-contained application package and runs its interactive setup. An existing installation directory is never overwritten. The setup asks for:
+These commands run the same signed package installer. For a development build, use [the source scripts](documentation/INSTALLATION.md). An existing installation directory is never overwritten. The setup asks for:
 
 | Setting | Default |
 | --- | --- |
@@ -136,59 +144,18 @@ For package-only installation and custom destinations, see [installation details
 
 ## Update an existing installation
 
-Run these commands on the computer where Cockpit is installed, from your source checkout. Choose **only the command block for your operating system**:
+Run the familiar script from the installation directory. The first update
+from a previous source installation uses the [migration instructions](documentation/UPDATE.md).
 
-### Windows (PowerShell)
+| Platform | Command |
+| --- | --- |
+| Windows x64 | `.\update-windows.ps1` |
+| Linux | `sh update-linux.sh` |
+| Raspberry Pi ARM64 | `sh update-raspberry-pi.sh` |
 
-```powershell
-git pull --ff-only
-.\installation\update-windows.ps1
-```
-
-### Linux (x64 or ARM64, terminal)
-
-```sh
-git pull --ff-only
-sh installation/update-linux.sh
-```
-
-### Raspberry Pi (64-bit Raspberry Pi OS / Linux ARM64, terminal or SSH)
-
-```sh
-git pull --ff-only
-sh installation/update-raspberry-pi.sh
-```
-
-On Linux and Raspberry Pi, omitting the directory detects and prints the actual installation path from `heishamon-cockpit.service` before building. No default path is guessed. To check it yourself:
-
-```sh
-systemctl show heishamon-cockpit.service --property=WorkingDirectory --value
-```
-
-For a manual installation without a service, use the directory containing `Cockpit.Web` and `data/`. You can also supply a known absolute path explicitly (for example, if the command above prints `/home/openhabian/heishamon-cockpit`):
-
-```sh
-# Linux:
-sh installation/update-linux.sh "/home/openhabian/heishamon-cockpit"
-# Raspberry Pi:
-sh installation/update-raspberry-pi.sh "/home/openhabian/heishamon-cockpit"
-```
-
-On Windows, omitting `-InstallDirectory` detects the installation directory from the registered `HeishaMonCockpit` service. Before building, the script checks the path, application files, read access and standard service configuration, and prints the detected path. It does not guess a default path. To inspect the service executable path yourself:
-
-```powershell
-Get-CimInstance Win32_Service -Filter "Name='HeishaMonCockpit'" | Select-Object -ExpandProperty PathName
-```
-
-To specify a path explicitly, pass the directory containing `HeishaMonCockpitService.exe` as `-InstallDirectory`. Without a service, this argument is required: use the directory containing `Cockpit.Web.exe` and `data/`, for example:
-
-```powershell
-.\installation\update-windows.ps1 -InstallDirectory "$env:LOCALAPPDATA\HeishaMonCockpit"
-```
-
-Replace that example with your actual installation directory. A registered service pointing elsewhere causes an abort.
-
- Stop a manually started application first. The updater builds the current checkout, preserves configuration and data, retains a complete backup and restarts an existing service only if it was running. If startup fails, it attempts to restore the previous installation and databases. See [update prerequisites, rollback and prepared packages](documentation/UPDATE.md).
+Stop manually started instances first. An active service restarts after the
+update and reconnects to MQTT. A stopped service stays stopped. See
+[backup and rollback](documentation/UPDATE.md#backup-and-rollback).
 
 ## Start the application
 
@@ -284,9 +251,8 @@ methods and documentation.
 
 ## Upgrading to 1.4.0
 
-Prepared update packages now require a signature and a separately trusted
-signer. Before updating, see the [1.4.0 upgrade guide](documentation/RELEASE-1.4.0.md)
-for local builds, session expiry and optional browser approval for MCP.
+See the [upgrade guide](documentation/RELEASE-1.4.0.md) for existing
+installations, session expiry and optional browser approval for MCP.
 
 ## History sampling and CSV export
 

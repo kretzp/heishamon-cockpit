@@ -99,5 +99,53 @@
       "openiddict.validation.aspnetcore@7.10.0",
       "openiddict.validation.serverintegration@7.10.0"
     ]
+  },
+  {
+    "file": "efcore-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/dotnet/efcore/v10.0.15/LICENSE.txt",
+    "packages": [
+      "microsoft.data.sqlite.core@10.0.15",
+      "microsoft.entityframeworkcore@10.0.15",
+      "microsoft.entityframeworkcore.abstractions@10.0.15",
+      "microsoft.entityframeworkcore.analyzers@10.0.15",
+      "microsoft.entityframeworkcore.design@10.0.15",
+      "microsoft.entityframeworkcore.relational@10.0.15",
+      "microsoft.entityframeworkcore.sqlite@10.0.15",
+      "microsoft.entityframeworkcore.sqlite.core@10.0.15"
+    ]
+  },
+  {
+    "file": "sqlitepclraw-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/ericsink/SQLitePCL.raw/7ff8db4c1b32d74ec19781876915ea9a7937e653/LICENSE.TXT",
+    "packages": [
+      "sqlitepclraw.bundle_e_sqlite3@2.1.13",
+      "sqlitepclraw.core@2.1.13",
+      "sqlitepclraw.lib.e_sqlite3@2.1.13",
+      "sqlitepclraw.provider.e_sqlite3@2.1.13"
+    ]
+  },
+  {
+    "file": "mcp-sdk-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/modelcontextprotocol/csharp-sdk/668a3f817e379f3b74353328ea75b9ac476c56eb/LICENSE",
+    "packages": [
+      "modelcontextprotocol@2.4.1",
+      "modelcontextprotocol.aspnetcore@2.4.1",
+      "modelcontextprotocol.core@2.4.1"
+    ]
+  },
+  {
+    "file": "mcp-openiddict-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/openiddict/openiddict-core/101aeb482264eed64c1b4b34bf8be11a50ff826b/LICENSE.md",
+    "packages": [
+      "openiddict.abstractions@7.10.1",
+      "openiddict.core@7.10.1",
+      "openiddict.entityframeworkcore@7.10.1",
+      "openiddict.entityframeworkcore.models@7.10.1",
+      "openiddict.server@7.10.1",
+      "openiddict.server.aspnetcore@7.10.1",
+      "openiddict.validation@7.10.1",
+      "openiddict.validation.aspnetcore@7.10.1",
+      "openiddict.validation.serverintegration@7.10.1"
+    ]
   }
 ]

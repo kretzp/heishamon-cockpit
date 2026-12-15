@@ -1,127 +1,94 @@
 # Update an existing installation
 
-Use the updater matching the target OS. It builds the **current local checkout** first; update that checkout with `git pull --ff-only` before running it. The scripts do not fetch or reset your source files themselves. Run as the account that installed the application. Build prerequisites are the same as for initial installation, including Python 3.10+ with SSL. The existing pinned build helpers and runtime lockfiles are reused.
+Run as the installation owner. Back up the entire installation first. Stop any
+manually launched instance. Leave a registered service in its current state.
+A running service will restart and reconnect to MQTT. Setup, credentials and
+control settings are preserved.
 
-These are application updates. They do not rerun account/MQTT setup, recreate the service, reset control opt-in or change its automatic-start setting. Do not use the fresh-install scripts or the service helper's Delete option to update application files.
+## Standard signed update
 
-## Optional signed release verification
+Run the familiar command from the installation directory. The launcher
+uses the latest stable GitHub release for the local architecture. It requires
+64-bit Python 3.10+ with HTTPS support and an OpenSSH client with
+`ssh-keygen -Y verify`. No Git checkout or build tools are required.
 
-If the publisher provides a signed annotated tag and you have independently
-verified the signer's fingerprint, fetch that exact tag in a clean checkout.
-Replace TAG with the selected release tag. Use a dedicated trusted keyring or
-an SSH allowed-signers file containing only the expected release signer.
+| Platform | Command |
+| --- | --- |
+| Windows x64 PowerShell | `.\update-windows.ps1` |
+| Linux x64 or ARM64 | `sh update-linux.sh` |
+| Raspberry Pi ARM64 | `sh update-raspberry-pi.sh` |
 
-```sh
-git fetch origin refs/tags/TAG:refs/tags/TAG
-git verify-tag TAG
-git switch --detach refs/tags/TAG
-git status --porcelain
-```
+Windows may ask for elevation to update a registered service. Follow
+organizational PowerShell execution policies. If the application directory
+is in use, run the launcher by absolute path from another directory.
 
-Check the signature and fingerprint before switching. Stop if verification
-fails, the tag is unsigned, or the status output is nonempty. Run the updater
-from this verified checkout without pulling another revision. Fast-forwarding
-a branch alone does not establish signer identity. Availability of signed tags
-depends on the publisher.
+## First update from a source installation
 
-Updater commands have time limits. If the service manager cannot confirm
-that the service has stopped, inspect the service and transaction directory
-before attempting recovery. Never overwrite the backup. A timed-out start
-or stop can still be completing in the service manager.
-
-## Select the source version before updating
-
-The **source checkout** is the Git directory containing `installation/`, `src/` and `.git`. It is separate from the installed application directory containing `Cockpit.Web` (or `Cockpit.Web.exe`) and `data/`. Run the Git commands in the source checkout, then use the updater for your OS below.
-
-Git remembers the repository URL as a remote named `origin`. A local branch normally tracks a corresponding remote branch. `git pull --ff-only` updates that tracked branch; it does **not** switch a fix branch to `master`. The updater builds whichever version is currently checked out.
-
-### Existing checkout already on master
-
-Change into your source directory and check its branch and local changes:
-
-```sh
-git branch --show-current
-git status --short
-```
-
-If the branch is `master` and the status is empty, update it:
-
-```sh
-git pull --ff-only
-```
-
-### Existing checkout on another branch, or master is not available yet
-
-This also covers a `--single-branch` clone of `10-installation-aborts-linux-method-1`. In your source directory, first run `git status --short`. If it lists changes, save or commit your work before switching branches.
-
-```sh
-git remote set-branches --add origin master
-git fetch origin
-git switch master
-git branch --set-upstream-to=origin/master master
-git pull --ff-only
-```
-
-The first command includes `master` in future fetches, even for a single-branch clone. `git switch master` switches to an existing local `master`, or creates it from `origin/master` when there is no local branch yet. The upstream command explicitly makes subsequent pulls follow `origin/master`.
-
-If Git reports divergent history or refuses the switch or fast-forward, stop and resolve that message before running the updater; do not reset or discard your changes. You can use a fresh source checkout instead.
-
-### No source checkout available, or use a fresh checkout
-
-Clone `master` into a new directory. On Linux or Raspberry Pi:
-
-```sh
-git clone --single-branch --branch master https://github.com/kretzp/heishamon-cockpit.git "$HOME/heishamon-cockpit-master-source"
-cd "$HOME/heishamon-cockpit-master-source"
-```
-
-On Windows PowerShell:
+Obtain the latest standalone launcher using the download instructions for
+[Windows](WINDOWS-INSTALL.md), [Linux](LINUX-INSTALL.md) or
+[Raspberry Pi](RASPBERRY-PI-INSTALL.md). Review it before running. For an
+existing installation use the update option, with the actual installation path.
 
 ```powershell
-git clone --single-branch --branch master https://github.com/kretzp/heishamon-cockpit.git "$HOME\heishamon-cockpit-master-source"
-Set-Location "$HOME\heishamon-cockpit-master-source"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$HOME\heishamon-bootstrap-windows.ps1" -Update -InstallDirectory "$env:LOCALAPPDATA\HeishaMonCockpit"
 ```
-
-Choose a different directory name if that destination already exists. This creates only a source checkout. Run the updater below to update your **existing installation**; do not run the fresh installer. If service detection is unavailable, pass your existing installation's absolute path as documented below.
-
-`master` includes the merged installer fix and may contain changes newer than the latest release. Once this checkout tracks `origin/master`, future updates only need `git pull --ff-only` followed by the OS-specific updater.
-
-## Windows x64
-
-In 64-bit PowerShell, change into the source checkout:
-
-```powershell
-git pull --ff-only
-.\installation\update-windows.ps1
-```
-
-Without `-InstallDirectory`, the script detects the directory from the registered `HeishaMonCockpit` service executable. Before building, it validates the path, application files, read access and standard service configuration, and prints the target. If there is no service, provide an explicit absolute path, e.g. `.\installation\update-windows.ps1 -InstallDirectory "$env:LOCALAPPDATA\HeishaMonCockpit"` (replace with your actual path). No default path is guessed. Inspect a registered service with `Get-CimInstance Win32_Service -Filter "Name='HeishaMonCockpit'" | Select-Object -ExpandProperty PathName`; use the directory containing `HeishaMonCockpitService.exe`. A manual installation directory contains `Cockpit.Web.exe` and `data/`. Use the same process-only execution-policy procedure from the Windows installation guide if necessary. An existing Windows service requires UAC elevation for stop/start; the package is built first, without elevating the build. Python is located using the initial installer's detection logic; no additional Python packages are required. The existing WinSW wrapper, XML, LocalService permissions and service registration remain in place.
-
-## Linux x64 or ARM64
-
-From the source checkout:
 
 ```sh
-git pull --ff-only
-sh installation/update-linux.sh
+# Linux
+sh "$HOME/heishamon-bootstrap-linux.sh" --update "$HOME/.local/share/heishamon-cockpit"
+# Raspberry Pi
+sh "$HOME/heishamon-bootstrap-raspberry-pi.sh" --update "$HOME/.local/share/heishamon-cockpit"
 ```
 
-With no path argument, the script reads `WorkingDirectory` from `heishamon-cockpit.service`, prints the detected path and validates access before building. Check it with `systemctl show heishamon-cockpit.service --property=WorkingDirectory --value`. If no service can be detected, supply the absolute directory containing `Cockpit.Web` and `data/`, for example `sh installation/update-linux.sh "$HOME/heishamon-cockpit"`. The script never guesses a default installation path. Do not run the updater with sudo: it refuses a different installation owner. It requests sudo only to stop/start an existing systemd service. A manual installation without a service remains manual and stopped after the update.
+The current checkout's `installation/update-windows.ps1`, `installation/update-linux.sh`
+and `installation/update-raspberry-pi.sh` also default to the signed package.
+They retain service discovery when no directory is supplied. For a manual
+installation pass `-InstallDirectory PATH` on Windows or the absolute path on Linux.
+Scripts from older checkouts still behave as they did in that release.
 
-## Raspberry Pi ARM64
+## Trust and offline operation
 
-From the source checkout on a 64-bit ARM Linux system:
+The standalone launcher contains the publisher's **public** key. Verify the
+launcher through a trusted channel and compare the key's SHA-256 fingerprint
+independently before first use. A fingerprint displayed by an untrusted
+download cannot authenticate that download.
 
-```sh
-git pull --ff-only
-sh installation/update-raspberry-pi.sh
+```text
+SHA256:xs1w6jrIDmoZVlrLQ+/PuHPltKF9tmMrSWvLd+ZQ+RI
 ```
 
-The same automatic systemd path detection and pre-build validation apply. For a manual installation or an explicit path, use e.g. `sh installation/update-raspberry-pi.sh "$HOME/heishamon-cockpit"`. The Pi entrypoint rejects x64 and 32-bit systems and delegates to the common Linux updater for a `linux-arm64` package.
+After both signature checks, first installation or migration creates
+`<installation-directory>.allowed-signers` beside the installation. Protect
+this file and its parent from other users. A different signer stops the
+process. To authorize a rotation, independently authenticate the replacement
+launcher and key, back up the old pin, and explicitly replace the signer
+entry with the verified `cockpit-release ssh-ed25519 PUBLIC_KEY` line.
+Never import a key from the package. End users need no private key or signing passphrase.
+
+For offline use download all three files for the target to a separate directory.
+Replace `RID` with `win-x64`, `linux-x64` or `linux-arm64`.
+
+- `heishamon-cockpit-RID.tar.gz`
+- `heishamon-cockpit-RID.tar.gz.sig`
+- `heishamon-cockpit-RID.tar.gz.manifest.sig`
+
+Append `-Assets C:\packages` or `--assets /path/to/packages` to the standalone
+or installed launcher. Do not extract the archive manually. Missing or
+inconsistent files fail closed. Only stable versions from 1.4.0 onward are
+accepted. Updates must be strictly newer than the installed version.
+
+## Local development
+
+For a separate unsigned development installation, run
+`.\installation\update-windows.ps1 -FromSource -InstallDirectory PATH` or
+`sh installation/update-linux.sh --from-source PATH` from a trusted checkout.
+The Pi wrapper accepts the same flag. These commands build the checkout and
+check a digest of the local build. They cannot replace an installation with
+an enrolled signer using an unsigned package. See [release preparation](RELEASE-PACKAGES.md).
 
 ## What the update does
 
-1. Build a new self-contained package in a unique `artifacts/update.*` or `artifacts/update-*` directory. A build failure leaves the running installation untouched.
+1. Download the latest stable archive and two signatures. Verify the archive before extraction, then validate the application manifest against the publisher key. A failed download or check stops the update.
 2. Validate the package architecture, installed configuration and service target. Only a service registered for this exact installation is controlled.
 3. Stop the service **only if it was running**. An occupied web port causes an abort; stop manual application processes yourself before updating.
 4. While stopped, copy the installation into a private candidate directory. Preserve `data/`, all SQLite files/sidecars, accounts, MQTT encryption keys, HTTPS certificate, `appsettings.Local.json`, logs and service artifacts. Replace program files, removing obsolete DLLs and web assets from the candidate.
@@ -145,50 +112,6 @@ If file replacement or the new service's readiness check fails, the updater atte
 If automatic recovery also fails, the updater reports its transaction directory and stops. Keep all backup/workspace files, stop any remaining service/process, restore the **complete backup** to the original installation path, and verify permissions before restarting. Do not mix old binaries with newly migrated databases. A power loss, forced process kill or a machine reboot during the directory swap can require this manual recovery. A leftover `<installation>.update.lock` must be inspected and removed only after confirming that no update is still running and that the installation has been restored consistently.
 
 Automatic rollback applies during this update attempt. It is not a later downgrade mechanism: after a successful update has accepted new user data, restoring an old backup would discard those subsequent changes.
-
-## Signed updates
-
-Place an OpenSSH allowed-signers file next to the installation directory, named
-`<directory-name>.allowed-signers`. Only the administrator should be able to
-change it or its parent. Obtain the public key independently from the signer.
-An entry has the form `cockpit-release ssh-ed25519 PUBLIC_KEY`. Never use a key
-supplied by the update itself. Install OpenSSH with SSH signature support.
-
-With that file present every update requires a valid `PACKAGE-INFO.sig`, including
-local builds. Supply a prepared package to the update wrapper. A signed package
-without a local trust anchor is rejected. Prepared packages always require a
-signature. No publisher key is bundled. Without a configured trust anchor the
-wrappers can build from a trusted checkout. They pin the local manifest digest
-before the update and any elevation. This checks the build handoff only. Never
-take a local build digest from an external package or its supplier.
-
-On the trusted signing machine, run from the source root using a binary-safe shell
-such as Bash. Keep the signing key outside the package.
-
-```sh
-python3 installation/update_installation.py --print-manifest "$package" > "$package/PACKAGE-INFO"
-ssh-keygen -Y sign -f "$signing_key" -n cockpit-package-v1 "$package/PACKAGE-INFO"
-```
-
-The updater regenerates the signed manifest from PACKAGE-INFO.txt and all files
-under app. It verifies the signature before stopping the service and verifies the
-copied files before the directory switch. A signature authenticates the package
-contents. Check the release version separately to avoid downgrades.
-
-## Prepared-package updates
-
-Supply the signed package directory containing `app/`, `PACKAGE-INFO.txt` and `PACKAGE-INFO.sig` after configuring the trust anchor above.
-
-```sh
-sh installation/update-linux.sh /absolute/installation /absolute/extracted-package
-sh installation/update-raspberry-pi.sh /absolute/installation /absolute/extracted-arm64-package
-```
-
-```powershell
-.\installation\update-windows.ps1 -InstallDirectory 'C:\absolute\installation' -PackageDirectory 'C:\absolute\extracted-package'
-```
-
-Use only a package you trust. The runtime marker is a compatibility check, not a digital signature. The package and installation directories must not overlap.
 
 ## Supported layouts and checks
 

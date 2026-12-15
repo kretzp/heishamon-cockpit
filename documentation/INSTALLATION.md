@@ -1,18 +1,32 @@
 # Build and installation
 
-Use the platform guide for a complete source build and interactive installation:
+Use the platform guide for interactive installation:
 
 - [Windows x64](WINDOWS-INSTALL.md)
 - [Linux x64](LINUX-INSTALL.md)
 - [Raspberry Pi ARM64](RASPBERRY-PI-INSTALL.md)
 
-## Download and install current source
+## Standard installation
 
-The first method in each platform guide downloads a standalone bootstrap script: `installation/bootstrap-windows.ps1`, `installation/bootstrap-linux.sh` or `installation/bootstrap-raspberry-pi.sh`. It clones the current GitHub `master` branch into a fresh directory, then uses the existing source installer to build the package and run interactive setup. Git is required before starting. No existing checkout or installation is overwritten, and the application is started separately unless service installation is explicitly selected. The guides also retain installation from an existing checkout as Method 2.
+Run `bootstrap-windows.ps1`, `bootstrap-linux.sh` or `bootstrap-raspberry-pi.sh`
+from a trusted download. In a checkout, the original `installation/install-*`
+commands select the same signed packages. The package includes the application,
+web assets, runtime, interactive setup and the updater for that platform.
+The launcher requires Python 3.10+ and an OpenSSH client with signature support.
+Do not start a package's internal scripts manually.
 
 ## Update an existing installation
 
-Use `installation/update-windows.ps1`, `installation/update-linux.sh` or `installation/update-raspberry-pi.sh` after updating the source checkout with `git pull --ff-only`. Pass the existing installation directory. The updater builds the current source, preserves settings and data, retains a backup and preserves the service's startup state. See [platform commands, prerequisites and rollback](UPDATE.md).
+Use [the signed updater](UPDATE.md). Existing source installations can migrate
+in place without running first-time setup again.
+
+## Developer builds
+
+In a trusted checkout, use `installation/install-source-windows.ps1`,
+`sh installation/install-source-linux.sh` or `sh installation/install-source-raspberry-pi.sh`.
+The corresponding `bootstrap-source-*` scripts clone master first and require Git.
+These paths compile local source and do not enroll a release signer.
+Use a separate installation for unsigned development builds.
 
 ## Package build
 
@@ -20,13 +34,11 @@ The build restores locked dependencies, compiles the frontend, publishes a self-
 
 On Windows, run packaging/build.ps1 -Runtime win-x64 from the project root. On Linux, run sh packaging/build.sh linux-x64; use linux-arm64 for ARM64. The build bootstraps the pinned Node.js and .NET SDK versions into .cache/build-tools. NuGet caches default to .cache/nuget; explicit cache environment variables are respected. An existing output archive is not overwritten.
 
-## Install a package
+## Offline installation
 
-Extract the archive on the matching target. Run install.ps1 on Windows or sh install.sh on Linux from the extracted package. Their source files live in installation/. Supply a new absolute installation directory if needed. Existing destinations are never overwritten. Run as the account that will run the application.
-
-Setup asks for the administrator, MQTT address and credentials, port (1883), TLS choice (no), HeishaMon topic base (panasonic_heat_pump), web port (5080) and control opt-in (no). Password input is hidden. Setup creates fresh SQLite accounts, encrypted broker settings and a self-signed HTTPS certificate. It starts the application and connects to the broker only if service installation is explicitly selected at the final prompt. Failed setup preserves the destination for inspection.
-
-All yes/no questions accept `yes`/`y` and `no`/`n`, case-insensitively and with surrounding whitespace ignored (`ja`/`j` and `nein` are also accepted). Enter keeps the default **no**. An invalid answer produces a message and repeats the same question until a valid answer is given. Declining a control confirmation completes installation read-only; an ended input stream cancels setup and does not imply consent. Anonymous MQTT control requires a separate explicit security-risk acceptance in addition to the device and conflicting-controller confirmations. Without that acceptance, installation completes read-only.
+Place the archive and both detached signatures in a separate directory.
+Pass `--assets /absolute/folder` or `-Assets C:\packages` to the trusted
+bootstrap. The [update guide](UPDATE.md) lists the required files.
 
 ## Repeat configuration without rebuilding
 

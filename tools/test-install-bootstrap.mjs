@@ -25,8 +25,8 @@ printf '%s\\n' "$@" > "$TEST_TRACE/clone-args"
 if [ "\${TEST_CLONE_FAIL:-0}" = 1 ]; then exit 17; fi
 for checkout do :; done
 mkdir -p "$checkout/installation"
-cp "$TEST_FIXTURE" "$checkout/installation/install-linux.sh"
-cp "$TEST_FIXTURE" "$checkout/installation/install-raspberry-pi.sh"
+cp "$TEST_FIXTURE" "$checkout/installation/install-source-linux.sh"
+cp "$TEST_FIXTURE" "$checkout/installation/install-source-raspberry-pi.sh"
 `);
   return { folder, env: { ...process.env, HOME: shellPath(folder), TEST_HOME: shellPath(folder), TEST_BIN: shellPath(bin),
     PATH: shellPath(bin) + ':' + (windows ? '/usr/bin:/bin' : process.env.PATH),
@@ -49,8 +49,8 @@ function runShell(script, args = [], extraEnv = {}) {
 }
 
 for (const [script, arch, installer] of [
-  ['bootstrap-linux.sh', 'x86_64', 'install-linux.sh'],
-  ['bootstrap-raspberry-pi.sh', 'aarch64', 'install-raspberry-pi.sh']
+  ['bootstrap-source-linux.sh', 'x86_64', 'install-source-linux.sh'],
+  ['bootstrap-source-raspberry-pi.sh', 'aarch64', 'install-source-raspberry-pi.sh']
 ]) {
   test(`${script} clones master and forwards paths with spaces to its source installer`, () => {
     const result = runShell(script, ['$destination'], { TEST_ARCH: arch });
@@ -78,7 +78,7 @@ for (const [script, arch, installer] of [
 
 test('Pi bootstrap rejects wrong architecture and 32-bit userspace before cloning', () => {
   for (const env of [{ TEST_ARCH: 'x86_64' }, { TEST_ARCH: 'aarch64', TEST_BITS: '32' }]) {
-    const result = runShell('bootstrap-raspberry-pi.sh', [], env);
+    const result = runShell('bootstrap-source-raspberry-pi.sh', [], env);
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, env.TEST_BITS ? /64-bit userspace is required/ : /requires 64-bit Linux on ARM64/);
     assert.equal(result.cloneArgs, '');
@@ -86,7 +86,7 @@ test('Pi bootstrap rejects wrong architecture and 32-bit userspace before clonin
 });
 
 test('shell bootstraps reject relative destinations before cloning', () => {
-  const result = runShell('bootstrap-linux.sh', ['relative']);
+  const result = runShell('bootstrap-source-linux.sh', ['relative']);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Installation directory must be an absolute path/);
   assert.equal(result.cloneArgs, '');
@@ -101,7 +101,7 @@ $ErrorActionPreference = 'Stop'
 function git {
   $args | Set-Content -LiteralPath (Join-Path $env:TEST_ROOT 'clone-args')
   New-Item -ItemType Directory -Path (Join-Path $args[-1] 'installation') | Out-Null
-  'param([string]$InstallDirectory); $InstallDirectory | Set-Content -LiteralPath (Join-Path $env:TEST_ROOT "installed")' | Set-Content -LiteralPath (Join-Path $args[-1] 'installation/install-windows.ps1')
+  'param([string]$InstallDirectory); $InstallDirectory | Set-Content -LiteralPath (Join-Path $env:TEST_ROOT "installed")' | Set-Content -LiteralPath (Join-Path $args[-1] 'installation/install-source-windows.ps1')
   $global:LASTEXITCODE = 0
 }
 & $env:TEST_SCRIPT -SourceDirectory $env:TEST_SOURCE -InstallDirectory $env:TEST_DESTINATION
@@ -112,7 +112,7 @@ exit 0
   try {
     const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command], { encoding: 'utf8', timeout: 15000,
       env: { ...process.env, TEST_ROOT: folder, TEST_SOURCE: source, TEST_DESTINATION: destination,
-        TEST_SCRIPT: join(root, 'installation/bootstrap-windows.ps1') } });
+        TEST_SCRIPT: join(root, 'installation/bootstrap-source-windows.ps1') } });
     assert.equal(result.status, 0, result.stderr + result.stdout);
     const clone = readFileSync(join(folder, 'clone-args'), 'utf8').replaceAll('\r', '');
     // PowerShell consumes -- when invoking the mocked function instead of a native executable.

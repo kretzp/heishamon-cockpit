@@ -5,12 +5,11 @@
 Back up the installation and its data before starting. Keep the backup
 together with the matching application version for recovery.
 
-- **Prepared packages.** Configure an allowed signers file independently of
-  the package and obtain a signed package from a trusted source. The updater
-  requires OpenSSH signature support. No publisher key is bundled.
-- **Local builds.** With no signer configured, the update scripts can still
-  build from a trusted checkout. Once you configure a signer, use a signed
-  package even for a local build.
+Use the familiar installation and update commands for signed releases.
+The launcher verifies both signatures and stores the public signer beside the
+installation. For the first update of an existing source installation, follow
+[the migration instructions](UPDATE.md#first-update-from-a-source-installation).
+The source build remains available through the `install-source-*` scripts.
 
 Follow the [update instructions](UPDATE.md) for your platform. After restart,
 check sign-in, the displayed version, the broker connection and recorded data.

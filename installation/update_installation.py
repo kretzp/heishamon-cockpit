@@ -293,6 +293,29 @@ def package_manifest(package: Path) -> bytes:
     return json.dumps(entries, sort_keys=True, separators=(",", ":")).encode("ascii")
 
 
+def app_version(directory: Path, runtime: str) -> tuple[int, int, int]:
+    try:
+        deps = json.loads((directory / "Cockpit.Web.deps.json").read_bytes())
+        name = deps["runtimeTarget"]["name"]
+        versions = [key.split("/", 1)[1] for key in deps["libraries"] if key.startswith("Cockpit.Web/")]
+        if not name.endswith("/" + runtime) or len(versions) != 1 or not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", versions[0]):
+            raise ValueError()
+        major, minor, patch = map(int, versions[0].split("."))
+        return major, minor, patch
+    except (OSError, KeyError, TypeError, AttributeError, ValueError) as error:
+        raise UpdateError("Cannot verify Cockpit version and architecture. Check Cockpit.Web.deps.json.") from error
+
+
+def check_release(package: Path, runtime: str, installed: Path | None = None) -> None:
+    version = app_version(package / "app", runtime)
+    text = ".".join(map(str, version))
+    metadata = (package / "PACKAGE-INFO.txt").read_text(encoding="utf-8").splitlines()
+    if version < (1, 4, 0) or f"Version: {text}" not in metadata or f"Target: {runtime}" not in metadata:
+        raise UpdateError("Release version or architecture mismatch.")
+    if installed is not None and version <= app_version(installed, runtime):
+        raise UpdateError("Already up to date or package is older. Installation unchanged.")
+
+
 def verify_package(target: Path, package: Path, local_digest: str | None = None) -> bytes:
     # The administrator controls the trust anchor independently of the payload.
     trust = target.with_name(target.name + ".allowed-signers")
@@ -335,6 +358,7 @@ def update(target: Path, package: Path, runtime: str, service: Service | None = 
         raise UpdateError("Installation and package directories must not overlap.")
     verified = verify_package(target, package, local_digest)
     payload = package / "app"
+    signed = not local_digest or (package / "PACKAGE-INFO.sig").is_file()
     if f"Target: {runtime}" not in (package / "PACKAGE-INFO.txt").read_text(encoding="utf-8").splitlines() or not (payload / executable).is_file():
         raise UpdateError("Package architecture or application payload does not match.")
     protected = {"data", "logs", "appsettings.Local.json", "HeishaMonCockpitService.exe", "HeishaMonCockpitService.xml"}
@@ -354,6 +378,8 @@ def update(target: Path, package: Path, runtime: str, service: Service | None = 
     except FileExistsError as error:
         raise UpdateError("Another update is active, or a previous update lock needs inspection.") from error
     try:
+        if signed:
+            check_release(package, runtime, target)
         transaction = Path(tempfile.mkdtemp(prefix=target.name + ".update-", dir=target.parent))
         if os.name == "nt":
             copy_acl(target, transaction)

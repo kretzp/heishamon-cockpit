@@ -1,10 +1,10 @@
 {
-  "sourceSha256": "d0ef0d78f81a6d02560e437133fba79acc866e81ae8ba6b3906a7dbd7ad339d3",
+  "sourceSha256": "02e725dd8abffaa12a50de4ab0c36f2a732e109beeac8f88cf10002ea71921fa",
   "translations": {
     "de": {
       "title": "Updates, Sitzungen und Tagesverbrauch",
       "items": [
-        "Vorbereitete Updates erfordern ein signiertes Paket und einen separat als vertrauenswürdig eingestuften Signaturschlüssel. Ohne hinterlegten Schlüssel können die Update-Skripte weiterhin aus vertrauenswürdigem Quellcode bauen.",
+        "Die gewohnten Installations- und Update-Skripte laden jetzt signierte Pakete einschließlich der Laufzeitumgebung. Der öffentliche Schlüssel wird automatisch hinterlegt. Der lokale Build aus dem Quellcode bleibt möglich.",
         "Gespeicherte Anmeldungen enden nach sieben Tagen ohne authentifizierte Anfrage oder spätestens nach 30 Tagen. Für MCP-Änderungen lässt sich jetzt eine Freigabe im Browser verlangen.",
         "Tagessummen berücksichtigen verspätete Messwerte. Archivierte Summen bleiben erhalten, wenn ältere Messwerte die Aufbewahrungsfrist erreichen.",
         "Diagramme werden bei Bedarf geladen. Schlägt das Laden fehl, bleibt die Navigation im Cockpit nutzbar."
@@ -13,7 +13,7 @@
     "fr": {
       "title": "Mises à jour, sessions et consommation quotidienne",
       "items": [
-        "Les mises à jour préparées exigent un paquet signé et une clé de confiance configurée séparément. Sans clé configurée, les scripts peuvent toujours compiler le logiciel à partir de sources fiables.",
+        "Les scripts habituels d’installation et de mise à jour téléchargent des paquets signés avec leur environnement d’exécution. La clé publique est enregistrée automatiquement. La compilation locale reste possible.",
         "Les sessions mémorisées expirent après sept jours sans requête authentifiée ou après 30 jours au total. Vous pouvez exiger une approbation dans le navigateur pour les modifications via MCP.",
         "Les totaux journaliers tiennent compte des relevés tardifs. Les totaux archivés sont conservés à l’expiration des anciens relevés.",
         "Les graphiques se chargent à la demande. Si le chargement échoue, la navigation reste disponible."
@@ -22,7 +22,7 @@
     "es": {
       "title": "Actualizaciones, sesiones y consumo diario",
       "items": [
-        "Las actualizaciones preparadas requieren un paquete firmado y una clave de confianza configurada por separado. Sin una clave configurada, los scripts aún pueden compilar el programa a partir de código fuente fiable.",
+        "Los scripts habituales de instalación y actualización descargan paquetes firmados con el entorno de ejecución incluido. La clave pública se guarda automáticamente. Se puede seguir compilando el código fuente.",
         "Las sesiones recordadas caducan tras siete días sin solicitudes autenticadas o al cabo de 30 días en total. Ahora puedes exigir la aprobación en el navegador para los cambios mediante MCP.",
         "Los totales diarios incluyen las lecturas tardías. Los totales archivados se conservan cuando caducan las lecturas antiguas.",
         "Los gráficos se cargan bajo demanda. Si falla la carga, puedes seguir navegando por el panel."
@@ -31,7 +31,7 @@
     "it": {
       "title": "Aggiornamenti, sessioni e consumi giornalieri",
       "items": [
-        "Gli aggiornamenti preparati richiedono un pacchetto firmato e una chiave attendibile configurata separatamente. Senza una chiave configurata, gli script possono ancora compilare il programma da sorgenti affidabili.",
+        "Gli script di installazione e aggiornamento scaricano pacchetti firmati con il runtime incluso. La chiave pubblica viene salvata automaticamente. È ancora possibile compilare il codice sorgente.",
         "Le sessioni memorizzate scadono dopo sette giorni senza richieste autenticate o dopo 30 giorni complessivi. Ora puoi richiedere l’approvazione nel browser per le modifiche tramite MCP.",
         "I totali giornalieri includono le letture tardive. I totali archiviati rimangono disponibili alla scadenza delle vecchie letture.",
         "I grafici si caricano su richiesta. Se il caricamento fallisce, puoi continuare a navigare nel pannello."
@@ -40,7 +40,7 @@
     "pt": {
       "title": "Atualizações, sessões e consumo diário",
       "items": [
-        "As atualizações preparadas exigem um pacote assinado e uma chave de confiança configurada separadamente. Sem uma chave configurada, os scripts podem continuar a compilar o programa a partir de código-fonte fiável.",
+        "Os scripts habituais de instalação e atualização transferem pacotes assinados com o ambiente de execução incluído. A chave pública é guardada automaticamente. Continua a ser possível compilar o código-fonte.",
         "As sessões memorizadas expiram após sete dias sem pedidos autenticados ou ao fim de 30 dias no total. Agora é possível exigir aprovação no navegador para alterações via MCP.",
         "Os totais diários incluem leituras recebidas com atraso. Os totais arquivados mantêm-se quando as leituras antigas atingem o prazo de retenção.",
         "Os gráficos são carregados a pedido. Se o carregamento falhar, pode continuar a navegar no painel."

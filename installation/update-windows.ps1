@@ -1,6 +1,7 @@
 param(
     [string]$InstallDirectory,
     [string]$PackageDirectory,
+    [switch]$FromSource,
     [ValidatePattern('^[0-9a-f]{64}$')][string]$LocalBuildDigest
 )
 $ErrorActionPreference = 'Stop'
@@ -46,6 +47,10 @@ if ($installedService) {
     if ($installedService.State -notin @('Running', 'Stopped')) { throw 'Wait until the existing service is fully running or stopped.' }
 }
 Write-Host "Installation directory: $target"
+if (-not $PackageDirectory -and -not $FromSource) {
+    & (Join-Path $PSScriptRoot 'bootstrap-windows.ps1') -Update -InstallDirectory $target
+    return
+}
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'ensure-python.ps1')
 $python = Find-CockpitPython

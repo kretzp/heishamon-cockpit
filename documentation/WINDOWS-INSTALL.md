@@ -1,55 +1,28 @@
-# Windows installation from source
+# Windows installation
 
 Use Windows x64 and a 64-bit PowerShell terminal. Windows ARM64 is not supported by this installer. Internet access, working HTTPS certificate trust and Windows `tar.exe` are required. Run as the account that will run the application.
 
-## Method 1: Download, clone, build and install
+## Method 1: Install the signed package
 
-Install **Git for Windows** first and open a new 64-bit PowerShell terminal. Download the bootstrap script into your home directory:
+Use a 64-bit PowerShell terminal. Install the Windows OpenSSH Client with SSH
+signature support. The launcher can install Python 3.10+ via WinGet.
 
 ```powershell
 $bootstrap = Join-Path $HOME 'heishamon-bootstrap-windows.ps1'
 Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/kretzp/heishamon-cockpit/master/installation/bootstrap-windows.ps1' -OutFile $bootstrap
-```
-
-Review the downloaded script, then run it as your normal user:
-
-```powershell
+# Review the script and verify the publisher key before running.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $bootstrap
 ```
 
-The execution policy applies only to this process; organizational policy may override it. The script clones the current GitHub `master` branch into a new `heishamon-cockpit-source-<unique-id>` directory under your user profile, then invokes `installation/install-windows.ps1` from that clone. That installer builds the package and starts interactive setup. Build tools, source and package artifacts are retained in the clone. No existing checkout or installation is overwritten. A failed clone or setup leaves its source directory available for inspection; another invocation uses a new source directory.
+The default destination is `$env:LOCALAPPDATA\HeishaMonCockpit`. To choose another
+new directory, append `-InstallDirectory "$env:LOCALAPPDATA\HeishaMonCockpit"` with the desired path. An existing installation
+is never overwritten. See [trust and offline installation](UPDATE.md).
 
-To select new source and installation directories:
+## Method 2: Install from an existing checkout
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $bootstrap -SourceDirectory "$HOME\cockpit-source" -InstallDirectory "$env:LOCALAPPDATA\HeishaMonCockpitManual"
-```
-
-Both paths must be absolute and must not already exist. Setup prompts and application startup are described below. This method requires Git, HTTPS access and the same build prerequisites as Method 2; it starts the server and connects to MQTT only if service installation is explicitly selected at the final prompt.
-
-## Method 2: Install from an existing source checkout
-
-Open the source checkout in PowerShell. Clone the GitHub repository and change into its directory first. Run:
-
-```powershell
-.\installation\install-windows.ps1
-```
-
-If local execution policy blocks a reviewed script, you can use a process-only policy for this invocation:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\installation\install-windows.ps1
-```
-
-Organizational policy may override this. Do not change a managed policy to bypass it.
-
-The installer downloads pinned Node.js 24.20.0 and .NET SDK 10.0.404 into `.cache/build-tools`, checks the Node archive checksum, restores locked dependencies, builds the frontend and publishes a self-contained Windows package. NuGet caches default to `.cache/nuget`; explicit cache environment variables are respected. Each build is retained in a new `artifacts/build-*` directory. The package is extracted and its interactive installer is run.
-
-The default destination is `%LOCALAPPDATA%\HeishaMonCockpit`. An existing installation is never overwritten. For another new directory:
-
-```powershell
-.\installation\install-windows.ps1 -InstallDirectory "$env:LOCALAPPDATA\HeishaMonCockpitManual"
-```
+Run `.\installation\install-windows.ps1` in the checkout to install the same stable package.
+To compile the checkout instead, use `.\installation\install-source-windows.ps1`.
+See [build prerequisites](INSTALLATION.md#developer-builds).
 
 ## Setup prompts
 
@@ -67,14 +40,9 @@ In elevated PowerShell: `Get-Service HeishaMonCockpit`, `Start-Service HeishaMon
 
 ## Update an existing installation
 
-From the source checkout in 64-bit PowerShell:
-
-```powershell
-git pull --ff-only
-.\installation\update-windows.ps1 -InstallDirectory "$env:LOCALAPPDATA\HeishaMonCockpit"
-```
-
-Supply your actual installation path if different. Stop a manually started instance first. The updater builds the source, preserves configuration and data, retains a full backup and restarts only a previously running service. UAC is requested for existing service management. See [update prerequisites, recovery and prepared packages](UPDATE.md).
+Run `.\update-windows.ps1` inside the installed application directory.
+For older installations follow [the migration steps](UPDATE.md).
+Stop manual instances first. Updating a running service restarts it and reconnects to MQTT.
 
 ## Start and check
 

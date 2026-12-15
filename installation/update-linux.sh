@@ -2,10 +2,12 @@
 set -eu
 umask 077
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+source_build=no
+if [ "${1:-}" = '--from-source' ]; then source_build=yes; shift; fi
 if [ "${1:-}" = '--help' ]; then
   echo 'Usage: sh installation/update-linux.sh [ABSOLUTE-INSTALL-DIRECTORY [ABSOLUTE-EXTRACTED-PACKAGE-DIRECTORY]]'
   echo 'Without a directory, detects the installation from heishamon-cockpit.service.'
-  echo 'Builds the current checkout unless a prepared package is supplied. Run git pull --ff-only first.'
+  echo 'Downloads the latest signed release. Use --from-source before the path for a developer build.'
   exit 0
 fi
 if [ "$#" -gt 2 ]; then echo 'Provide the installation directory and optionally an extracted package.' >&2; exit 1; fi
@@ -25,6 +27,8 @@ echo "Installation directory: $target"
 if [ "$#" -eq 2 ]; then
   package=$2
   set --
+elif [ "$source_build" = no ]; then
+  exec sh "$root/installation/bootstrap-linux.sh" --update "$target"
 else
   mkdir -p "$root/artifacts"
   output=$(mktemp -d "$root/artifacts/update.XXXXXXXX")

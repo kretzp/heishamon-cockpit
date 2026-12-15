@@ -59,6 +59,11 @@ class UpdateTests(unittest.TestCase):
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True)
         trust = self.target.with_name(self.target.name + ".allowed-signers")
         trust.write_text("cockpit-release " + key.with_suffix(".pub").read_text())
+        for folder, version in [(self.target, "1.3.0"), (self.package / "app", "1.4.0")]:
+            (folder / "Cockpit.Web.deps.json").write_text(json.dumps({
+                "runtimeTarget": {"name": "net10.0/" + self.runtime},
+                "libraries": {"Cockpit.Web/" + version: {}}}))
+        (self.package / "PACKAGE-INFO.txt").write_text(f"Target: {self.runtime}\nVersion: 1.4.0\n")
         data = updater.package_manifest(self.package)
         signature = subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(key), "-n", "cockpit-package-v1"],
                                    input=data, capture_output=True, check=True).stdout
@@ -71,6 +76,10 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(0, self.service.stops)
         extra.unlink()
         self.update()
+        self.assertEqual("accounts", (self.target / "data/users.db").read_text())
+        self.assertEqual("old wal", (self.target / "data/history.db-wal").read_text())
+        with self.assertRaisesRegex(updater.UpdateError, "Already up to date"):
+            self.update()
         self.assertEqual(1, self.service.stops)
 
     def test_timeout_does_not_disclose_command_or_fall_back_to_manual(self):
@@ -379,6 +388,8 @@ class UpdateEntryTests(unittest.TestCase):
             '#!/bin/sh\necho built > "$UPDATE_TEST_ROOT/built"\nmkdir "$HPC_PACKAGE_OUTPUT/content"\n'
             'tar -czf "$HPC_PACKAGE_OUTPUT/heishamon-cockpit-$1.tar.gz" -C "$HPC_PACKAGE_OUTPUT/content" .\n')
         args = ["sh", str(self.installation / ("update-raspberry-pi.sh" if pi else "update-linux.sh"))]
+        if not prepared:
+            args.append("--from-source")
         if not detect:
             args.append(str(self.target))
         if prepared:
@@ -459,6 +470,8 @@ class UpdateEntryTests(unittest.TestCase):
             script += " -InstallDirectory $env:UPDATE_TEST_TARGET"
         if prepared:
             script += " -PackageDirectory $env:UPDATE_TEST_PACKAGE"
+        else:
+            script += " -FromSource"
         return subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
                               env={**self.environment, "UPDATE_TEST_ENTRY": str(self.installation / "update-windows.ps1"),
                                    "UPDATE_TEST_TARGET": str(self.target), "UPDATE_TEST_PACKAGE": str(self.package),

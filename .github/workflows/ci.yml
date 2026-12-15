@@ -15,6 +15,12 @@ on:
       - 'tools/test_container.py'
       - 'tools/test-systemd-unit.sh'
       - 'tools/test_update_installation.py'
+      - 'tools/test_release*.py'
+      - 'tools/render_bootstrap.py'
+      - 'tools/release_packages.py'
+      - 'tools/build-package.mjs'
+      - 'tools/collect-third-party.mjs'
+      - 'third-party-supplements/**'
       - 'Cockpit.slnx'
       - 'global.json'
       - 'NuGet.Config'
@@ -37,6 +43,12 @@ on:
       - 'tools/test_container.py'
       - 'tools/test-systemd-unit.sh'
       - 'tools/test_update_installation.py'
+      - 'tools/test_release*.py'
+      - 'tools/render_bootstrap.py'
+      - 'tools/release_packages.py'
+      - 'tools/build-package.mjs'
+      - 'tools/collect-third-party.mjs'
+      - 'third-party-supplements/**'
       - 'Cockpit.slnx'
       - 'global.json'
       - 'NuGet.Config'
@@ -89,6 +101,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: python tools/render_bootstrap.py --check
+      - run: python -m unittest discover -s tools -p "test_release*.py" -v
       - run: python -m unittest discover -s tools -p test_update_installation.py -v
 
   runtime-lockfiles:

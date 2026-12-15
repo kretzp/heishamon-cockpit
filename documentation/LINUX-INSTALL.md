@@ -1,55 +1,26 @@
-# Linux installation from source
+# Linux installation
 
-## Method 1: Download, clone, build and install
+## Method 1: Install the signed package
 
-On Linux x86-64 or ARM64, use an interactive terminal as the account that will run the application. Install Git, curl and HTTPS certificates first. On Debian/Ubuntu:
-
-```sh
-sudo apt-get update
-sudo apt-get install -y git curl ca-certificates
-```
-
-On other distributions use their package manager. Download the script to a file:
+Use the account that will run Cockpit. On Debian or Ubuntu, install the
+prerequisites, then download the launcher.
 
 ```sh
-curl --fail --location --proto '=https' --tlsv1.2 \
-  https://raw.githubusercontent.com/kretzp/heishamon-cockpit/master/installation/bootstrap-linux.sh \
-  -o "$HOME/heishamon-bootstrap-linux.sh"
-```
-
-Review the file, then run it without `sudo`:
-
-```sh
+sudo apt-get install python3 openssh-client curl ca-certificates
+curl --fail --location --proto '=https' --tlsv1.2 https://raw.githubusercontent.com/kretzp/heishamon-cockpit/master/installation/bootstrap-linux.sh -o "$HOME/heishamon-bootstrap-linux.sh"
+# Review the script and verify the publisher key before running.
 sh "$HOME/heishamon-bootstrap-linux.sh"
 ```
 
-The script clones the current GitHub `master` branch into a new `$HOME/heishamon-cockpit-source.<unique-id>` directory and runs `installation/install-linux.sh` from that clone. The existing installer builds the package and starts interactive setup; missing build prerequisites may require `sudo`. Source, downloaded tools and artifacts remain in the clone, including after a failure. Each invocation uses a new source directory and does not update an existing checkout or installation.
+The default destination is `$HOME/.local/share/heishamon-cockpit`. To choose another
+new directory, append `"$HOME/.local/share/heishamon-cockpit"` with the desired path. An existing installation
+is never overwritten. See [trust and offline installation](UPDATE.md).
 
-To choose a new installation destination:
+## Method 2: Install from an existing checkout
 
-```sh
-sh "$HOME/heishamon-bootstrap-linux.sh" "$HOME/.local/share/heishamon-cockpit-manual"
-```
-
-The installation path must be absolute and must not already exist. Download to a file rather than piping into `sh`, so setup can read your answers from the terminal. Continue with the setup prompts and startup instructions below. The application remains stopped unless you explicitly choose service installation at the final prompt; choosing yes starts it and connects to MQTT.
-
-## Method 2: Install from an existing source checkout
-
-On Linux x86-64 or 64-bit Raspberry Pi OS, open a terminal in the source checkout. Clone the GitHub repository and change into its directory.
-
-```sh
-sh installation/install-linux.sh
-```
-
-The script detects the architecture, checks common tools, builds a new package and runs its interactive installer. If common tools or Python 3 are missing and `apt-get` is available, it uses `sudo` to install them. Otherwise, install missing system tools using the distribution's package manager and retry. The build bootstrap uses Node.js 24.20.0 and .NET SDK 10.0.404 if present, or downloads them into `.cache/build-tools` in the checkout. NuGet caches default to `.cache/nuget` in the checkout; explicitly configured NuGet cache paths are respected. An internet connection, working system libraries and access to the npm and NuGet registries are needed. The generated archive is kept in a unique `artifacts/build.*` directory.
-
-The default destination is `~/.local/share/heishamon-cockpit`. If an existing `~/.local` or `~/.local/share` is not accessible to the current user, the script uses `~/heishamon-cockpit` instead and prints the chosen path. To use a different, new directory:
-
-```sh
-sh installation/install-linux.sh "$HOME/.local/share/heishamon-cockpit-manual"
-```
-
-An existing destination is never overwritten. If setup fails after creating the installation directory, inspect that directory and see the configuration-only retry below.
+Run `sh installation/install-linux.sh` in the checkout to install the same stable package.
+To compile the checkout instead, use `sh installation/install-source-linux.sh`.
+See [build prerequisites](INSTALLATION.md#developer-builds).
 
 ## Repeat configuration without rebuilding
 
@@ -86,14 +57,9 @@ Use `systemctl status heishamon-cockpit.service`, `sudo systemctl start heishamo
 
 ## Update an existing installation
 
-From the source checkout, as the installation owner:
-
-```sh
-git pull --ff-only
-sh installation/update-linux.sh "$HOME/.local/share/heishamon-cockpit"
-```
-
-Use your actual installation path, including `"$HOME/heishamon-cockpit"` if the installer selected that fallback. Stop a manually started instance first. Run without sudo; service management requests sudo when needed. The updater preserves settings and data, retains a full backup and restarts only a previously running service. See [update prerequisites, recovery and prepared packages](UPDATE.md).
+Run `sh update-linux.sh` inside the installed application directory.
+For older installations follow [the migration steps](UPDATE.md).
+Stop manual instances first. Updating a running service restarts it and reconnects to MQTT.
 
 ## Start and check
 
@@ -113,7 +79,3 @@ The installed application listens on all IPv4 interfaces and requires HTTPS and 
 To start without contacting the real broker, use `Source=simulator ./Cockpit.Web`. Simulated values are not measurements from the real installation.
 
 A systemd service with automatic startup is optional (default no). Firewall rules, certificate trust and backup jobs are not configured. To restrict a future start to this machine, set `Access:ListenAddress` to `localhost` in the local configuration. Non-loopback access requires HTTPS and login. Before enabling any physical control, review [CONTROL-SETUP.md](CONTROL-SETUP.md) and [SUPPORTED-DEVICES.md](SUPPORTED-DEVICES.md), verify the actual device and firmware, and decide on each real-world test separately.
-
-## Python prerequisite for installation updates
-
-The source installer verifies Python 3.10+ with SSL and the required standard-library modules. If Python is missing or unusable, it installs the distribution Python package using apt and sudo and verifies it again. If the distribution cannot provide Python 3.10+, upgrade the distribution or provide a compatible python3 on PATH. No pip packages are required. Python is used by installation updates. MCP runs in the C# backend and is disabled by default; configure it under Settings > MCP.
