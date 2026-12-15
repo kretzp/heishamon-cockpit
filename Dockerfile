@@ -17,7 +17,7 @@ COPY --from=frontend /source/src/Cockpit.Web/wwwroot/ src/Cockpit.Web/wwwroot/
 RUN dotnet publish src/Cockpit.Web/Cockpit.Web.csproj -c Release \
     --self-contained false -p:RestoreLockedMode=true -o /publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:db6fcdd710c211641d62440426fc18c60a374901a3d50a9861efb033d09dfd5c AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30 AS runtime
 WORKDIR /app
 COPY --from=backend /publish/ ./
 COPY LICENSE COPYRIGHT THIRD-PARTY-NOTICES.md ./
