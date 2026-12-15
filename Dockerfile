@@ -17,11 +17,20 @@ COPY --from=frontend /source/src/Cockpit.Web/wwwroot/ src/Cockpit.Web/wwwroot/
 RUN dotnet publish src/Cockpit.Web/Cockpit.Web.csproj -c Release \
     --self-contained false -p:RestoreLockedMode=true -o /publish
 
+FROM frontend AS notices
+WORKDIR /source
+COPY tools/collect-third-party.mjs tools/
+COPY third-party-supplements/ third-party-supplements/
+COPY --from=backend /publish/Cockpit.Web.deps.json /notices/
+RUN --mount=type=bind,from=backend,source=/root/.nuget/packages,target=/packages \
+    NUGET_PACKAGES=/packages node tools/collect-third-party.mjs /notices
+
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:db6fcdd710c211641d62440426fc18c60a374901a3d50a9861efb033d09dfd5c AS runtime
 WORKDIR /app
 COPY --from=backend /publish/ ./
 COPY LICENSE COPYRIGHT THIRD-PARTY-NOTICES.md ./
-COPY third-party/ third-party/
+COPY --from=notices /notices/third-party/ third-party/
+COPY third-party/Waermewacht-LICENSE.txt third-party/
 COPY packaging/container-entrypoint.sh /usr/local/bin/cockpit-entrypoint
 RUN mkdir /data && chown app:app /data \
     && chmod 755 /usr/local/bin/cockpit-entrypoint
