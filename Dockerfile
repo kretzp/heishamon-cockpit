@@ -8,7 +8,7 @@ COPY documentation/RELEASE-NOTES.md /source/documentation/RELEASE-NOTES.md
 COPY documentation/release-notes/ /source/documentation/release-notes/
 RUN npm run build
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404@sha256:cf3f65c82e25016f002204a1940137934f5a368b4fa7084b6b744b08a4832eff AS backend
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS backend
 WORKDIR /source
 COPY global.json Directory.Build.props NuGet.Config ./
 COPY src/ src/
