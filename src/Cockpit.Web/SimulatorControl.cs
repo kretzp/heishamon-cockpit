@@ -180,13 +180,13 @@ public static class SimulatorControl
         userApi.MapPost("", (CreateUserInput input, UserStore users, HttpContext context) => {
             users.Create(input.Username, input.Password, input.Role);
             app.Logger.LogWarning("Account created by {Actor}, role {Role}, trace {TraceId}",
-                context.User.Identity?.Name, input.Role, context.TraceIdentifier);
+                context.User.Identity?.Name, UserStore.RequireRole(input.Role), context.TraceIdentifier);
             return Results.NoContent();
         }).RequireRateLimiting("commands");
         userApi.MapPost("/{username}", (string username, UpdateUserInput input, UserStore users, HttpContext context) => {
             users.Update(username, input);
             app.Logger.LogWarning("Account updated by {Actor}, role {Role}, disabled {Disabled}, trace {TraceId}",
-                context.User.Identity?.Name, input.Role, input.Disabled, context.TraceIdentifier);
+                context.User.Identity?.Name, UserStore.RequireRole(input.Role), input.Disabled, context.TraceIdentifier);
             return Results.NoContent();
         }).RequireRateLimiting("commands");
         if (!scalarCommands) return;

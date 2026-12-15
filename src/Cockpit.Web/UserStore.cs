@@ -47,10 +47,19 @@ public sealed partial class UserStore
         password.Length is >= 12 and <= 128 && !password.All(c => c == password[0])
         && !BlockedPasswords.Contains(password.Trim());
 
+    // Return a fixed value for audit events, never the supplied text.
+    public static string RequireRole(string role) => role switch
+    {
+        "admin" => "admin",
+        "reader" => "reader",
+        "writer" => "writer",
+        _ => throw new CommandRejected(422, "invalid_user")
+    };
+
     private static void Validate(string username, string role, string? password)
     {
+        RequireRole(role);
         if (string.IsNullOrWhiteSpace(username) || username.Length > 64 || username.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '_' or '-'))
-            || role is not ("admin" or "reader" or "writer")
             || password is not null && !IsAllowedPassword(password))
             throw new CommandRejected(422, "invalid_user");
     }

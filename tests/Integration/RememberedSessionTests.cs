@@ -16,6 +16,16 @@ public sealed partial class RememberedSessionTests : IDisposable
     private readonly string directory = Path.Combine(Path.GetTempPath(), "remember-login-" + Guid.NewGuid().ToString("N"));
     private string DatabasePath => Path.Combine(directory, "users.db");
     private const string Password = "Only-for-isolated-tests-42";
+    [Theory]
+    [InlineData("reader")]
+    [InlineData("writer")]
+    [InlineData("admin")]
+    public void AuditRolesUseOnlyKnownValues(string role)
+    {
+        Assert.Equal(role, UserStore.RequireRole(role));
+        Assert.Throws<Cockpit.Domain.CommandRejected>(() => UserStore.RequireRole(role + "\r\nadmin"));
+    }
+
     private UserStore CreateUsers()
     {
         var users = new UserStore(DatabasePath);
